@@ -126,16 +126,14 @@ export function Toolbar(props: ToolbarProps) {
   const { onUndo, onRedo, onResetSettings, onCloseVideo, onImport } = props;
   return (
     <header className="toolbar">
-      <h1 className={compact && fileName ? 'visually-hidden' : 'wordmark'} translate="no">
+      <h1 className="wordmark" translate="no">
         Frameprint
       </h1>
       <div className="source">
-        {(!compact || fileName) && <FilmStripIcon size={18} aria-hidden="true" />}
-        {(!compact || fileName) && (
-          <p className="source-name" title={fileName ?? undefined}>
-            {fileName ?? 'Synthetic demo'}
-          </p>
-        )}
+        {!compact && <FilmStripIcon size={18} aria-hidden="true" />}
+        <p className="source-name" title={fileName ?? undefined}>
+          {fileName ?? 'Synthetic demo'}
+        </p>
         {!compact && <span className="secondary number">{length}</span>}
         {!compact && fileName && (
           <IconButton label="Close video" onClick={onCloseVideo}>

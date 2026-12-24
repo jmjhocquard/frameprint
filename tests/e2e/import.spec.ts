@@ -1,5 +1,6 @@
 import {
   expect,
+  expectImported,
   expectNear,
   exportFile,
   fixture,
@@ -22,7 +23,7 @@ for (const file of ['six-colors.mp4', 'six-colors.webm', 'no-duration.webm']) {
     await open(page);
     await setSamples(page, 24);
     await importFile(page, file);
-    await expect(page.locator('.source-name')).toHaveText(file);
+    await expectImported(page, file);
     for (const method of ['Average', 'Dominant']) {
       await page.getByRole('radio', { name: method }).click();
       const { bytes } = await exportFile(page, 'SVG');
@@ -42,7 +43,7 @@ test('samples the same file identically twice, and again at a new count', async 
   await open(page);
   await setSamples(page, 24);
   await importFile(page, 'six-colors.webm');
-  await expect(page.locator('.source-name')).toHaveText('six-colors.webm');
+  await expectImported(page, 'six-colors.webm');
   const first = await exportFile(page, 'SVG');
   await importFile(page, 'six-colors.webm');
   await expect(page.getByRole('progressbar')).toBeVisible();
@@ -67,13 +68,13 @@ test('shows progress and restores the previous poster when canceled', async ({ p
   const before = await exportFile(page, 'SVG');
   await importFile(page, 'six-colors.webm');
   await expect(page.getByText(/^Sampling [1-9]\d* of 72$/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Export PNG' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(
     page.getByText('Sampling canceled. Your previous poster is unchanged.'),
   ).toBeVisible();
   await expect(page.getByLabel(strip)).toBeFocused();
-  await expect(page.locator('.source-name')).toHaveText('Built-in demo');
+  await expect(page.locator('.source-name')).toHaveText('Synthetic demo');
   const after = await exportFile(page, 'SVG');
   expect(after.name).toBe(before.name);
   expect(after.bytes.equals(before.bytes)).toBe(true);
@@ -87,7 +88,7 @@ test('a newer import replaces one that is still running', async ({ page }) => {
   await importFile(page, 'reversed.webm');
   await expect(page.getByText(/^Sampling [1-9]/)).toBeVisible();
   await importFile(page, 'six-colors.mp4');
-  await expect(page.locator('.source-name')).toHaveText('six-colors.mp4');
+  await expectImported(page, 'six-colors.mp4');
   await expect(page.getByText('Sampling canceled')).toBeHidden();
   const cells = svgCells((await exportFile(page, 'SVG')).bytes.toString());
   expect(cells).toHaveLength(24);
@@ -111,7 +112,7 @@ test('keeps a title typed during an import, and restores the old one on cancel',
   await importFile(page, 'six-colors.webm');
   await expect(title).toHaveValue('six-colors');
   await title.fill('Color Reel');
-  await expect(page.locator('.source-name')).toHaveText('six-colors.webm');
+  await expectImported(page, 'six-colors.webm');
   await expect(title).toHaveValue('Color Reel');
   await expect(page.getByText('Sampled 24 frames from six-colors.webm')).toHaveAttribute(
     'role',
@@ -124,7 +125,7 @@ test('gives keyboard focus back when a job ends', async ({ page }) => {
   await open(page);
   await setSamples(page, 24);
   await importFile(page, 'six-colors.webm');
-  await expect(page.locator('.source-name')).toHaveText('six-colors.webm');
+  await expectImported(page, 'six-colors.webm');
   const samples = page.getByRole('slider', { name: 'Samples' });
   await samples.focus();
   await page.keyboard.press('ArrowRight');
@@ -172,14 +173,17 @@ const rejected: [string, { name: string; mimeType: string; buffer: Buffer } | st
   ],
 ];
 for (const [name, file, message] of rejected) {
-  test(`explains ${name} and keeps the poster`, async ({ page }) => {
+  test(`explains ${name} and keeps the poster`, async ({ page, problems }) => {
     await trackObjectUrls(page);
     await open(page);
     await page
       .getByTestId('file-input')
       .setInputFiles(typeof file === 'string' ? fixture(file) : file);
     await expect(page.getByRole('alert')).toHaveText(message);
-    await expect(page.locator('.source-name')).toHaveText('Built-in demo');
+    await expect(page.locator('.source-name')).toHaveText('Synthetic demo');
+    // Firefox itself logs a file it cannot decode, which is the point of these tests.
+    const logged = problems.findIndex((text) => /Media resource blob:\S+ could not/.test(text));
+    if (logged >= 0) problems.splice(logged, 1);
     await expect(page.locator('.cells rect')).toHaveCount(72);
     expect(await liveObjectUrls(page)).toBe(0);
     await page.getByRole('button', { name: 'Dismiss' }).click();
@@ -200,6 +204,6 @@ test('accepts a video dropped anywhere on the page', async ({ page }) => {
   await page.dispatchEvent('.inspector', 'dragover', { dataTransfer: transfer });
   await expect(page.getByText('Drop a video to sample it. It stays on this device.')).toBeVisible();
   await page.dispatchEvent('.inspector', 'drop', { dataTransfer: transfer });
-  await expect(page.locator('.source-name')).toHaveText('dropped.webm');
+  await expectImported(page, 'dropped.webm');
   await expect(page.getByText('Drop a video')).toBeHidden();
 });

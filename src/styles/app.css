@@ -806,9 +806,22 @@ svg {
       "inspector" auto / minmax(0, 1fr);
   }
 
+  /* The name of the film sits under the wordmark, so both fit beside the actions. */
   .toolbar {
-    gap: 0.25rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: 1fr 1fr;
+    gap: 0 0.25rem;
     padding: 0 0.5rem 0 0.75rem;
+  }
+
+  .toolbar > .toolbar-group {
+    grid-row: 1 / 3;
+  }
+
+  .wordmark {
+    align-self: end;
+    line-height: 1.2;
   }
 
   .toolbar-group {
@@ -816,7 +829,10 @@ svg {
   }
 
   .source {
+    grid-area: 2 / 1;
+    align-self: start;
     margin-left: 0;
+    color: var(--muted);
   }
 
   .stage {

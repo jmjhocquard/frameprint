@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import {
   expect,
+  expectImported,
   expectNear,
   exportFile,
   importFile,
@@ -14,7 +15,8 @@ import {
 
 test('opens on a demo that is labeled synthetic @mobile', async ({ page }) => {
   await open(page);
-  await expect(page.getByText('A synthetic color sequence, drawn in your browser.')).toBeVisible();
+  await expect(page.locator('.source-name')).toHaveText('Synthetic demo');
+  await expect(page.locator('.source-name')).toBeInViewport({ ratio: 1 });
   await expect(page.locator('.poster')).toContainText('Synthetic demo');
   await expect(page.locator('.cells rect')).toHaveCount(72);
   const overflow = await page.evaluate(
@@ -96,7 +98,7 @@ test('applies the title, background, count and color method', async ({ page }) =
 
   await page.getByRole('radio', { name: 'Charcoal' }).click();
   await expect(poster.locator('.paper')).toHaveAttribute('fill', '#242628');
-  await page.getByLabel('Custom').fill('#336699');
+  await page.getByLabel('Custom paper color').fill('#336699');
   await expect(poster.locator('.paper')).toHaveAttribute('fill', '#336699');
 
   await setSamples(page, 120);
@@ -106,53 +108,105 @@ test('applies the title, background, count and color method', async ({ page }) =
     poster.locator('.cells rect').evaluateAll((all) => all.map((r) => r.getAttribute('fill')));
   const average = await fills();
   expect(average).toHaveLength(24);
-  await expect(page.getByText('of pixels')).toBeHidden();
+  const strip = page.getByLabel('Marked frame');
+  await expect(strip).not.toHaveAttribute('aria-valuetext', /of pixels/);
   await page.getByRole('radio', { name: 'Dominant' }).click();
   await expect(poster).toContainText('Dominant in frame');
-  await expect(page.getByText(/^\d+% of pixels$/)).toBeVisible();
+  await expect(strip).toHaveAttribute('aria-valuetext', /, \d+% of pixels$/);
   expect(await fills()).not.toEqual(average);
 });
 
-test('reads frames with pointer and keyboard, and never exports the mark', async ({
-  page,
-  context,
-}) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('hover previews a frame, click keeps it, and the mark is never exported', async ({ page }) => {
   await open(page);
   const clean = await exportFile(page, 'SVG');
   const box = await page.locator('.poster').boundingBox();
   if (!box) throw new Error('No poster');
-  await page.mouse.move(box.x + 3, box.y + 40);
-  await expect(page.getByText('Sample 1 of 72')).toBeVisible();
-  await expect(page.locator('.mark')).toHaveCount(1);
-
+  const at = (sample: number) => [box.x + ((sample - 0.5) / 72) * box.width, box.y + 80] as const;
   const strip = page.getByLabel('Marked frame');
+  await page.mouse.click(...at(26));
+  await expect(page.getByText('Sample 26 of 72')).toBeVisible();
+  await page.mouse.move(...at(54), { steps: 4 });
+  await expect(page.getByText('Sample 54 of 72')).toBeVisible();
+  // The way to the inspector crosses other samples; the picked one has to come back.
+  const dominant = page.getByRole('radio', { name: 'Dominant' });
+  const target = await dominant.boundingBox();
+  if (!target) throw new Error('No radio');
+  await page.mouse.move(target.x + 20, target.y + 10, { steps: 12 });
+  await expect(page.getByText('Sample 26 of 72')).toBeVisible();
+  await dominant.click();
+  await expect(page.getByText('Sample 26 of 72')).toBeVisible();
+  await expect(page.locator('.mark')).toHaveCount(1);
+  await page.getByRole('radio', { name: 'Average' }).click();
+
   await strip.focus();
   await page.keyboard.press('End');
   await expect(strip).toHaveAttribute('aria-valuetext', /^Sample 72 of 72, 1:35\.3, #[0-9a-f]{6}$/);
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByText('Sample 71 of 72')).toBeVisible();
-  await expect(page.locator('.mark')).toHaveCount(1);
   expect((await exportFile(page, 'SVG')).bytes.equals(clean.bytes)).toBe(true);
-
-  const hex = await page.locator('.facts').getByText(/^#/).innerText();
-  await page.getByRole('button', { name: `Copy ${hex}` }).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(hex);
 });
 
-test('resets an imported film and every setting to the demo', async ({ page }) => {
+test('steps through frames with the buttons and with the keys', async ({ page }) => {
   await open(page);
-  const before = await exportFile(page, 'SVG');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByText('Sample 38 of 72')).toBeVisible();
+  await page.getByRole('button', { name: 'Previous sample' }).click();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByText('Sample 36 of 72')).toBeVisible();
+  await page.getByRole('button', { name: 'Last sample' }).click();
+  await expect(page.getByText('Sample 72 of 72')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next sample' })).toBeDisabled();
+  // Arrow keys that belong to another control must not move the frame.
+  await page.getByRole('radio', { name: 'Vertical' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('radio', { name: 'Horizontal' })).toBeChecked();
+  await expect(page.getByText('Sample 72 of 72')).toBeVisible();
+});
+
+test('copies either color of the picked frame @chromium', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await open(page);
+  for (const reading of ['average', 'dominant']) {
+    const button = page.getByRole('button', { name: `Copy ${reading}` });
+    const hex = (await button.getAttribute('aria-label'))?.split(' ').at(-1) as string;
+    expect(hex).toMatch(/^#[0-9a-f]{6}$/);
+    await button.click();
+    await expect(page.getByText(`Copied ${hex}`)).toBeAttached();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(hex);
+  }
+});
+
+test('closes a video, resets the settings, and undoes both', async ({ page }) => {
+  await open(page);
+  const demo = await exportFile(page, 'SVG');
+  const name = page.locator('.source-name');
   await importFile(page, 'six-colors.webm');
-  await expect(page.locator('.source-name')).toHaveText('six-colors.webm');
-  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('six-colors');
+  await expectImported(page, 'six-colors.webm');
   await page.getByRole('radio', { name: 'Palette grid' }).click();
   await page.getByRole('radio', { name: 'White' }).click();
-  await page.getByRole('button', { name: 'Reset' }).click();
-  await expect(page.locator('.source-name')).toHaveText('Built-in demo');
+  const film = await exportFile(page, 'SVG');
+  await page.getByRole('button', { name: 'Close video' }).click();
+  await page.getByRole('button', { name: 'Reset poster settings' }).click();
+  await expect(name).toHaveText('Synthetic demo');
   const after = await exportFile(page, 'SVG');
-  expect(after.name).toBe(before.name);
-  expect(after.bytes.equals(before.bytes)).toBe(true);
+  expect(after.name).toBe(demo.name);
+  expect(after.bytes.equals(demo.bytes)).toBe(true);
+
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await expectImported(page, 'six-colors.webm');
+  expect((await exportFile(page, 'SVG')).bytes.equals(film.bytes)).toBe(true);
+  await page.keyboard.press('Control+Shift+z');
+  await expect(name).toHaveText('Synthetic demo');
+});
+
+test('undoes a typed title as one step', async ({ page }) => {
+  await open(page);
+  const title = page.getByRole('textbox', { name: 'Title' });
+  await title.pressSequentially(' At Dawn');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(title).toHaveValue('Low Light Ferry');
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
 });
 
 test('reports an export the browser cannot make', async ({ page }) => {
@@ -160,7 +214,8 @@ test('reports an export the browser cannot make', async ({ page }) => {
     HTMLCanvasElement.prototype.toBlob = (callback) => callback(null);
   });
   await open(page);
-  await page.getByRole('button', { name: 'Export PNG' }).click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'PNG image' }).click();
   await expect(page.getByRole('alert')).toHaveText("The PNG couldn't be created. Try SVG.");
   await exportFile(page, 'SVG');
 });
@@ -178,7 +233,7 @@ test('imports, marks and exports by touch @mobile', async ({ page, isMobile }) =
   test.skip(!isMobile, 'Touch flow');
   await open(page);
   await importFile(page, 'six-colors.mp4');
-  await expect(page.locator('.source-name')).toHaveText('six-colors.mp4');
+  await expectImported(page, 'six-colors.mp4');
   const box = await page.locator('.poster').boundingBox();
   if (!box) throw new Error('No poster');
   await page.touchscreen.tap(box.x + box.width - 2, box.y + 30);
@@ -190,23 +245,96 @@ test('imports, marks and exports by touch @mobile', async ({ page, isMobile }) =
   expectNear(colors[0] as [number, number, number], [200, 30, 30]);
 });
 
-test('drops the fade when reduced motion is requested', async ({ page }) => {
+test('moves nothing when reduced motion is requested @mobile', async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page);
-  await expect(page.locator('.artwork')).toHaveCSS('animation-name', 'none');
+  const trigger = page.getByRole('button', { name: 'Export', exact: true });
+  await expect(trigger).not.toHaveCSS('transition-property', /transform/);
+  await trigger.click();
+  const popup = page.locator(isMobile ? '.sheet' : '.menu');
+  await expect(popup).toBeVisible();
+  await expect(popup).not.toHaveCSS('transition-property', /transform/);
 });
 
-test('keeps focused settings clear of the export bar @mobile', async ({ page }) => {
+test('scrolls every focused setting fully into view on a short screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 600 });
   await open(page);
-  await page.setViewportSize({ width: page.viewportSize()?.width ?? 390, height: 700 });
-  const bar = page.locator('.export');
-  for (let i = 0; i < 12; i++) {
-    await page.keyboard.press('Tab');
-    const focused = await page.evaluate(() => {
-      const option = document.activeElement?.closest('.settings .option, .settings .field');
-      return option ? option.getBoundingClientRect().bottom : null;
+  await page.locator('.inspector').evaluate((e) => e.scrollTo(0, 0));
+  const seen = new Set<string>();
+  await page.getByRole('radio', { name: 'Average' }).focus();
+  for (let i = 0; i < 10; i++) {
+    const hidden = await page.evaluate(() => {
+      const panel = document.querySelector('.inspector')?.getBoundingClientRect();
+      const active = document.activeElement;
+      const field = active?.closest('.option, .slider-control') ?? active;
+      if (!panel || !field?.closest('.inspector')) return null;
+      const box = field.getBoundingClientRect();
+      return {
+        name: field.className,
+        by: Math.max(panel.top - box.top, box.bottom - panel.bottom),
+      };
     });
-    const top = (await bar.boundingBox())?.y as number;
-    if (focused !== null) expect(focused).toBeLessThanOrEqual(top + 1);
+    if (hidden) {
+      seen.add(hidden.name);
+      expect(hidden.by, hidden.name).toBeLessThanOrEqual(1);
+    }
+    await page.keyboard.press('Tab');
   }
+  expect(seen.size).toBeGreaterThanOrEqual(3);
+});
+
+const screens = [
+  [320, 640],
+  [390, 844],
+  [768, 1024],
+  [844, 390],
+  [1024, 768],
+  [1366, 600],
+  [1440, 900],
+  [1920, 1080],
+] as const;
+for (const [width, height] of screens) {
+  test(`fits a ${width}x${height} screen with the whole poster in view`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    for (const ratio of ['2:3', '16:9']) {
+      const tab = page.getByRole('tab', { name: 'Format' });
+      if (await tab.isVisible()) await tab.click();
+      await page.getByRole('radio', { name: ratio, exact: true }).click();
+      await expect(page.locator('.poster')).toBeInViewport({ ratio: 0.99 });
+      const scroll = await page.evaluate(() => {
+        const { scrollWidth, scrollHeight, clientWidth, clientHeight } = document.documentElement;
+        return { x: scrollWidth - clientWidth, y: scrollHeight - clientHeight };
+      });
+      expect(scroll).toEqual({ x: 0, y: 0 });
+    }
+    const small = await page.getByRole('button').evaluateAll(
+      (all) =>
+        all.filter((b) => {
+          const { width: w, height: h } = b.getBoundingClientRect();
+          return w > 0 && Math.min(w, h) < 24;
+        }).length,
+    );
+    expect(small).toBe(0);
+  });
+}
+
+test('changes tools without covering the poster @mobile', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Touch flow');
+  await open(page);
+  const poster = page.locator('.poster');
+  const before = await poster.boundingBox();
+  for (const tool of ['Layout', 'Format', 'Finish', 'Color']) {
+    await page.getByRole('tab', { name: tool }).tap();
+    await expect(page.getByRole('tabpanel', { name: tool })).toBeVisible();
+    expect(await poster.boundingBox()).toEqual(before);
+  }
+  const trigger = page.getByRole('button', { name: 'Export', exact: true });
+  await trigger.tap();
+  const sheet = page.getByRole('dialog', { name: 'Export poster' });
+  await expect(sheet).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(trigger).toBeFocused();
 });

@@ -49,6 +49,13 @@ export async function open(page: Page) {
 export const importFile = (page: Page, file: string) =>
   page.getByTestId('file-input').setInputFiles(fixture(file));
 
+/** The name appears as soon as an import starts, so the end is when the frames can be used. */
+export async function expectImported(page: Page, name: string) {
+  await expect(page.locator('.source-name')).toHaveText(name);
+  await expect(page.getByRole('progressbar')).toBeHidden();
+  await expect(page.getByLabel('Marked frame')).toBeEnabled();
+}
+
 export async function setSamples(page: Page, count: number) {
   const slider = page.getByRole('slider', { name: 'Samples' });
   await slider.focus();
@@ -59,7 +66,8 @@ export async function setSamples(page: Page, count: number) {
 
 export async function exportFile(page: Page, format: 'PNG' | 'SVG') {
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: `Export ${format}` }).click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  await page.locator(`[data-format=${format.toLowerCase()}]`).click();
   const download = await pending;
   return { name: download.suggestedFilename(), bytes: await readFile(await download.path()) };
 }

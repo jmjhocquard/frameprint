@@ -287,6 +287,7 @@ export function Inspector(props: InspectorProps) {
   return (
     <Tabs.Root
       className="inspector compact"
+      render={<aside aria-label="Inspector" />}
       value={panel}
       onValueChange={(next) => onPanel(next as Panel)}
     >
