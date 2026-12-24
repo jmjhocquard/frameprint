@@ -1,10 +1,9 @@
 import { Button } from '@base-ui/react/button';
 import { Progress } from '@base-ui/react/progress';
-import { CaretLeftIcon } from '@phosphor-icons/react/dist/csr/CaretLeft';
-import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { formatTime } from '../core/sampling.ts';
 import type { Job } from '../state/useFilm.ts';
 import { sampleText } from './Film.tsx';
+import { Icon } from './Icon.tsx';
 import { IconButton } from './IconButton.tsx';
 
 export interface StepsProps {
@@ -53,7 +52,7 @@ export function Steps(props: StepsProps) {
         disabled={index === 0}
         onClick={() => onPick(index - 1)}
       >
-        <CaretLeftIcon size={18} weight="bold" />
+        <Icon name="CaretLeft" size={18} />
       </IconButton>
       <span className="number position">
         <span className="visually-hidden">{sampleText(index, total)}</span>
@@ -68,7 +67,7 @@ export function Steps(props: StepsProps) {
         disabled={index === total - 1}
         onClick={() => onPick(index + 1)}
       >
-        <CaretRightIcon size={18} weight="bold" />
+        <Icon name="CaretRight" size={18} />
       </IconButton>
       <span className="number time">
         {time !== undefined && formatTime(time)}

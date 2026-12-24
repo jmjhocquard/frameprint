@@ -1,19 +1,13 @@
 import { Button } from '@base-ui/react/button';
 import { Field } from '@base-ui/react/field';
 import { Tabs } from '@base-ui/react/tabs';
-import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
-import { CopyIcon } from '@phosphor-icons/react/dist/csr/Copy';
-import { EyedropperIcon } from '@phosphor-icons/react/dist/csr/Eyedropper';
-import { FrameCornersIcon } from '@phosphor-icons/react/dist/csr/FrameCorners';
-import { SquaresFourIcon } from '@phosphor-icons/react/dist/csr/SquaresFour';
-import { TextAaIcon } from '@phosphor-icons/react/dist/csr/TextAa';
-import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle';
 import { type ReactNode, type RefObject, useMemo, useState } from 'react';
 import { toHex } from '../core/color.ts';
 import { composePoster, type PosterInput, paperHex, usesMethod } from '../core/compose.ts';
 import { type Frame, frameHex } from '../core/film.ts';
 import type { Film } from '../state/useFilm.ts';
 import { Choice, SampleSlider, Toggle } from './controls.tsx';
+import { Icon } from './Icon.tsx';
 import { LAYOUTS, type Look, layoutOf, METHODS, PAPERS, RATIOS } from './looks.ts';
 import { Artwork } from './Poster.tsx';
 import { Steps, type StepsProps } from './Steps.tsx';
@@ -54,9 +48,9 @@ function CopyColor({ name, hex }: { name: string; hex: string }) {
     <>
       <Button className="copy number" aria-label={`Copy ${name} ${hex}`} onClick={copy}>
         {hex}
-        {!shown && <CopyIcon size={14} aria-hidden="true" />}
-        {shown?.ok && <CheckIcon size={14} weight="bold" aria-hidden="true" />}
-        {shown && !shown.ok && <WarningCircleIcon size={14} aria-hidden="true" />}
+        {!shown && <Icon name="Copy" size={14} />}
+        {shown?.ok && <Icon name="Check" size={14} />}
+        {shown && !shown.ok && <Icon name="WarningCircle" size={14} />}
       </Button>
       <span className="visually-hidden" role="status">
         {shown && (shown.ok ? `Copied ${hex}` : 'Copy failed')}
@@ -239,7 +233,7 @@ function FinishPanel({ film, look, title, titleRef, onTitle, onLook }: Inspector
             onChange={(event) => onLook({ background: event.currentTarget.value })}
           />
           {isPreset ? (
-            <EyedropperIcon size={18} aria-hidden="true" />
+            <Icon name="Eyedropper" size={18} />
           ) : (
             <span className="paper-chip" style={{ background: look.background }} />
           )}
@@ -255,10 +249,20 @@ const PANELS: readonly {
   icon: ReactNode;
   Content: (props: InspectorProps) => ReactNode;
 }[] = [
-  { id: 'layout', label: 'Layout', icon: <SquaresFourIcon size={22} />, Content: LayoutPanel },
-  { id: 'frame', label: 'Color', icon: <EyedropperIcon size={22} />, Content: FramePanel },
-  { id: 'finish', label: 'Finish', icon: <TextAaIcon size={22} />, Content: FinishPanel },
-  { id: 'format', label: 'Format', icon: <FrameCornersIcon size={22} />, Content: FormatPanel },
+  {
+    id: 'layout',
+    label: 'Layout',
+    icon: <Icon name="SquaresFour" size={22} />,
+    Content: LayoutPanel,
+  },
+  { id: 'frame', label: 'Color', icon: <Icon name="Eyedropper" size={22} />, Content: FramePanel },
+  { id: 'finish', label: 'Finish', icon: <Icon name="TextAa" size={22} />, Content: FinishPanel },
+  {
+    id: 'format',
+    label: 'Format',
+    icon: <Icon name="FrameCorners" size={22} />,
+    Content: FormatPanel,
+  },
 ];
 
 export function Inspector(props: InspectorProps) {

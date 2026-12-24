@@ -1,5 +1,4 @@
 import { Tooltip } from '@base-ui/react/tooltip';
-import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { composePoster, paperHex, posterSize, usesMethod } from './core/compose.ts';
@@ -10,6 +9,7 @@ import { exportName, sceneToSvg } from './core/svg.ts';
 import { type Film, useFilm } from './state/useFilm.ts';
 import { useHistory } from './state/useHistory.ts';
 import { Film as FilmStrip } from './ui/Film.tsx';
+import { Icon } from './ui/Icon.tsx';
 import { IconButton } from './ui/IconButton.tsx';
 import { Inspector, type Panel } from './ui/Inspector.tsx';
 import { DEFAULT_LOOK, type Look, layoutOf } from './ui/looks.ts';
@@ -313,7 +313,7 @@ export function App() {
                   strip.current?.focus({ preventScroll: true });
                 }}
               >
-                <XIcon size={16} />
+                <Icon name="X" size={16} />
               </IconButton>
             </div>
           )}
