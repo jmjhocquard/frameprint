@@ -20,6 +20,10 @@ export const TOLERANCE = 9;
 export const fixture = (name: string) =>
   fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url));
 
+const allowed = new WeakMap<string[], RegExp>();
+/** Lets one kind of message pass, whenever it arrives. */
+export const allow = (problems: string[], pattern: RegExp) => void allowed.set(problems, pattern);
+
 /** Every test fails on an unexpected console message, page error or off-origin request. */
 export const test = base.extend<{ problems: string[] }>({
   problems: [
@@ -35,7 +39,7 @@ export const test = base.extend<{ problems: string[] }>({
         if (!url.startsWith(origin) && !/^(blob|data):/.test(url)) problems.push(`Request: ${url}`);
       });
       await use(problems);
-      expect(problems).toEqual([]);
+      expect(problems.filter((text) => !allowed.get(problems)?.test(text))).toEqual([]);
     },
     { auto: true },
   ],
@@ -46,13 +50,51 @@ export async function open(page: Page) {
   await expect(page.locator('.poster text').first()).toBeVisible();
 }
 
+/** Opens a tool panel where they sit behind tabs, on phones. */
+export async function openPanel(page: Page, name: 'Layout' | 'Color' | 'Finish' | 'Format') {
+  const tab = page.getByRole('tab', { name });
+  if (await tab.isVisible()) await tab.click();
+}
+
+type LayoutName =
+  | 'Strata'
+  | 'Barcode'
+  | 'Horizon'
+  | 'Scenes'
+  | 'Squares'
+  | 'Rings'
+  | 'Pictures'
+  | 'Palette'
+  | 'Rows'
+  | 'Grid';
+
+export async function chooseLayout(page: Page, name: LayoutName) {
+  await openPanel(page, 'Layout');
+  await page.getByRole('radio', { name, exact: true }).click();
+}
+
+export async function chooseColor(page: Page, name: 'Average' | 'Dominant' | 'Vivid') {
+  await openPanel(page, 'Color');
+  await page.getByRole('radio', { name }).click();
+}
+
+/** One flat cell per sample in a known reading, so that every sample can be checked. */
+export async function openBarcode(page: Page) {
+  await open(page);
+  await chooseLayout(page, 'Barcode');
+  await chooseColor(page, 'Average');
+}
+
+/** The artwork of the preview, one element per sample in flat layouts. */
+export const CELLS = '.poster .art rect:not(.paper)';
+
 export const importFile = (page: Page, file: string) =>
   page.getByTestId('file-input').setInputFiles(fixture(file));
 
 /** The name appears as soon as an import starts, so the end is when the frames can be used. */
 export async function expectImported(page: Page, name: string) {
   await expect(page.locator('.source-name')).toHaveText(name);
-  await expect(page.getByRole('progressbar')).toBeHidden();
+  await expect(page.getByRole('progressbar')).toBeHidden({ timeout: 20_000 });
   await expect(page.getByLabel('Marked frame')).toBeEnabled();
 }
 
@@ -64,7 +106,7 @@ export async function setSamples(page: Page, count: number) {
   await expect(slider).toHaveValue(String(count));
 }
 
-export async function exportFile(page: Page, format: 'PNG' | 'SVG') {
+export async function exportFile(page: Page, format: 'PNG' | 'PNG-large' | 'SVG') {
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   await page.locator(`[data-format=${format.toLowerCase()}]`).click();
@@ -81,7 +123,8 @@ export interface SvgCell {
 }
 
 export function svgCells(svg: string): SvgCell[] {
-  const pattern = /<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)" fill="#(..)(..)(..)"\/>/g;
+  const pattern =
+    /<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)" fill="#(..)(..)(..)"(?: shape-rendering="crispEdges")?\/>/g;
   return [...svg.matchAll(pattern)].map(([, x, y, w, h, ...hex]) => ({
     x: Number(x),
     y: Number(y),
@@ -128,7 +171,9 @@ export async function readPixels(
         colors: points.map(([x, y]) => [...context.getImageData(x, y, 1, 1).data].slice(0, 3)),
         // Where the ink of each line starts and ends, and how much there is, on ivory paper.
         ink: texts.map(({ x, y, size }) => {
-          const width = Math.round(size * 6);
+          // The whole line: up to whatever is printed to the right of it, or to the edge.
+          const beside = texts.map((other) => other.x).filter((left) => left > x);
+          const width = Math.floor(Math.min(canvas.width, ...beside) - x);
           const { data } = context.getImageData(x, y - size, width, Math.round(size * 1.2));
           const inked = [...data.keys()].filter((i) => i % 4 === 0 && (data[i] as number) < 170);
           const columns = inked.map((i) => (i / 4) % width);
@@ -145,6 +190,74 @@ export async function readPixels(
   await blank.close();
   return result;
 }
+
+/**
+ * Decodes two exported files, shrinks both to 1/10 and returns how far their colors are apart,
+ * from 0 to 255: at the worst pixel and on average.
+ */
+export async function comparePictures(page: Page, png: Buffer, svg: Buffer) {
+  const blank = await page.context().newPage();
+  const result = await blank.evaluate(
+    async (files) => {
+      const [a, b] = await Promise.all(
+        files.map(async ([type, data]) => {
+          const image = new Image();
+          image.src = `data:${type};base64,${data}`;
+          await image.decode();
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(image.naturalWidth / 10);
+          canvas.height = Math.round(image.naturalHeight / 10);
+          const full = document.createElement('canvas');
+          full.width = image.naturalWidth;
+          full.height = image.naturalHeight;
+          full.getContext('2d')?.drawImage(image, 0, 0);
+          const context = canvas.getContext('2d', { willReadFrequently: true });
+          if (!context) throw new Error('No canvas');
+          context.imageSmoothingQuality = 'high';
+          context.drawImage(full, 0, 0, canvas.width, canvas.height);
+          return context.getImageData(0, 0, canvas.width, canvas.height).data;
+        }),
+      );
+      if (!a || !b || a.length !== b.length) throw new Error('The files differ in size');
+      let worst = 0;
+      let sum = 0;
+      a.forEach((v, i) => {
+        const difference = Math.abs(v - (b[i] as number));
+        worst = Math.max(worst, difference);
+        sum += difference;
+      });
+      return { worst, mean: sum / a.length };
+    },
+    [
+      ['image/png', png.toString('base64')],
+      ['image/svg+xml', svg.toString('base64')],
+    ] as const,
+  );
+  await blank.close();
+  return result;
+}
+
+const LEVELS = [30, 78, 126, 174, 222];
+/** The number of the frame whose color this is, in tests/fixtures/numbered.* and its variants. */
+export function frameNumber(rgb: Rgb): number {
+  return rgb.reduce((sum, value) => {
+    const digit = Math.min(4, Math.max(0, Math.round((value - 30) / 48)));
+    expectNear([value, value, value], [LEVELS[digit], LEVELS[digit], LEVELS[digit]] as Rgb, 12);
+    return sum * 5 + digit;
+  }, 0);
+}
+
+/** The length of a fixture as this browser reports it. */
+export const durationOf = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const input = document.querySelector<HTMLInputElement>('#probe');
+        const video = document.createElement('video');
+        video.onloadedmetadata = () => resolve(video.duration);
+        video.src = URL.createObjectURL(input?.files?.[0] as File);
+      }),
+  );
 
 export function expectNear(actual: Rgb, wanted: Rgb, tolerance = TOLERANCE) {
   const distance = Math.max(...actual.map((v, i) => Math.abs(v - (wanted[i] as number))));

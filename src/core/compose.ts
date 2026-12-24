@@ -75,7 +75,9 @@ export function posterFacts(
   input: Pick<PosterInput, 'samples' | 'duration' | 'method' | 'layout' | 'synthetic'>,
 ): string[] {
   const { samples, duration, method, layout, synthetic } = input;
-  const interval = duration / samples.length;
+  const [first, second] = samples;
+  // Not always an even part of the running time: a film's picture can start late.
+  const interval = first && second ? second.time - first.time : duration / samples.length;
   const colors: Partial<Record<Layout, string>> = {
     horizon: 'Average colors, top to bottom',
     strata: 'Main colors by share of each frame',
@@ -389,7 +391,7 @@ function contact(area: Box, samples: Samples, gap: number): Art {
 function palette(area: Box, samples: Samples, sheet: Sheet): Art {
   const { ink, quiet, credits } = sheet;
   const gap = Math.round(credits * 0.9);
-  const label = Math.round(credits * (CREDIT_LEADING + 1.7));
+  const label = Math.round(credits * (CREDIT_LEADING + 2.2));
   const strip = Math.round(area.h * 0.11);
   const film = stripes({ ...area, y: area.y + area.h - strip, h: strip }, samples, 'average', 'x');
   const colors = mainColors(read(samples), PALETTE_COLORS);

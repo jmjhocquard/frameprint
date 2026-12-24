@@ -31,8 +31,12 @@ const PICTURE_SIDE = 512;
 const PICTURE_QUALITY = 0.88;
 /** Frames looked at before sampling starts, to find black bars. */
 const PROBES = 8;
-/** Longest wait, once a seek has settled, for the browser to present the new frame. */
-const PRESENT_GRACE = 50;
+/**
+ * Longest wait, once a seek has settled, for the browser to present the new frame. Browsers
+ * present one after every seek, however late, but not while the page is hidden.
+ */
+const PRESENT_TIMEOUT = 1000;
+const HIDDEN_PRESENT_TIMEOUT = 50;
 
 const CODEC_MESSAGE =
   "This browser can't decode the picture in this file. Try an H.264 MP4 or a VP9 WebM.";
@@ -79,8 +83,12 @@ interface Wait {
   onTimeout: () => VideoError;
 }
 
-/** Moves to `time` and resolves once its frame can be drawn. */
-async function seek(video: HTMLVideoElement, time: number, signal: AbortSignal): Promise<void> {
+/** Moves to `time`, waits until its frame can be drawn and returns that frame's own time. */
+async function seek(
+  video: HTMLVideoElement,
+  time: number,
+  signal: AbortSignal,
+): Promise<number | undefined> {
   const settled = waitFor(video, 'seeked', {
     timeout: SEEK_TIMEOUT,
     signal,
@@ -91,13 +99,21 @@ async function seek(video: HTMLVideoElement, time: number, signal: AbortSignal):
       ),
   });
   // `seeked` can fire just before the new frame is ready to draw, which would read the old one.
-  const presented = new Promise<void>((resolve) => {
-    video.requestVideoFrameCallback?.(() => resolve());
+  const presented = new Promise<number>((resolve) => {
+    video.requestVideoFrameCallback?.((_, frame) => resolve(frame.mediaTime));
   });
   video.currentTime = time;
   await settled;
-  await Promise.race([presented, new Promise((resolve) => setTimeout(resolve, PRESENT_GRACE))]);
+  const patience =
+    document.hidden || !video.requestVideoFrameCallback ? HIDDEN_PRESENT_TIMEOUT : PRESENT_TIMEOUT;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), patience);
+  });
+  const shown = await Promise.race([presented, late]);
+  clearTimeout(timer);
   signal.throwIfAborted();
+  return shown;
 }
 
 /** Live-muxed WebM reports an infinite length until the player has been sent past its end. */
@@ -117,16 +133,15 @@ async function resolveDuration(video: HTMLVideoElement, signal: AbortSignal): Pr
 }
 
 /**
- * The time of the first picture. Some files start their picture late, and Chromium holds that
- * picture until then, so sampling from zero would read it again and again.
+ * The time of the first picture. Some files start their picture late, and Chromium shows that
+ * picture early until then, so sampling from zero would read it again and again.
  */
-async function pictureStart(video: HTMLVideoElement): Promise<number> {
-  if (!video.requestVideoFrameCallback) return 0;
-  const first = new Promise<number>((resolve) => {
-    video.requestVideoFrameCallback((_, frame) => resolve(frame.mediaTime));
-  });
-  const grace = new Promise<number>((resolve) => setTimeout(() => resolve(0), PRESENT_GRACE));
-  return Promise.race([first, grace]);
+async function pictureStart(video: HTMLVideoElement, signal: AbortSignal): Promise<number> {
+  // Not zero: Chromium presents nothing when a seek does not move.
+  const asked = 0.001;
+  const shown = (await seek(video, asked, signal)) ?? 0;
+  // A start at or past the end would leave nothing to sample.
+  return shown > asked && shown < video.duration ? shown : 0;
 }
 
 /** Copies pictures out of the video, shrunk only if they are larger than `MEASURE_SIDE`. */
@@ -219,12 +234,10 @@ export async function sampleVideo(
         new VideoError('timeout', 'The video took too long to open. Try a shorter file.'),
     });
     video.src = url;
-    const started = pictureStart(video);
     await ready;
     // The container opened and its audio may play, but no picture was decoded.
     if (video.videoWidth === 0) throw new VideoError('codec', CODEC_MESSAGE);
 
-    const start = await started;
     const duration = await resolveDuration(video, signal);
     if (!(duration >= MIN_DURATION)) {
       throw new VideoError('too-short', 'This video is too short to sample. Use at least 0.2 s.');
@@ -237,9 +250,8 @@ export async function sampleVideo(
     reader = new Reader(video);
     const { width, height } = reader;
     const whole: Region = { x: 0, y: 0, w: width, h: height };
-    // A start at or past the end would leave nothing to sample.
-    const offset = start < duration ? start : 0;
-    const timesFor = (n: number) => midpoints(duration - offset, n).map((t) => t + offset);
+    const start = await pictureStart(video, signal);
+    const timesFor = (n: number) => midpoints(duration - start, n).map((t) => t + start);
 
     let crop: Region | null = null;
     if (!keepBars) {

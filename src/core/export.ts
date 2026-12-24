@@ -9,8 +9,6 @@ const FACES: Record<FontRole, { family: string; url: string }> = {
   credits: { family: 'Frameprint Credits', url: creditsUrl },
 };
 
-const fontOf = (font: FontRole, size: number) => `${size}px ${FONT_STACKS[font]}`;
-
 function toBase64(buffer: ArrayBuffer): string {
   let binary = '';
   for (const byte of new Uint8Array(buffer)) binary += String.fromCharCode(byte);
@@ -39,14 +37,20 @@ export function loadPosterFonts(): Promise<string> {
   return fontCss;
 }
 
-/** Text is measured at a fixed size and scaled, so results never depend on hinting. */
+/**
+ * Text is measured and drawn at this one size, then scaled. Firefox snaps the type size of a
+ * canvas but not of an SVG, so the same title would come out wider in one file than the other.
+ */
+const TYPE_SIZE = 100;
+const fontOf = (font: FontRole) => `${TYPE_SIZE}px ${FONT_STACKS[font]}`;
+
 export function createMeasure(): Measure {
   const context = document.createElement('canvas').getContext('2d');
   if (!context) throw new Error('Canvas 2D is not available in this browser.');
   context.textRendering = 'geometricPrecision';
   return (text, font, size) => {
-    context.font = fontOf(font, 100);
-    return (context.measureText(text).width * size) / 100;
+    context.font = fontOf(font);
+    return (context.measureText(text).width * size) / TYPE_SIZE;
   };
 }
 
@@ -116,9 +120,14 @@ export async function sceneToPng(scene: Scene, scale = 1): Promise<Blob> {
     for (const shape of scene.shapes) await drawShape(context, shape);
     context.textRendering = 'geometricPrecision';
     for (const run of scene.texts) {
-      context.font = fontOf(run.font, run.size);
+      const zoom = run.size / TYPE_SIZE;
+      context.save();
+      context.translate(run.x, run.y);
+      context.scale(zoom, zoom);
+      context.font = fontOf(run.font);
       context.fillStyle = run.fill;
-      context.fillText(run.text, run.x, run.y);
+      context.fillText(run.text, 0, 0);
+      context.restore();
     }
     // A canvas over the browser's size limit stays empty instead of failing.
     if (context.getImageData(0, 0, 1, 1).data[3] === 0) throw new Error('The canvas is too large.');

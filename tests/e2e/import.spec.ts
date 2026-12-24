@@ -1,13 +1,19 @@
 import {
+  allow,
+  CELLS,
+  chooseColor,
+  durationOf,
   expect,
   expectImported,
   expectNear,
   exportFile,
   fixture,
+  frameNumber,
   importFile,
   liveObjectUrls,
-  open,
+  openBarcode,
   REEL,
+  type Rgb,
   setSamples,
   slowSeeks,
   svgCells,
@@ -20,12 +26,13 @@ const strip = 'Marked frame';
 for (const file of ['six-colors.mp4', 'six-colors.webm', 'no-duration.webm']) {
   test(`samples ${file} in order, from real pixels`, async ({ page }) => {
     await trackObjectUrls(page);
-    await open(page);
+    await openBarcode(page);
     await setSamples(page, 24);
     await importFile(page, file);
     await expectImported(page, file);
-    for (const method of ['Average', 'Dominant']) {
-      await page.getByRole('radio', { name: method }).click();
+    // A frame of one color reads the same in all three ways.
+    for (const method of ['Average', 'Dominant', 'Vivid'] as const) {
+      await chooseColor(page, method);
       const { bytes } = await exportFile(page, 'SVG');
       const cells = svgCells(bytes.toString());
       expect(cells).toHaveLength(24);
@@ -39,8 +46,91 @@ for (const file of ['six-colors.mp4', 'six-colors.webm', 'no-duration.webm']) {
   });
 }
 
+const NUMBERED = {
+  // 120 frames at 24 per second, one keyframe, stored out of order in the MP4.
+  'numbered.mp4': (time: number) => Math.floor(time * 24),
+  'numbered.webm': (time: number) => Math.floor(time * 24),
+  // Sixty frames of 1/24 s, then sixty of 1/12 s.
+  'variable-rate.mp4': (time: number) =>
+    time < 2.5 ? Math.floor(time * 24) : Math.floor(time * 12 + 30),
+};
+for (const [file, frameAt] of Object.entries(NUMBERED)) {
+  test(`reads exactly the right frames of ${file}`, async ({ page }) => {
+    await page.goto('about:blank');
+    await page.setContent('<input type="file" id="probe">');
+    await page.locator('#probe').setInputFiles(fixture(file));
+    const duration = await durationOf(page);
+    await openBarcode(page);
+    await importFile(page, file);
+    await expectImported(page, file);
+    const cells = svgCells((await exportFile(page, 'SVG')).bytes.toString());
+    expect(cells.map((cell) => frameNumber(cell.rgb))).toEqual(
+      Array.from({ length: 72 }, (_, i) => frameAt(((i + 0.5) * duration) / 72)),
+    );
+  });
+}
+
+for (const delay of [0, 80]) {
+  const opened = delay ? 'that opens slowly' : 'that opens at once';
+  test(`never repeats the first frame of a late-starting film ${opened}`, async ({
+    page,
+    browserName,
+  }) => {
+    // The slow variant answers the first seek long after the file has opened.
+    if (delay) await slowSeeks(page, delay);
+    await openBarcode(page);
+    await importFile(page, 'late-start.mp4');
+    await expectImported(page, 'late-start.mp4');
+    const cells = svgCells((await exportFile(page, 'SVG')).bytes.toString());
+    // Chromium keeps the empty 1.5 s at the start of the timeline; Firefox drops it.
+    const [start, length] = browserName === 'firefox' ? [0, 5] : [1.5, 3.5];
+    expect(cells.map((cell) => frameNumber(cell.rgb))).toEqual(
+      Array.from({ length: 72 }, (_, i) =>
+        Math.floor((start + ((i + 0.5) * length) / 72 - start) * 24),
+      ),
+    );
+    await expect(page.locator('.poster')).toContainText(`one every ${(length / 72).toFixed(2)} s`);
+  });
+}
+
+test('leaves black bars out, and keeps them on request', async ({ page }) => {
+  await openBarcode(page);
+  await setSamples(page, 24);
+  const crop = page.getByRole('switch', { name: 'Crop black bars' });
+  await expect(crop).toBeHidden();
+  await importFile(page, 'letterboxed.mp4');
+  await expectImported(page, 'letterboxed.mp4');
+  await expect(crop).toBeChecked();
+  const read = async () => svgCells((await exportFile(page, 'SVG')).bytes.toString());
+  const cropped = await read();
+  cropped.forEach((cell, i) => {
+    expectNear(cell.rgb, REEL[Math.floor(i / 4)] as Rgb);
+  });
+  await crop.click();
+  await expect(crop).not.toBeChecked();
+  await expect(page.getByLabel(strip)).toBeEnabled();
+  // 76 of 108 lines are lit, averaged as light: 200 falls to about 171.
+  expectNear((await read())[0]?.rgb as Rgb, [171, 23, 23]);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(crop).toBeChecked();
+  expect(await read()).toEqual(cropped);
+});
+
+test('keeps the bars of a film that fills the screen later on', async ({ page }) => {
+  await openBarcode(page);
+  await setSamples(page, 24);
+  await importFile(page, 'opens-up.mp4');
+  await expectImported(page, 'opens-up.mp4');
+  await expect(page.getByRole('switch', { name: 'Crop black bars' })).toBeHidden();
+  const cells = svgCells((await exportFile(page, 'SVG')).bytes.toString());
+  expect(cells).toHaveLength(24);
+  expectNear(cells[0]?.rgb as Rgb, [171, 23, 23]);
+  expectNear(cells[20]?.rgb as Rgb, [235, 235, 235]);
+  expect(cells[23]?.rgb[0]).toBeLessThan(210);
+});
+
 test('samples the same file identically twice, and again at a new count', async ({ page }) => {
-  await open(page);
+  await openBarcode(page);
   await setSamples(page, 24);
   await importFile(page, 'six-colors.webm');
   await expectImported(page, 'six-colors.webm');
@@ -53,7 +143,7 @@ test('samples the same file identically twice, and again at a new count', async 
 
   await page.getByRole('slider', { name: 'Samples' }).focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('.cells rect')).toHaveCount(36);
+  await expect(page.locator(CELLS)).toHaveCount(36);
   await expect(page.getByLabel(strip)).toBeEnabled();
   const cells = svgCells((await exportFile(page, 'SVG')).bytes.toString());
   cells.forEach((cell, i) => {
@@ -64,7 +154,7 @@ test('samples the same file identically twice, and again at a new count', async 
 test('shows progress and restores the previous poster when canceled', async ({ page }) => {
   await slowSeeks(page, 60);
   await trackObjectUrls(page);
-  await open(page);
+  await openBarcode(page);
   const before = await exportFile(page, 'SVG');
   await importFile(page, 'six-colors.webm');
   await expect(page.getByText(/^Sampling [1-9]\d* of 72$/)).toBeVisible();
@@ -83,7 +173,7 @@ test('shows progress and restores the previous poster when canceled', async ({ p
 
 test('a newer import replaces one that is still running', async ({ page }) => {
   await slowSeeks(page, 40);
-  await open(page);
+  await openBarcode(page);
   await setSamples(page, 24);
   await importFile(page, 'reversed.webm');
   await expect(page.getByText(/^Sampling [1-9]/)).toBeVisible();
@@ -101,7 +191,7 @@ test('keeps a title typed during an import, and restores the old one on cancel',
   page,
 }) => {
   await slowSeeks(page, 60);
-  await open(page);
+  await openBarcode(page);
   await setSamples(page, 24);
   const title = page.getByRole('textbox', { name: 'Title' });
   await importFile(page, 'six-colors.webm');
@@ -122,7 +212,7 @@ test('keeps a title typed during an import, and restores the old one on cancel',
 
 test('gives keyboard focus back when a job ends', async ({ page }) => {
   await slowSeeks(page, 30);
-  await open(page);
+  await openBarcode(page);
   await setSamples(page, 24);
   await importFile(page, 'six-colors.webm');
   await expectImported(page, 'six-colors.webm');
@@ -143,7 +233,7 @@ test('gives up on a seek that never settles', async ({ page }) => {
   await slowSeeks(page, Number.POSITIVE_INFINITY);
   await trackObjectUrls(page);
   await page.clock.install();
-  await open(page);
+  await openBarcode(page);
   await importFile(page, 'six-colors.webm');
   await expect(page.getByText('Sampling 0 of 72')).toBeVisible();
   await page.clock.fastForward(10_500);
@@ -151,7 +241,7 @@ test('gives up on a seek that never settles', async ({ page }) => {
     'The video stopped responding at 0:00.0. Try fewer samples or a shorter file.',
   );
   expect(await liveObjectUrls(page)).toBe(0);
-  await expect(page.locator('.cells rect')).toHaveCount(72);
+  await expect(page.locator(CELLS)).toHaveCount(72);
 });
 
 const rejected: [string, { name: string; mimeType: string; buffer: Buffer } | string, RegExp][] = [
@@ -174,17 +264,16 @@ const rejected: [string, { name: string; mimeType: string; buffer: Buffer } | st
 ];
 for (const [name, file, message] of rejected) {
   test(`explains ${name} and keeps the poster`, async ({ page, problems }) => {
+    // Firefox itself logs a file it cannot decode, which is the point of these tests.
+    allow(problems, /Media resource blob:\S+ could not/);
     await trackObjectUrls(page);
-    await open(page);
+    await openBarcode(page);
     await page
       .getByTestId('file-input')
       .setInputFiles(typeof file === 'string' ? fixture(file) : file);
     await expect(page.getByRole('alert')).toHaveText(message);
     await expect(page.locator('.source-name')).toHaveText('Synthetic demo');
-    // Firefox itself logs a file it cannot decode, which is the point of these tests.
-    const logged = problems.findIndex((text) => /Media resource blob:\S+ could not/.test(text));
-    if (logged >= 0) problems.splice(logged, 1);
-    await expect(page.locator('.cells rect')).toHaveCount(72);
+    await expect(page.locator(CELLS)).toHaveCount(72);
     expect(await liveObjectUrls(page)).toBe(0);
     await page.getByRole('button', { name: 'Dismiss' }).click();
     await expect(page.getByText('Sample 37 of 72')).toBeVisible();
@@ -192,7 +281,7 @@ for (const [name, file, message] of rejected) {
 }
 
 test('accepts a video dropped anywhere on the page', async ({ page }) => {
-  await open(page);
+  await openBarcode(page);
   const { readFile } = await import('node:fs/promises');
   const data = (await readFile(fixture('six-colors.webm'))).toString('base64');
   const transfer = await page.evaluateHandle((encoded) => {

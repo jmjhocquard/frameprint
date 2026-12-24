@@ -84,6 +84,30 @@ ffmpeg(
   ...['-itsoffset', '1.5', '-i', 'numbered.mp4', '-c', 'copy', '-avoid_negative_ts', 'disabled'],
   ...['-movflags', '+faststart', 'late-start.mp4'],
 );
+// The same frames at an uneven pace: the first sixty last 1/24 s, the others 1/12 s.
+ffmpeg(
+  ...['-i', 'numbered.mp4', '-vf', "setpts='if(lt(N,60),N,2*N-60)/24/TB'", '-fps_mode', 'vfr'],
+  ...[...h264, ...bt709, '-video_track_timescale', '24000', '-movflags', '+faststart'],
+  'variable-rate.mp4',
+);
+
+// The six colors between black bars. In the second clip the picture fills the screen for one
+// second near the end, so the bars are part of that film.
+const barred = (opensUp) => [
+  ...inputs(COLORS),
+  ...['-filter_complex', filter.replace('scale=', `${bars(opensUp)},scale=`)],
+  ...['-map', '[v]', ...bt709, '-c:v', 'libx264', '-crf', '12', '-g', '6'],
+  ...['-movflags', '+faststart'],
+];
+const bars = (opensUp) =>
+  ['0', '92']
+    .map(
+      (y) =>
+        `drawbox=y=${y}:h=16:w=iw:color=black:t=fill${opensUp ? ":enable='not(between(t,5.05,5.45))'" : ''}`,
+    )
+    .join(',');
+ffmpeg(...barred(false), 'letterboxed.mp4');
+ffmpeg(...barred(true), 'opens-up.mp4');
 
 // MPEG-4 Part 2 video beside AAC audio: the container opens, the picture does not.
 ffmpeg(

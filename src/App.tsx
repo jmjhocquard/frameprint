@@ -26,6 +26,9 @@ const REPAINTS = 8;
 const OWNS_KEYS =
   'input:not([aria-label="Marked frame"]), [role=radio], [role=tab], [role=slider], [role=menu], [role=menuitem], [role=dialog]';
 
+/** Where letters and Escape already mean something. */
+const OWNS_LETTERS = 'input:not([type=range]):not([type=radio]), [role=menu], [role=dialog]';
+
 type Snapshot = { film: Film; title: string } & Look;
 
 /** Typing a title or dragging in the color picker undoes as one step. */
@@ -134,12 +137,13 @@ export function App() {
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-    if (event.defaultPrevented || target.closest(OWNS_KEYS)) return;
+    if (event.defaultPrevented || target.closest(OWNS_LETTERS)) return;
     if (key === 'f' || (key === 'escape' && solo)) {
       event.preventDefault();
       setSolo((current) => key === 'f' && !current);
       return;
     }
+    if (target.closest(OWNS_KEYS)) return;
     const [back, on] = [picked - 1, picked + 1];
     const moves: Record<string, number> = {
       ...{ arrowleft: back, arrowup: back, arrowright: on, arrowdown: on },
@@ -224,7 +228,8 @@ export function App() {
     <div
       className="workspace"
       data-solo={(solo && !compact) || undefined}
-      style={roomLight(frames[Math.min(picked, frames.length - 1)])}
+      // Steady during an import: following every new sample would keep changing the room.
+      style={roomLight(film.frames[Math.min(film.frames.length - 1, picked)])}
       onDragOver={(event) => {
         if (!hasFiles(event)) return;
         event.preventDefault();

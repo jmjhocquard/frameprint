@@ -247,6 +247,11 @@ describe('composePoster', () => {
     expect(() => composePoster(input({ samples: [] }), measure)).toThrow(RangeError);
   });
 
+  it('prints the real distance between samples when a picture starts late', () => {
+    const samples = Array.from({ length: 24 }, (_, i) => frame(i, { time: 30 + i * 0.25 }));
+    expect(posterFacts(input({ samples, duration: 36 }))[1]).toBe('24 frames, one every 0.25 s');
+  });
+
   it('describes the colors truthfully and labels only the demo as synthetic', () => {
     const text = (over: Partial<PosterInput>) => posterFacts(input(over)).join(' ');
     expect(text({ method: 'average' })).toMatch(/Average/);

@@ -1,11 +1,17 @@
 import AxeBuilder from '@axe-core/playwright';
 import {
+  CELLS,
+  chooseColor,
+  chooseLayout,
+  comparePictures,
   expect,
   expectImported,
   expectNear,
   exportFile,
   importFile,
   open,
+  openBarcode,
+  openPanel,
   readPixels,
   setSamples,
   svgCells,
@@ -18,7 +24,8 @@ test('opens on a demo that is labeled synthetic @mobile', async ({ page }) => {
   await expect(page.locator('.source-name')).toHaveText('Synthetic demo');
   await expect(page.locator('.source-name')).toBeInViewport({ ratio: 1 });
   await expect(page.locator('.poster')).toContainText('Synthetic demo');
-  await expect(page.locator('.cells rect')).toHaveCount(72);
+  await chooseLayout(page, 'Barcode');
+  await expect(page.locator(CELLS)).toHaveCount(72);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
@@ -26,17 +33,17 @@ test('opens on a demo that is labeled synthetic @mobile', async ({ page }) => {
 });
 
 const sizes = [
-  ['2:3', 'Vertical', 2000, 3000],
-  ['3:4', 'Horizontal', 2250, 3000],
-  ['1:1', 'Palette grid', 3000, 3000],
-  ['4:3', 'Horizontal', 3000, 2250],
-  ['16:9', 'Vertical', 3000, 1688],
+  ['2:3', 'Barcode', 2000, 3000],
+  ['3:4', 'Rows', 2250, 3000],
+  ['1:1', 'Grid', 3000, 3000],
+  ['4:3', 'Rows', 3000, 2250],
+  ['16:9', 'Barcode', 3000, 1688],
 ] as const;
 for (const [ratio, layout, width, height] of sizes) {
   test(`exports matching ${ratio} ${layout} PNG and SVG files`, async ({ page }) => {
-    await open(page);
+    await openBarcode(page);
     await page.getByRole('radio', { name: ratio, exact: true }).click();
-    await page.getByRole('radio', { name: layout }).click();
+    await chooseLayout(page, layout);
     const svg = await exportFile(page, 'SVG');
     const png = await exportFile(page, 'PNG');
     const stem = `low-light-ferry-${ratio.replace(':', 'x')}`;
@@ -49,7 +56,8 @@ for (const [ratio, layout, width, height] of sizes) {
       (c) => [c.x + Math.floor(c.w / 2), c.y + Math.floor(c.h / 2)] as [number, number],
     );
     const texts = svgTexts(svg.bytes.toString());
-    expect(texts.length).toBeGreaterThanOrEqual(9);
+    // The title and four lines of credits.
+    expect(texts.length).toBeGreaterThanOrEqual(5);
     const ink: Awaited<ReturnType<typeof readPixels>>['ink'][] = [];
     for (const [bytes, type] of [
       [png.bytes, 'image/png'],
@@ -72,6 +80,99 @@ for (const [ratio, layout, width, height] of sizes) {
   });
 }
 
+// Gradients, curves and pictures take different routes to the two files.
+for (const layout of [
+  'Strata',
+  'Horizon',
+  'Scenes',
+  'Squares',
+  'Rings',
+  'Pictures',
+  'Palette',
+] as const) {
+  test(`draws ${layout} alike in PNG and SVG`, async ({ page }) => {
+    await open(page);
+    await chooseLayout(page, layout);
+    const png = await exportFile(page, 'PNG');
+    const svg = await exportFile(page, 'SVG');
+    const { worst, mean } = await comparePictures(page, png.bytes, svg.bytes);
+    expect(mean).toBeLessThan(0.5);
+    // Browsers may place a letter a fraction of a pixel apart. A line one pixel off gives 130.
+    expect(worst).toBeLessThan(32);
+    // The comparison would notice another poster.
+    await page.getByRole('radio', { name: 'Charcoal' }).click();
+    const other = await comparePictures(page, png.bytes, (await exportFile(page, 'SVG')).bytes);
+    expect(other.mean).toBeGreaterThan(5);
+  });
+}
+
+test('exports a print-size PNG at twice the scale', async ({ page }) => {
+  await openBarcode(page);
+  const cells = svgCells((await exportFile(page, 'SVG')).bytes.toString());
+  const points = cells.map((c) => [c.x * 2 + c.w, c.h] as [number, number]);
+  const { bytes } = await exportFile(page, 'PNG-large');
+  const image = await readPixels(page, bytes, 'image/png', points);
+  expect([image.width, image.height]).toEqual([6000, 4500]);
+  expect(image.colors).toEqual(cells.map((c) => c.rgb));
+});
+
+test('shows only the poster on request, larger, and comes back', async ({ page }) => {
+  await open(page);
+  const width = async () => (await page.locator('.poster').boundingBox())?.width as number;
+  const before = await width();
+  await page.getByRole('button', { name: 'Show only the poster' }).click();
+  await expect(page.getByRole('complementary', { name: 'Inspector' })).toBeHidden();
+  await expect(page.getByLabel('Marked frame')).toBeHidden();
+  expect(await width()).toBeGreaterThan(before);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('complementary', { name: 'Inspector' })).toBeVisible();
+  expect(await width()).toBeCloseTo(before, 0);
+  // The key works wherever the last click left the focus, but not in the title.
+  await chooseLayout(page, 'Rings');
+  await page.keyboard.press('f');
+  await expect(page.getByLabel('Marked frame')).toBeHidden();
+  await page.keyboard.press('f');
+  await page.getByRole('textbox', { name: 'Title' }).press('f');
+  await expect(page.getByLabel('Marked frame')).toBeVisible();
+});
+
+test('opens the title for editing from the poster', async ({ page }) => {
+  await open(page);
+  await page.locator('.poster-title text').click();
+  await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused();
+});
+
+const HOSTILE = [
+  '</text><script>window.hacked=1</script>',
+  '"><image href=x onerror="window.hacked=1"/>',
+  "]]>&#60;' {}\u202Eabc",
+  '\u{1F3AC} \u05E1\u05E8\u05D8 \u96FB\u5F71 e\u0301',
+];
+for (const title of HOSTILE) {
+  test(`prints the title ${JSON.stringify(title)} as plain text`, async ({ page }) => {
+    await open(page);
+    await page.getByRole('textbox', { name: 'Title' }).fill(title);
+    const expected = title.replace(/\s+/g, '');
+    const flat = (text: string | null) => (text ?? '').replace(/\s+/g, '');
+    await expect
+      .poll(async () => flat(await page.locator('.poster .poster-title').textContent()))
+      .toBe(expected);
+    const svg = (await exportFile(page, 'SVG')).bytes.toString();
+    const found = await page.evaluate((text) => {
+      const file = new DOMParser().parseFromString(text, 'image/svg+xml');
+      return {
+        broken: file.querySelector('parsererror') !== null,
+        foreign: file.querySelectorAll('script, image, [onerror]').length,
+        name: file.querySelector('title')?.textContent,
+        preview: document.querySelectorAll('.poster :is(script, image)').length,
+        hacked: 'hacked' in window,
+      };
+    }, svg);
+    expect(found).toMatchObject({ broken: false, foreign: 0, preview: 0, hacked: false });
+    expect(flat(found.name ?? null)).toBe(expected);
+  });
+}
+
 test('embeds its fonts and an escaped title in the SVG', async ({ page }) => {
   await open(page);
   await page.getByRole('textbox', { name: 'Title' }).fill('Fog & <Tide>');
@@ -89,7 +190,7 @@ test('embeds its fonts and an escaped title in the SVG', async ({ page }) => {
 });
 
 test('applies the title, background, count and color method', async ({ page }) => {
-  await open(page);
+  await openBarcode(page);
   const poster = page.locator('.poster');
   await page.getByRole('textbox', { name: 'Title' }).fill('Night Crossing');
   await expect(poster).toContainText('Night Crossing');
@@ -97,27 +198,27 @@ test('applies the title, background, count and color method', async ({ page }) =
   await expect(poster).not.toContainText('Night Crossing');
 
   await page.getByRole('radio', { name: 'Charcoal' }).click();
-  await expect(poster.locator('.paper')).toHaveAttribute('fill', '#242628');
+  await expect(poster.locator('.paper')).toHaveAttribute('fill', '#1b1b1c');
   await page.getByLabel('Custom paper color').fill('#336699');
   await expect(poster.locator('.paper')).toHaveAttribute('fill', '#336699');
 
   await setSamples(page, 120);
-  await expect(poster.locator('.cells rect')).toHaveCount(120);
+  await expect(page.locator(CELLS)).toHaveCount(120);
   await setSamples(page, 24);
   const fills = () =>
-    poster.locator('.cells rect').evaluateAll((all) => all.map((r) => r.getAttribute('fill')));
+    page.locator(CELLS).evaluateAll((all) => all.map((r) => r.getAttribute('fill')));
   const average = await fills();
   expect(average).toHaveLength(24);
   const strip = page.getByLabel('Marked frame');
   await expect(strip).not.toHaveAttribute('aria-valuetext', /of pixels/);
   await page.getByRole('radio', { name: 'Dominant' }).click();
-  await expect(poster).toContainText('Dominant in frame');
+  await expect(poster).toContainText('Dominant color of each frame');
   await expect(strip).toHaveAttribute('aria-valuetext', /, \d+% of pixels$/);
   expect(await fills()).not.toEqual(average);
 });
 
 test('hover previews a frame, click keeps it, and the mark is never exported', async ({ page }) => {
-  await open(page);
+  await openBarcode(page);
   const clean = await exportFile(page, 'SVG');
   const box = await page.locator('.poster').boundingBox();
   if (!box) throw new Error('No poster');
@@ -153,20 +254,22 @@ test('steps through frames with the buttons and with the keys', async ({ page })
   await page.getByRole('button', { name: 'Previous sample' }).click();
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByText('Sample 36 of 72')).toBeVisible();
-  await page.getByRole('button', { name: 'Last sample' }).click();
+  await page.keyboard.press('PageDown');
+  await expect(page.getByText('Sample 46 of 72')).toBeVisible();
+  await page.keyboard.press('End');
   await expect(page.getByText('Sample 72 of 72')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Next sample' })).toBeDisabled();
   // Arrow keys that belong to another control must not move the frame.
-  await page.getByRole('radio', { name: 'Vertical' }).focus();
+  await page.getByRole('radio', { name: 'Strata' }).focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('radio', { name: 'Horizontal' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Barcode' })).toBeChecked();
   await expect(page.getByText('Sample 72 of 72')).toBeVisible();
 });
 
-test('copies either color of the picked frame @chromium', async ({ page, context }) => {
+test('copies every color of the picked frame @chromium', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await open(page);
-  for (const reading of ['average', 'dominant']) {
+  for (const reading of ['average', 'dominant', 'vivid']) {
     const button = page.getByRole('button', { name: `Copy ${reading}` });
     const hex = (await button.getAttribute('aria-label'))?.split(' ').at(-1) as string;
     expect(hex).toMatch(/^#[0-9a-f]{6}$/);
@@ -182,7 +285,7 @@ test('closes a video, resets the settings, and undoes both', async ({ page }) =>
   const name = page.locator('.source-name');
   await importFile(page, 'six-colors.webm');
   await expectImported(page, 'six-colors.webm');
-  await page.getByRole('radio', { name: 'Palette grid' }).click();
+  await chooseLayout(page, 'Squares');
   await page.getByRole('radio', { name: 'White' }).click();
   const film = await exportFile(page, 'SVG');
   await page.getByRole('button', { name: 'Close video' }).click();
@@ -223,7 +326,7 @@ test('reports an export the browser cannot make', async ({ page }) => {
 test('has no detectable accessibility violations @mobile', async ({ page }) => {
   await open(page);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  await page.getByRole('radio', { name: 'Dominant' }).click();
+  await chooseColor(page, 'Dominant');
   await importFile(page, 'unsupported-codec.mp4');
   await expect(page.getByRole('alert')).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -231,7 +334,7 @@ test('has no detectable accessibility violations @mobile', async ({ page }) => {
 
 test('imports, marks and exports by touch @mobile', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'Touch flow');
-  await open(page);
+  await openBarcode(page);
   await importFile(page, 'six-colors.mp4');
   await expectImported(page, 'six-colors.mp4');
   const box = await page.locator('.poster').boundingBox();
@@ -241,7 +344,7 @@ test('imports, marks and exports by touch @mobile', async ({ page, isMobile }) =
   await expect(page.locator('.mark')).toHaveCount(1);
   const { bytes } = await exportFile(page, 'PNG');
   const { width, height, colors } = await readPixels(page, bytes, 'image/png', [[5, 5]]);
-  expect([width, height]).toEqual([3000, 2250]);
+  expect([width, height]).toEqual([2250, 3000]);
   expectNear(colors[0] as [number, number, number], [200, 30, 30]);
 });
 
@@ -261,7 +364,7 @@ test('scrolls every focused setting fully into view on a short screen', async ({
   await open(page);
   await page.locator('.inspector').evaluate((e) => e.scrollTo(0, 0));
   const seen = new Set<string>();
-  await page.getByRole('radio', { name: 'Average' }).focus();
+  await page.getByRole('radio', { name: 'Strata' }).focus();
   for (let i = 0; i < 10; i++) {
     const hidden = await page.evaluate(() => {
       const panel = document.querySelector('.inspector')?.getBoundingClientRect();
@@ -298,8 +401,7 @@ for (const [width, height] of screens) {
     await page.setViewportSize({ width, height });
     await open(page);
     for (const ratio of ['2:3', '16:9']) {
-      const tab = page.getByRole('tab', { name: 'Format' });
-      if (await tab.isVisible()) await tab.click();
+      await openPanel(page, 'Format');
       await page.getByRole('radio', { name: ratio, exact: true }).click();
       await expect(page.locator('.poster')).toBeInViewport({ ratio: 0.99 });
       const scroll = await page.evaluate(() => {
@@ -318,6 +420,26 @@ for (const [width, height] of screens) {
     expect(small).toBe(0);
   });
 }
+
+test('fits every setting of a letterboxed film on a phone @mobile', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Phone layout');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page);
+  await importFile(page, 'letterboxed.mp4');
+  await expectImported(page, 'letterboxed.mp4');
+  await openPanel(page, 'Format');
+  const crop = page.getByRole('switch', { name: 'Crop bars' });
+  await expect(crop).toBeInViewport({ ratio: 1 });
+  const track = await page.locator('.slider-track').boundingBox();
+  expect(track?.width).toBeGreaterThan(60);
+  for (const panel of ['Layout', 'Color', 'Finish', 'Format'] as const) {
+    await openPanel(page, panel);
+    const hidden = await page
+      .locator('.panel')
+      .evaluate((element) => element.scrollHeight - element.clientHeight);
+    expect(hidden, panel).toBeLessThanOrEqual(0);
+  }
+});
 
 test('changes tools without covering the poster @mobile', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'Touch flow');

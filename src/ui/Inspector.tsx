@@ -165,7 +165,7 @@ function LayoutPanel({ film, look, onLook }: InspectorProps) {
 }
 
 function FormatPanel(props: InspectorProps) {
-  const { film, look, busy, sampleCount, onLook, onSampleCount, onKeepBars } = props;
+  const { compact, film, look, busy, sampleCount, onLook, onSampleCount, onKeepBars } = props;
   return (
     <>
       <Choice
@@ -187,7 +187,7 @@ function FormatPanel(props: InspectorProps) {
       <SampleSlider value={sampleCount} disabled={busy} onCommit={onSampleCount} />
       {film.bars !== 'none' && (
         <Toggle
-          label="Leave out black bars"
+          label={compact ? 'Crop bars' : 'Crop black bars'}
           checked={film.bars === 'left-out'}
           disabled={busy}
           onChange={(leaveOut) => onKeepBars(!leaveOut)}

@@ -1027,8 +1027,13 @@ svg {
     grid-template-columns: 5.5rem minmax(0, 1fr) 17rem;
   }
 
-  .toolbar .length {
+  .toolbar .length,
+  .share {
     display: none;
+  }
+
+  .layout-name {
+    font-stretch: 85%;
   }
 }
 
@@ -1037,6 +1042,14 @@ svg {
 @media (min-width: 600px) and (max-height: 540px) {
   .workspace {
     grid-template-columns: 5rem minmax(0, 1fr) 17rem;
+  }
+
+  .layout-name {
+    font-stretch: 85%;
+  }
+
+  .share {
+    display: none;
   }
 
   .stage {
@@ -1227,6 +1240,21 @@ svg {
     display: none;
   }
 
+  /* The switch, when a film has black bars, shares the row of the sample count. */
+  .panel-format {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.375rem 1.25rem;
+  }
+
+  .panel-format > :first-child,
+  .samples:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .toggle {
+    gap: 0.625rem;
+  }
+
   /* 16px keeps iOS from zooming the page when the field takes focus. */
   .title-input {
     font-size: 1rem;
@@ -1264,7 +1292,70 @@ svg {
   }
 }
 
+/* Short phones, and most phones while the browser shows its own bars: tighter tools, so the
+   artwork keeps its share of the screen. */
+
+@media (max-width: 599px) and (max-height: 740px) {
+  .workspace {
+    grid-template-rows: 3rem minmax(0, 1fr) auto auto;
+  }
+
+  .stage {
+    padding: 0.5rem;
+  }
+
+  .film {
+    height: 3rem;
+  }
+
+  .panel {
+    height: 6.75rem;
+    padding-block: 0.25rem;
+  }
+
+  .layouts .options {
+    padding-block: 0.125rem;
+  }
+
+  .layouts .option-item {
+    flex-basis: 4.5rem;
+  }
+
+  .picture {
+    height: 4.75rem;
+  }
+
+  .reading {
+    height: 1.75rem;
+  }
+
+  .copy {
+    min-height: 1.75rem;
+  }
+
+  .ratios .option {
+    height: 2.75rem;
+  }
+
+  .ratio-glyph {
+    height: calc(1rem / max(1, var(--ratio)));
+  }
+
+  .tools {
+    padding-block: 0 env(safe-area-inset-bottom);
+  }
+
+  .tool {
+    gap: 0;
+    height: 2.875rem;
+  }
+}
+
 @media (max-width: 379px) {
+  .reading-name {
+    font-stretch: 85%;
+  }
+
   .toolbar .button.primary .button-label {
     position: absolute;
     width: 1px;
