@@ -27,7 +27,7 @@ export const LAYOUTS: readonly { value: Layout; label: string; description: stri
   { value: 'contact', label: 'Pictures', description: 'A contact sheet of the frames' },
   { value: 'palette', label: 'Palette', description: 'The main colors with their values' },
   { value: 'rows', label: 'Rows', description: 'One horizontal stripe per frame' },
-  { value: 'grid', label: 'Grid', description: 'One plain chip per frame' },
+  { value: 'grid', label: 'Grid', description: 'One plain block per frame' },
 ];
 
 export const layoutOf = (value: Layout) =>

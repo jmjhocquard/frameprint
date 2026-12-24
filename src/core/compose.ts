@@ -60,8 +60,8 @@ export function paperHex(background: string, frames: readonly Frame[]): string {
   if (background !== FILM_LIGHT && background !== FILM_DARK) return background;
   const light = background === FILM_LIGHT;
   const [, a, b] = frames.length > 0 ? mostVivid(mainColors(frames, PALETTE_COLORS)) : [0, 0, 0];
-  const strength = Math.min(1, (light ? 0.035 : 0.045) / Math.max(1e-6, Math.hypot(a, b)));
-  return hexOf([light ? 0.92 : 0.25, a * strength, b * strength]);
+  const strength = Math.min(1, (light ? 0.018 : 0.045) / Math.max(1e-6, Math.hypot(a, b)));
+  return hexOf([light ? 0.945 : 0.25, a * strength, b * strength]);
 }
 
 const SCENE_COUNT = 9;
@@ -82,9 +82,9 @@ export function posterFacts(
     horizon: 'Average colors, top to bottom',
     strata: 'Main colors by share of each frame',
     scenes: 'Main colors by share and running time',
-    squares: 'Main colors of each frame by area',
+    squares: 'Up to four colors per frame, by area',
     contact: 'Pictures in order, left to right',
-    palette: 'Main colors by share of all frames',
+    palette: "Main colors, and each frame's average",
   };
   const single = {
     average: 'Average color of each frame',
@@ -189,8 +189,9 @@ function cells(area: Box, count: number, gap: number, aspect: number): (Box & { 
   });
 }
 
-function grid(area: Box, samples: Samples, method: Method, gap: number): Art {
-  const boxes = cells(area, samples.length, gap, 4 / 3);
+/** One block of color per sample, edge to edge like a color-field painting. */
+function grid(area: Box, samples: Samples, method: Method): Art {
+  const boxes = cells(area, samples.length, 0, 4 / 3);
   return {
     zones: zonesOf(boxes, samples),
     shapes: boxes.flatMap(({ index, ...box }): Shape[] => {
@@ -200,7 +201,10 @@ function grid(area: Box, samples: Samples, method: Method, gap: number): Art {
   };
 }
 
-/** The palette of every frame as nested rectangles whose visible areas match its shares. */
+/**
+ * The main colors of every frame as nested rectangles. Four are drawn, so their visible areas
+ * match their shares of those four; otherwise the innermost would take the area of the rest.
+ */
 function squares(area: Box, samples: Samples, gap: number): Art {
   const boxes = cells(area, samples.length, gap, 1);
   return {
@@ -208,9 +212,12 @@ function squares(area: Box, samples: Samples, gap: number): Art {
     shapes: boxes.flatMap(({ index, ...box }): Shape[] => {
       const frame = samples[index];
       if (!frame) return [];
-      let left = 1;
-      return frame.palette.slice(0, 4).map(({ rgb, share }): Shape => {
-        const scale = Math.sqrt(left);
+      const colors = frame.palette.slice(0, 4);
+      const whole = colors.reduce((sum, { share }) => sum + share, 0);
+      let left = whole;
+      return colors.map(({ rgb, share }): Shape => {
+        // Subtracting shares can end a hair below zero.
+        const scale = Math.sqrt(Math.max(0, left / whole));
         left -= share;
         const [w, h] = [Math.round(box.w * scale), Math.round(box.h * scale)];
         // The nest sits low, the way Albers hung his squares.
@@ -520,7 +527,7 @@ export function composePoster(input: PosterInput, measure: Measure): Scene {
     case 'scenes':
       return finish(scenes(inset, samples), texts);
     case 'grid':
-      return finish(grid(inset, samples, method, gap), texts);
+      return finish(grid(bleed, samples, method), texts);
     case 'squares':
       return finish(squares(inset, samples, gap), texts);
     case 'contact':

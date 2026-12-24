@@ -189,6 +189,33 @@ describe('composePoster', () => {
     expect(((middle as number) - (inner as number)) / whole).toBeCloseTo(0.3, 1);
   });
 
+  it('shares out the area in Squares among the four colors it draws', () => {
+    const shares = [0.3, 0.2, 0.15, 0.15, 0.1, 0.1];
+    const palette = shares.map((share, i) => ({ rgb: [i * 40, 10, 10] as const, share }));
+    const samples = Array.from({ length: 24 }, (_, i) => frame(i, { palette }));
+    const { shapes } = composePoster(input({ layout: 'squares', samples }), measure);
+    const areas = shapes.slice(0, 4).map((s) => (s.kind === 'rect' ? s.w * s.h : 0));
+    areas.forEach((area, i) => {
+      const visible = (area - (areas[i + 1] ?? 0)) / (areas[0] as number);
+      expect(visible).toBeCloseTo((shares[i] as number) / 0.8, 1.7);
+    });
+    expect(posterFacts(input({ layout: 'squares' }))[2]).toMatch(/four/);
+  });
+
+  it('runs a Grid to three edges without gutters', () => {
+    for (const ratio of RATIOS) {
+      const { zones, width } = composePoster(input({ layout: 'grid', ratio }), measure);
+      const boxes = zones.flatMap((z) => (z.kind === 'box' ? [z] : []));
+      const bottom = Math.max(...boxes.map((b) => b.y + b.h));
+      expect(Math.min(...boxes.map((b) => b.x + b.y))).toBe(0);
+      expect(boxes.reduce((sum, b) => sum + b.w * b.h, 0)).toBe(width * bottom);
+    }
+  });
+
+  it('names both parts of a Palette in its credit', () => {
+    expect(posterFacts(input({ layout: 'palette' }))[2]).toMatch(/Main colors.*average/);
+  });
+
   it('draws Scenes as wide as they are long', () => {
     const flat = (rgb: Rgb) => ({ average: rgb, dominant: rgb, palette: [{ rgb, share: 1 }] });
     const samples = Array.from({ length: 72 }, (_, i) =>
@@ -284,6 +311,8 @@ describe('paper', () => {
     expect(light[2]).toBeGreaterThan(light[0]);
     expect(dark[2]).toBeGreaterThan(dark[0]);
     expect(contrast(light, dark)).toBeGreaterThan(7);
+    // Paper, not a pastel: a tint this faint does not compete with the art.
+    expect(Math.max(...light) - Math.min(...light)).toBeLessThan(28);
     expect(paperHex('#336699', blue)).toBe('#336699');
     expect(paperHex(FILM_LIGHT, [])).toMatch(/^#[0-9a-f]{6}$/);
   });
