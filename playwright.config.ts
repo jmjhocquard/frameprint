@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const url = 'http://localhost:4331/frameprint/';
+/** Set FRAMEPRINT_URL to run the tests against a server that is already there. */
+const elsewhere = process.env.FRAMEPRINT_URL;
+const url = elsewhere ?? 'http://localhost:4331/frameprint/';
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -20,7 +22,30 @@ export default defineConfig({
       use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } },
       grep: /@mobile/,
     },
+    {
+      name: 'firefox',
+      use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } },
+      // Playwright can only grant clipboard permissions in Chromium.
+      grepInvert: /@chromium/,
+    },
+    // Runs on GitHub, where its system libraries can be installed.
+    ...(process.env.WEBKIT
+      ? [
+          {
+            name: 'webkit',
+            // One screen pixel to a CSS pixel, as in the other two.
+            use: {
+              ...devices['Desktop Safari'],
+              viewport: { width: 1440, height: 900 },
+              deviceScaleFactor: 1,
+            },
+            grepInvert: /@chromium/,
+          },
+        ]
+      : []),
   ],
   // Tests run against the production build, served from the GitHub Pages subpath.
-  webServer: { command: 'pnpm preview', url, reuseExistingServer: false },
+  ...(!elsewhere && {
+    webServer: { command: 'pnpm preview', url, reuseExistingServer: false },
+  }),
 });

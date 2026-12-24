@@ -16,6 +16,8 @@ const contentSecurityPolicy: Plugin = {
           "default-src 'self'",
           "style-src 'self' 'unsafe-inline'",
           'media-src blob:',
+          // The sampled pictures, which the page itself writes as data URLs. They send nothing.
+          "img-src 'self' data:",
           "object-src 'none'",
           "base-uri 'none'",
           "form-action 'none'",
@@ -29,7 +31,16 @@ export default defineConfig({
   // GitHub Pages serves the app from /frameprint/.
   base: '/frameprint/',
   plugins: [react(), contentSecurityPolicy],
-  build: { license: { fileName: 'licenses.md' } },
+  build: {
+    license: { fileName: 'licenses.md' },
+    rolldownOptions: {
+      output: {
+        // The libraries change less often than the app, so browsers can keep them for longer. The
+        // page names both files: nothing is left to load, and to fail, once it is open.
+        codeSplitting: { groups: [{ name: 'libraries', test: /node_modules/ }] },
+      },
+    },
+  },
   server: { port: 4331, strictPort: true },
   preview: { port: 4331, strictPort: true },
   test: { include: ['tests/unit/**/*.test.ts'] },
