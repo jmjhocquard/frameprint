@@ -54,9 +54,16 @@ const NUMBERED = {
   // Sixty frames of 1/24 s, then sixty of 1/12 s.
   'variable-rate.mp4': (time: number) =>
     time < 2.5 ? Math.floor(time * 24) : Math.floor(time * 12 + 30),
+  // As browsers record: no length, and no index of its four keyframes. Firefox alone would
+  // answer most seeks with a later keyframe. Times are whole milliseconds.
+  'no-index.webm': (time: number) => {
+    const next = Math.floor(time * 24) + 1;
+    return (Math.round((next * 1000) / 24) / 1000 <= time ? next : next - 1) % 125;
+  },
 };
 for (const [file, frameAt] of Object.entries(NUMBERED)) {
   test(`reads exactly the right frames of ${file}`, async ({ page }) => {
+    await trackObjectUrls(page);
     await page.goto('about:blank');
     await page.setContent('<input type="file" id="probe">');
     await page.locator('#probe').setInputFiles(fixture(file));
@@ -68,14 +75,26 @@ for (const [file, frameAt] of Object.entries(NUMBERED)) {
     expect(cells.map((cell) => frameNumber(cell.rgb))).toEqual(
       Array.from({ length: 72 }, (_, i) => frameAt(((i + 0.5) * duration) / 72)),
     );
+    await expect.poll(() => liveObjectUrls(page), { timeout: 15_000 }).toBe(0);
   });
 }
 
+test('shows nothing of earlier frames through a transparent video', async ({ page }) => {
+  await openBarcode(page);
+  await setSamples(page, 24);
+  await importFile(page, 'transparent.webm');
+  await expectImported(page, 'transparent.webm');
+  const cells = svgCells((await exportFile(page, 'SVG')).bytes.toString());
+  // A third of the frame is lit, first in red and then in blue: 255 averages to 156 as light.
+  cells.forEach(({ rgb }, i) => {
+    expectNear(rgb, i < 12 ? [156, 0, 0] : [0, 0, 156]);
+  });
+});
+
 for (const delay of [0, 80]) {
   const opened = delay ? 'that opens slowly' : 'that opens at once';
-  test(`never repeats the first frame of a late-starting film ${opened}`, async ({
+  test(`reads all of a late-starting film ${opened}, and its first frame once`, async ({
     page,
-    browserName,
   }) => {
     // The slow variant answers the first seek long after the file has opened.
     if (delay) await slowSeeks(page, delay);
@@ -83,16 +102,30 @@ for (const delay of [0, 80]) {
     await importFile(page, 'late-start.mp4');
     await expectImported(page, 'late-start.mp4');
     const cells = svgCells((await exportFile(page, 'SVG')).bytes.toString());
-    // Chromium keeps the empty 1.5 s at the start of the timeline; Firefox drops it.
-    const [start, length] = browserName === 'firefox' ? [0, 5] : [1.5, 3.5];
+    // Five seconds of picture. Chromium has them from 1.5 to 6.5 s but gives a length of 5 s,
+    // so this test once expected it to miss the last 1.5 s.
     expect(cells.map((cell) => frameNumber(cell.rgb))).toEqual(
-      Array.from({ length: 72 }, (_, i) =>
-        Math.floor((start + ((i + 0.5) * length) / 72 - start) * 24),
-      ),
+      Array.from({ length: 72 }, (_, i) => Math.floor(((i + 0.5) * 5 * 24) / 72)),
     );
-    await expect(page.locator('.poster')).toContainText(`one every ${(length / 72).toFixed(2)} s`);
+    await expect(page.locator('.poster')).toContainText('one every 0.069 s');
+    await expect(page.locator('.poster')).toContainText('Running time 0:05.0');
+    // The times shown are those of the picture, as in Firefox.
+    await page.getByLabel(strip).focus();
+    await page.keyboard.press('End');
+    await expect(page.getByLabel(strip)).toHaveAttribute('aria-valuetext', /, 0:04\.9, /);
   });
 }
+
+test('starts with the picture where the sound comes first', async ({ page }) => {
+  await openBarcode(page);
+  await importFile(page, 'late-picture.mp4');
+  await expectImported(page, 'late-picture.mp4');
+  const cells = svgCells((await exportFile(page, 'SVG')).bytes.toString());
+  const read = cells.map((cell) => frameNumber(cell.rgb));
+  expect(read.slice(0, 2)).not.toEqual([0, 0]);
+  expect(read.at(0)).toBeLessThanOrEqual(4);
+  expect(read.at(-1)).toBe(119);
+});
 
 test('leaves black bars out, and keeps them on request', async ({ page }) => {
   await openBarcode(page);

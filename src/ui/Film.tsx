@@ -92,8 +92,9 @@ export function Film(props: FilmProps) {
       }}
       onPointerMove={(event) => {
         if (disabled) return;
-        if (event.buttons === 1) onPick(sampleAt(event));
-        else if (event.pointerType === 'mouse') onPreview(sampleAt(event));
+        // Captured only by a drag that began here.
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) onPick(sampleAt(event));
+        else if (event.pointerType === 'mouse' && event.buttons === 0) onPreview(sampleAt(event));
       }}
       onPointerLeave={() => onPreview(null)}
     >

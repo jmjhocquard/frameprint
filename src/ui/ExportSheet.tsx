@@ -13,7 +13,7 @@ interface ExportSheetProps {
 }
 
 /** The export formats on phones, in a sheet that slides up and can be swiped away. */
-export default function ExportSheet(props: ExportSheetProps) {
+export function ExportSheet(props: ExportSheetProps) {
   const { open, trigger, items, onOpenChange, onExport } = props;
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange}>

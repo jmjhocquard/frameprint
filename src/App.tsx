@@ -26,7 +26,7 @@ import { roomLight } from './ui/room.ts';
 import { SoloBar } from './ui/SoloBar.tsx';
 import { JobStatus, Steps } from './ui/Steps.tsx';
 import { type Format, Toolbar } from './ui/Toolbar.tsx';
-import { COMPACT, SLIM, useMedia } from './ui/useMedia.ts';
+import { COMPACT, SLIM, useMedia, usePixelRatio } from './ui/useMedia.ts';
 
 /** Layouts that mix whole films repaint this many times during sampling, not on every frame. */
 const REPAINTS = 8;
@@ -34,6 +34,9 @@ const REPAINTS = 8;
 /** Controls that use the arrow, Home or End keys themselves. */
 const OWNS_KEYS =
   'input:not([aria-label="Marked frame"]), [role=radio], [role=tab], [role=slider], [role=menu], [role=menuitem], [role=dialog]';
+
+/** Inputs that have no undo of their own, unlike a text field. */
+const WITHOUT_UNDO = ['range', 'radio', 'checkbox', 'color', 'file'];
 
 /** Where letters and Escape already mean something. */
 const OWNS_LETTERS = 'input:not([type=range]):not([type=radio]), [role=menu], [role=dialog]';
@@ -75,6 +78,7 @@ export function App() {
   const [announcement, setAnnouncement] = useState('');
   const compact = useMedia(COMPACT);
   const slim = useMedia(SLIM);
+  const pixelRatio = usePixelRatio();
   const [isDragging, setIsDragging] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [exportStatus, setExportStatus] = useState<{
@@ -102,7 +106,7 @@ export function App() {
   const frames = isSampling ? job.frames : film.frames;
   const total = isSampling ? job.total : film.frames.length;
   const duration = isSampling ? (job.duration as number) : film.duration;
-  const isDemo = isSampling ? false : film.file === null;
+  const isDemo = (isSampling ? job.file : film.file) === null;
   const picked = Math.min(total - 1, Math.floor(position * total));
   const shown = preview !== null && preview < total ? preview : picked;
 
@@ -116,13 +120,13 @@ export function App() {
       : frames.length < interval
         ? 2 ** Math.floor(Math.log2(frames.length))
         : frames.length - (frames.length % interval);
+  const paper = useMemo(() => paperHex(look.background, film.frames), [look.background, film]);
   const scene = useMemo(() => {
     if (!measure) return null;
     const samples = Array.from({ length: total }, (_, i) => (i < drawn && frames[i]) || null);
-    const background = paperHex(look.background, film.frames);
-    const input = { ...look, background, samples, duration, title, synthetic: isDemo };
+    const input = { ...look, background: paper, samples, duration, title, synthetic: isDemo };
     return composePoster(input, measure);
-  }, [measure, frames, drawn, total, duration, isDemo, title, look, film]);
+  }, [measure, frames, drawn, total, duration, isDemo, title, look, paper]);
 
   // A job disables the crop switch and removes Cancel when it ends. If that took keyboard
   // focus away, give it back to where the job was started, or to the strip.
@@ -216,7 +220,7 @@ export function App() {
     const key = event.key.toLowerCase();
     if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === 'z' || key === 'y')) {
       // A text field keeps the browser's own undo.
-      if (target.matches('input:not([type=range])')) return;
+      if (target instanceof HTMLInputElement && !WITHOUT_UNDO.includes(target.type)) return;
       event.preventDefault();
       travel(key === 'y' || event.shiftKey ? 'redo' : 'undo');
       return;
@@ -230,14 +234,11 @@ export function App() {
     }
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     if (event.defaultPrevented || target.closest(OWNS_LETTERS)) return;
-    if (key === 'escape' && solo) {
-      event.preventDefault();
-      changeSolo(false);
-      return;
-    }
     // At full size the keys scroll, and in the inspector the page keys do.
     if (full || target.closest(OWNS_KEYS)) return;
     if (key.startsWith('page') && target.closest('.inspector')) return;
+    // A page too tall for its window, as at 400% zoom, needs the keys to scroll.
+    if (target === document.body && document.documentElement.scrollHeight > innerHeight) return;
     const [back, on] = [picked - 1, picked + 1];
     const moves: Record<string, number> = {
       ...{ arrowleft: back, arrowup: back, arrowright: on, arrowdown: on },
@@ -257,18 +258,34 @@ export function App() {
     document.addEventListener('keydown', listener);
     return () => document.removeEventListener('keydown', listener);
   }, []);
+  // Ahead of the tooltip of the button in focus, which would keep the first Escape to itself.
+  useEffect(() => {
+    if (!solo) return;
+    const listener = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      event.preventDefault();
+      setSolo(false);
+      setFull(false);
+    };
+    window.addEventListener('keydown', listener, { capture: true });
+    return () => window.removeEventListener('keydown', listener, { capture: true });
+  }, [solo]);
 
   const { dismiss } = state;
   const message = notice ?? exportStatus;
-  // Good news needs no action, so it leaves by itself.
+  const [isMessageFocused, setIsMessageFocused] = useState(false);
+  const clearMessage = useCallback(() => {
+    dismiss();
+    setExportStatus(null);
+    // A button that is removed does not always say that it has lost the focus.
+    setIsMessageFocused(false);
+  }, [dismiss]);
+  // Good news needs no action, so it leaves by itself, but not from under the keyboard focus.
   useEffect(() => {
-    if (message?.tone !== 'info') return;
-    const timer = setTimeout(() => {
-      dismiss();
-      setExportStatus(null);
-    }, MESSAGE_TIME);
+    if (message?.tone !== 'info' || isMessageFocused) return;
+    const timer = setTimeout(clearMessage, MESSAGE_TIME);
     return () => clearTimeout(timer);
-  }, [message, dismiss]);
+  }, [message, isMessageFocused, clearMessage]);
 
   const changeLook = (change: Partial<Look>) => {
     setLook((current) => ({ ...current, ...change }));
@@ -288,7 +305,7 @@ export function App() {
   const exportPoster = async (format: Format) => {
     if (!scene) return;
     setIsExporting(true);
-    setExportStatus(null);
+    clearMessage();
     try {
       const blob =
         format === 'svg'
@@ -385,7 +402,7 @@ export function App() {
           slim={slim}
           job={compact ? null : jobStatus}
           moreRef={more}
-          fileName={job?.file.name ?? film.file?.name ?? null}
+          fileName={(job?.file ?? film.file)?.name ?? null}
           length={formatTime(duration)}
           dimensions={(scale) => `${size.width * scale} × ${size.height * scale} px`}
           canUndo={history.canUndo}
@@ -397,7 +414,9 @@ export function App() {
           onCloseVideo={() => {
             state.closeVideo();
             setIsMarking(false);
-            setExportStatus(null);
+            clearMessage();
+            // The button is gone now. In a menu the focus goes back to what opened that.
+            if (!slim) strip.current?.focus({ preventScroll: true });
           }}
           onImport={() => fileInput.current?.click()}
           onSolo={() => changeSolo(true)}
@@ -422,6 +441,7 @@ export function App() {
                 marked={!full && !isBusy && (isMarking || preview !== null) ? shown : null}
                 held={full ? null : held}
                 full={full}
+                pixelRatio={pixelRatio}
                 onPreview={(index) => setPreview(isBusy ? null : index)}
                 onPick={pick}
                 onEditTitle={() => {
@@ -440,10 +460,11 @@ export function App() {
             {message && (
               <IconButton
                 label="Dismiss"
+                onFocus={() => setIsMessageFocused(true)}
+                onBlur={() => setIsMessageFocused(false)}
                 onClick={() => {
-                  state.dismiss();
-                  setExportStatus(null);
-                  strip.current?.focus({ preventScroll: true });
+                  clearMessage();
+                  (solo ? exitSolo : strip).current?.focus({ preventScroll: true });
                 }}
               >
                 <Icon name="X" size={16} />
@@ -477,6 +498,7 @@ export function App() {
           compact={compact}
           frame={frames[Math.min(shown, frames.length - 1)]}
           film={film}
+          paper={paper}
           look={look}
           title={title}
           busy={isBusy}

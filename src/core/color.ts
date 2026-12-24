@@ -167,13 +167,16 @@ export function clusterColors(
 /** Less chroma than this reads as gray: compression noise, or the tint of a white title. */
 const GRAY = 0.02;
 
+/** A channel logo or a stray light does not speak for the frame. */
+const SPECK = 0.005;
+
 /**
- * Favors colorful clusters, but a speck of color has to be very colorful to win.
+ * Favors colorful clusters, but a small one has to be very colorful to win, and a speck cannot.
  * A frame without any color answers with its largest cluster.
  */
 export function mostVivid(clusters: readonly { lab: Lab; share: number }[]): Lab {
   const score = (c: { lab: Lab; share: number }) =>
-    Math.max(0, chroma(c.lab) - GRAY) * Math.cbrt(c.share);
+    c.share < SPECK ? 0 : Math.max(0, chroma(c.lab) - GRAY) * Math.cbrt(c.share);
   return clusters.reduce((best, c) => (score(c) > score(best) ? c : best)).lab;
 }
 

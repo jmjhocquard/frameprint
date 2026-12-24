@@ -1,4 +1,4 @@
-import { type PointerEvent, useMemo } from 'react';
+import { type PointerEvent, useMemo, useRef } from 'react';
 import { type Scene, type Zone, zoneAt } from '../core/scene.ts';
 import { sceneMarkup } from '../core/svg.ts';
 
@@ -40,6 +40,8 @@ interface PosterProps {
   held: number | null;
   /** Shown at full size, where a drag moves the view instead of picking samples. */
   full: boolean;
+  /** Screen pixels to one CSS pixel. */
+  pixelRatio: number;
   /** The pointer is over a sample, or has left the poster. */
   onPreview: (index: number | null) => void;
   /** A sample was clicked, tapped or dragged to. */
@@ -49,7 +51,7 @@ interface PosterProps {
 
 /** The live preview, plus the mark on one sample, which is never exported. */
 export function Poster(props: PosterProps) {
-  const { scene, label, marked, held, full, onPreview, onPick, onEditTitle } = props;
+  const { scene, label, marked, held, full, pixelRatio, onPreview, onPick, onEditTitle } = props;
   const zone = scene.zones.find((z) => z.index === marked);
   const heldZone = scene.zones.find((z) => z.index === held);
 
@@ -64,23 +66,39 @@ export function Poster(props: PosterProps) {
     if (index !== null) onPick(index);
   };
 
+  /** Whether the button went down on the poster. A selection dragged across it picks nothing. */
+  const isDragging = useRef(false);
+  const startDrag = () => {
+    isDragging.current = true;
+    const stop = new AbortController();
+    const end = () => {
+      isDragging.current = false;
+      stop.abort();
+    };
+    for (const type of ['pointerup', 'pointercancel']) {
+      window.addEventListener(type, end, { signal: stop.signal });
+    }
+  };
+
   return (
     <svg
       className="poster"
       viewBox={`0 0 ${scene.width} ${scene.height}`}
       style={{
         '--ratio': scene.width / scene.height,
-        '--width': scene.width / devicePixelRatio,
+        '--width': scene.width / pixelRatio,
       }}
       role="img"
       aria-label={label}
       {...(!full && {
         onPointerDown: (event) => {
-          if (event.button === 0) pick(event);
+          if (event.button !== 0) return;
+          startDrag();
+          pick(event);
         },
         onPointerMove: (event) => {
-          if (event.buttons === 1) pick(event);
-          else onPreview(sampleAt(event));
+          if (isDragging.current) pick(event);
+          else if (event.buttons === 0) onPreview(sampleAt(event));
         },
         onPointerLeave: () => onPreview(null),
         onPointerUp: (event) => {

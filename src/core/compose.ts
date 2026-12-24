@@ -2,8 +2,16 @@ import { findScenes } from './acts.ts';
 import { clusterColors, fromLab, type Lab, labDistance, mostVivid, toHex, toLab } from './color.ts';
 import type { Frame } from './film.ts';
 import { formatTime } from './sampling.ts';
-import type { Box, Measure, Scene, Shape, TextRun, Zone } from './scene.ts';
-import { CAP, cleanTitle, type FittedTitle, fitTitle, inkFor, setLines } from './type.ts';
+import type { Box, Measure, Scene, Shape, Zone } from './scene.ts';
+import {
+  CAP,
+  cleanTitle,
+  type FittedTitle,
+  fitTitle,
+  inkFor,
+  type Line,
+  setLines,
+} from './type.ts';
 
 export type Layout =
   | 'barcode'
@@ -69,6 +77,8 @@ const SCENE_COUNT = 9;
 const SHORTEST_SCENE = 0.04;
 /** Colors that fill less of a scene than this would print as stray lines. */
 const LEAST_SHARE = 0.04;
+/** Colors that fill less of a frame than this would print as hairlines around the next one. */
+const LEAST_RING = 0.02;
 const STRATA_COLORS = 8;
 /** How far Strata looks to either side of a moment, as a part of the film. */
 const STRATA_BLUR = 0.022;
@@ -99,7 +109,7 @@ export function posterFacts(
   };
   return [
     `Running time ${duration < 60 ? formatTime(duration) : formatTime(duration).replace(/\.\d$/, '')}`,
-    `${samples.length} frames, one every ${interval.toFixed(interval < 10 ? 2 : 1)} s`,
+    `${samples.length} samples, one every ${interval.toFixed(interval < 0.1 ? 3 : interval < 10 ? 2 : 1)} s`,
     colors[layout] ?? single[method],
     ...(synthetic ? ['Synthetic demo'] : []),
   ];
@@ -129,7 +139,7 @@ const span = (cuts: number[], i: number) => {
 interface Art {
   shapes: Shape[];
   zones: Zone[];
-  texts?: TextRun[];
+  texts?: Line[];
 }
 type Samples = PosterInput['samples'];
 
@@ -208,8 +218,8 @@ function grid(area: Box, samples: Samples, method: Method): Art {
 }
 
 /**
- * The main colors of every frame as nested rectangles. Four are drawn, so their visible areas
- * match their shares of those four; otherwise the innermost would take the area of the rest.
+ * The main colors of every frame as nested rectangles. Up to four are drawn, so their visible areas
+ * match their shares of each other; otherwise the innermost would take the area of the rest.
  */
 function squares(area: Box, samples: Samples, gap: number): Art {
   const boxes = cells(area, samples.length, gap, 1);
@@ -218,7 +228,9 @@ function squares(area: Box, samples: Samples, gap: number): Art {
     shapes: boxes.flatMap(({ index, ...box }): Shape[] => {
       const frame = samples[index];
       if (!frame) return [];
-      const colors = frame.palette.slice(0, 4);
+      const four = frame.palette.slice(0, 4);
+      const least = LEAST_RING * four.reduce((sum, { share }) => sum + share, 0);
+      const colors = four.filter(({ share }) => share >= least);
       const whole = colors.reduce((sum, { share }) => sum + share, 0);
       let left = whole;
       return colors.map(({ rgb, share }): Shape => {
@@ -485,7 +497,7 @@ function palette(area: Box, samples: Samples, sheet: Sheet): Art {
   const columns = area.w > area.h * 0.9 ? 4 : 2;
   const xs = edges(area.x, area.w + gap, columns);
   const ys = edges(area.y, area.h - strip, PALETTE_COLORS / columns);
-  const texts: TextRun[] = [];
+  const texts: Line[] = [];
   const shapes = colors.map(({ lab, share }, k): Shape => {
     const across = span(xs, k % columns);
     const down = span(ys, Math.floor(k / columns));
@@ -529,18 +541,22 @@ const sizeTitle = (sheet: Sheet, box: { w: number; h: number }): FittedTitle =>
   fitTitle(sheet.title, box, largestTitle(sheet), smallestTitle(sheet), sheet.measure);
 
 /** Sets a title so that the ink of every line, not its bearing, starts at the margin. */
-function setTitle(sheet: Sheet, { lines, size }: FittedTitle, from: 'first' | 'last'): TextRun[] {
+function setTitle(
+  sheet: Sheet,
+  { lines, size, leading }: FittedTitle,
+  from: 'first' | 'last',
+): Line[] {
   const { height, margin, ink, measure } = sheet;
   const baseline = from === 'first' ? margin + size * CAP : height - margin;
   const type = { font: 'title' as const, size, fill: ink };
-  return setLines(lines, { x: margin, baseline, from }, type).map((run) => ({
+  return setLines(lines, { x: margin, baseline, from }, type, leading).map((run) => ({
     ...run,
     x: run.x - measure.bearing(run.text, 'title', size),
   }));
 }
 
 /** The title and the credits share one last baseline and one top edge along the foot. */
-function foot(sheet: Sheet): { top: number; texts: TextRun[] } {
+function foot(sheet: Sheet): { top: number; texts: Line[] } {
   const { width, height, margin, ink, credits, title, facts, measure } = sheet;
   const block = credits * (3 * CREDIT_LEADING + CAP);
   const baseline = height - margin;
@@ -558,7 +574,7 @@ function foot(sheet: Sheet): { top: number; texts: TextRun[] } {
  * A caption column at the left: the title at the top and the credits at the bottom. Only for a
  * title that the column can hold; without one, or with a longer word, the foot reads better.
  */
-function side(sheet: Sheet, inner: number, beside?: { w: number; h: number }): TextRun[] | null {
+function side(sheet: Sheet, inner: number, beside?: { w: number; h: number }): Line[] | null {
   const { height, margin, ink, title, facts, measure } = sheet;
   if (!title) return null;
   const base = sheet.credits;
@@ -594,9 +610,12 @@ export function composePoster(input: PosterInput, measure: Measure): Scene {
     title: cleanTitle(input.title),
     facts: posterFacts(input),
   };
-  const finish = (art: Art, texts: TextRun[]): Scene => ({
+  const finish = (art: Art, texts: Line[]): Scene => ({
     ...{ width, height, background, shapes: art.shapes, zones: art.zones },
-    texts: [...texts, ...(art.texts ?? [])],
+    texts: [...texts, ...(art.texts ?? [])].map((run) => ({
+      ...run,
+      width: measure(run.text, run.font, run.size),
+    })),
   });
 
   if (layout === 'rows' && width > height * 1.5) {

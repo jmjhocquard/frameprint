@@ -211,6 +211,19 @@ describe('composePoster', () => {
     expect(posterFacts(input({ layout: 'squares' }))[2]).toMatch(/four/);
   });
 
+  it('draws no hairlines in Squares', () => {
+    const palette = [0.6, 0.38, 0.015, 0.005].map((share, i) => ({
+      rgb: [i * 60, 90, 200 - i * 60] as Rgb,
+      share,
+    }));
+    const samples = frames(120).map((f) => ({ ...f, palette }));
+    const { shapes, zones } = composePoster(
+      input({ samples, layout: 'squares', ratio: '16:9' }),
+      measure,
+    );
+    expect(shapes).toHaveLength(zones.length * 2);
+  });
+
   it('runs a Grid to three edges without gutters', () => {
     for (const ratio of RATIOS) {
       const { zones, width } = composePoster(input({ layout: 'grid', ratio }), measure);
@@ -406,7 +419,18 @@ describe('composePoster', () => {
 
   it('prints the real distance between samples when a picture starts late', () => {
     const samples = Array.from({ length: 24 }, (_, i) => frame(i, { time: 30 + i * 0.25 }));
-    expect(posterFacts(input({ samples, duration: 36 }))[1]).toBe('24 frames, one every 0.25 s');
+    expect(posterFacts(input({ samples, duration: 36 }))[1]).toBe('24 samples, one every 0.25 s');
+  });
+
+  it('never rounds the distance between samples away', () => {
+    const facts = (duration: number, count: number) => {
+      const samples = frames(count).map((f, i) => ({ ...f, time: ((i + 0.5) * duration) / count }));
+      return posterFacts(input({ samples, duration }))[1];
+    };
+    expect(facts(0.36, 72)).toBe('72 samples, one every 0.005 s');
+    expect(facts(0.9, 72)).toBe('72 samples, one every 0.013 s');
+    expect(facts(96, 72)).toBe('72 samples, one every 1.33 s');
+    expect(facts(3600, 72)).toBe('72 samples, one every 50.0 s');
   });
 
   it('describes the colors truthfully and labels only the demo as synthetic', () => {
@@ -452,7 +476,7 @@ describe('titles and ink', () => {
   it('shrinks, wraps and finally truncates', () => {
     const box = { w: 400, h: 220 };
     const dune = fitTitle('Dune', box, 100, 40, measure);
-    expect(dune).toEqual({ lines: ['Dune'], size: 100, whole: true });
+    expect(dune).toEqual({ lines: ['Dune'], size: 100, leading: 1.02, whole: true });
     expect(fitTitle('Low Light Ferry', box, 100, 40, measure).lines.length).toBeGreaterThan(1);
     const long = fitTitle(LONG_TITLE.repeat(4), box, 100, 40, measure);
     // Its longest word is a little too wide at 40, so the size gives way and not the word.
@@ -462,6 +486,17 @@ describe('titles and ink', () => {
     expect(long.lines.at(-1)).toMatch(/…$/);
     for (const line of long.lines) {
       expect(measure(line, 'title', long.size)).toBeLessThanOrEqual(box.w);
+    }
+  });
+
+  it('spreads the lines of letters that reach above or below plain capitals', () => {
+    const leading = (title: string) =>
+      fitTitle(title, { w: 400, h: 220 }, 100, 40, measure).leading;
+    for (const plain of ['Low Light Ferry', 'Café Noir', '夜のフェリー', 'Ночной паром']) {
+      expect(leading(plain), plain).toBe(1.02);
+    }
+    for (const tall of ['L’Été À Évian', 'Phố Ẩm Thực', 'เรือข้ามฟาก', 'عبّارة الليل', 'Ferry 🎬']) {
+      expect(leading(tall), tall).toBe(1.2);
     }
   });
 
@@ -540,6 +575,14 @@ describe('sceneToSvg', () => {
     expect(svg).toContain('width="3000" height="2250"');
     expect(svg).not.toContain('<script>');
     expect(svg).toContain('Tom &amp; &quot;Jerry&quot; &lt;script&gt;');
+  });
+
+  it('holds every line to its measured width, whatever font an editor sets it in', () => {
+    const scene = composePoster(input(), measure);
+    const lengths = [...sceneToSvg(scene, 'Demo').matchAll(/<text [^>]*textLength="([\d.]+)"/g)];
+    expect(lengths.map((match) => Number(match[1]))).toEqual(
+      scene.texts.map((t) => Number(measure(t.text, t.font, t.size).toFixed(2))),
+    );
   });
 
   it('writes gradients, curves and pictures', () => {

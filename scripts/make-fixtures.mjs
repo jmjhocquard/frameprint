@@ -1,4 +1,5 @@
-// Regenerates the original test clips in tests/fixtures. Requires ffmpeg with libx264 and libvpx-vp9.
+// Makes the original test clips in tests/fixtures. Requires ffmpeg with libx264 and libvpx-vp9.
+// `pnpm fixtures` makes all of them; `pnpm fixtures no-index.webm` makes only the ones it names.
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -15,7 +16,11 @@ const filter = [
   'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[v]',
 ].join('');
 const bt709 = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709'];
+const wanted = process.argv.slice(2);
+/** The name of the clip is always the last argument. */
+const isWanted = (args) => wanted.length === 0 || wanted.includes(args.at(-1));
 const ffmpeg = (...args) =>
+  isWanted(args) &&
   execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { cwd: dir, stdio: 'inherit' });
 const cut = ['-filter_complex', filter, '-map', '[v]', ...bt709];
 const reel = [...inputs(COLORS), ...cut];
@@ -57,15 +62,17 @@ ffmpeg(
 const WIDTH = 96;
 const HEIGHT = 54;
 const LEVELS = [30, 78, 126, 174, 222];
-const numbered = Buffer.concat(
-  Array.from({ length: 120 }, (_, n) =>
-    Buffer.alloc(
-      WIDTH * HEIGHT * 3,
-      Buffer.from([LEVELS[Math.floor(n / 25)], LEVELS[Math.floor(n / 5) % 5], LEVELS[n % 5]]),
+const numbered = (length) =>
+  Buffer.concat(
+    Array.from({ length }, (_, n) =>
+      Buffer.alloc(
+        WIDTH * HEIGHT * 3,
+        Buffer.from([LEVELS[Math.floor(n / 25) % 5], LEVELS[Math.floor(n / 5) % 5], LEVELS[n % 5]]),
+      ),
     ),
-  ),
-);
-const encodeNumbered = (...args) =>
+  );
+const encodeNumbered = (length, ...args) =>
+  isWanted(args) &&
   execFileSync(
     'ffmpeg',
     [
@@ -74,15 +81,25 @@ const encodeNumbered = (...args) =>
       ...bt709,
       ...args,
     ],
-    { cwd: dir, input: numbered, stdio: ['pipe', 'inherit', 'inherit'] },
+    { cwd: dir, input: numbered(length), stdio: ['pipe', 'inherit', 'inherit'] },
   );
 const h264 = ['-c:v', 'libx264', '-crf', '8', '-g', '250', '-bf', '3', '-sc_threshold', '0'];
-encodeNumbered(...h264, '-movflags', '+faststart', 'numbered.mp4');
-encodeNumbered('-c:v', 'libvpx-vp9', '-crf', '8', '-b:v', '0', '-g', '250', 'numbered.webm');
+encodeNumbered(120, ...h264, '-movflags', '+faststart', 'numbered.mp4');
+const vp9 = ['-c:v', 'libvpx-vp9', '-crf', '8', '-b:v', '0'];
+encodeNumbered(120, ...vp9, '-g', '250', 'numbered.webm');
+// Twelve seconds as a browser records them: no length and no index of the four keyframes. The
+// numbers start over after 125 frames.
+encodeNumbered(290, ...vp9, '-g', '80', '-keyint_min', '80', '-live', '1', 'no-index.webm');
 // The same clip, with its first picture 1.5 seconds into the timeline.
 ffmpeg(
   ...['-itsoffset', '1.5', '-i', 'numbered.mp4', '-c', 'copy', '-avoid_negative_ts', 'disabled'],
   ...['-movflags', '+faststart', 'late-start.mp4'],
+);
+// The same again, but with sound from the start.
+ffmpeg(
+  ...['-itsoffset', '1.5', '-i', 'numbered.mp4', '-f', 'lavfi', '-i', 'sine=frequency=220'],
+  ...['-t', '6.5', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '32k', '-movflags', '+faststart'],
+  'late-picture.mp4',
 );
 // The same frames at an uneven pace: the first sixty last 1/24 s, the others 1/12 s.
 ffmpeg(
@@ -108,6 +125,19 @@ const bars = (opensUp) =>
     .join(',');
 ffmpeg(...barred(false), 'letterboxed.mp4');
 ffmpeg(...barred(true), 'opens-up.mp4');
+
+// Transparent but for a red block on the left, and after two seconds a blue one on the right.
+ffmpeg(
+  ...['-f', 'lavfi', '-i', 'color=c=black@0:s=96x54:r=12:d=4,format=yuva444p'],
+  ...['-f', 'lavfi', '-i', 'color=c=0xff0000:s=32x54:r=12:d=4,format=yuva444p'],
+  ...['-f', 'lavfi', '-i', 'color=c=0x0000ff:s=32x54:r=12:d=4,format=yuva444p'],
+  '-filter_complex',
+  [
+    "[0][1]overlay=0:0:format=yuv444:enable='lt(t,2)'[a]",
+    "[a][2]overlay=64:0:format=yuv444:enable='gte(t,2)',format=yuva420p[v]",
+  ].join(';'),
+  ...['-map', '[v]', ...vp9, '-auto-alt-ref', '0', 'transparent.webm'],
+);
 
 // MPEG-4 Part 2 video beside AAC audio: the container opens, the picture does not.
 ffmpeg(

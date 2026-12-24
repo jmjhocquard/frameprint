@@ -1,14 +1,12 @@
 import { Button } from '@base-ui/react/button';
 import { Menu } from '@base-ui/react/menu';
-import { lazy, type ReactNode, type RefObject, Suspense, useState } from 'react';
+import { type ReactNode, type RefObject, useState } from 'react';
+import { ExportSheet } from './ExportSheet.tsx';
 import { Icon } from './Icon.tsx';
 import { IconButton } from './IconButton.tsx';
 import { JobStatus, type JobStatusProps } from './Steps.tsx';
 
 export type Format = 'png' | 'png-large' | 'svg';
-
-/** Only phones need the sheet, so only they load it. */
-const ExportSheet = lazy(() => import('./ExportSheet.tsx'));
 
 interface ToolbarProps {
   compact: boolean;
@@ -77,15 +75,13 @@ function ExportControl({ compact, dimensions, canExport, onExport }: ToolbarProp
 
   if (compact) {
     return (
-      <Suspense fallback={trigger}>
-        <ExportSheet
-          open={open}
-          trigger={trigger}
-          items={formats.map((item) => ({ format: item.format, content: describe(item) }))}
-          onOpenChange={setOpen}
-          onExport={onExport}
-        />
-      </Suspense>
+      <ExportSheet
+        open={open}
+        trigger={trigger}
+        items={formats.map((item) => ({ format: item.format, content: describe(item) }))}
+        onOpenChange={setOpen}
+        onExport={onExport}
+      />
     );
   }
   return (

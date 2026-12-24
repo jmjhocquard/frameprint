@@ -53,10 +53,11 @@ export function sceneMarkup(scene: Scene, prefix = ''): Markup {
   const write = (font: FontRole) =>
     texts
       .filter((run) => run.font === font)
-      .map(
-        (t) =>
-          `<text x="${round(t.x)}" y="${round(t.y)}" font-family="${escapeXml(FONT_STACKS[t.font])}" font-size="${round(t.size)}" fill="${t.fill}" text-rendering="geometricPrecision">${escapeXml(t.text)}</text>`,
-      )
+      .map((t) => {
+        const length =
+          t.width > 0 ? ` textLength="${round(t.width)}" lengthAdjust="spacingAndGlyphs"` : '';
+        return `<text x="${round(t.x)}" y="${round(t.y)}"${length} font-family="${escapeXml(FONT_STACKS[t.font])}" font-size="${round(t.size)}" fill="${t.fill}" text-rendering="geometricPrecision">${escapeXml(t.text)}</text>`;
+      })
       .join('\n');
   const drawn = shapes.map(draw);
   const art = [

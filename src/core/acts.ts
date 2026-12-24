@@ -67,17 +67,8 @@ function absorb(runs: Run[], shortest: number): void {
 const bare = (runs: readonly Run[]): Act[] => runs.map(({ from, to }) => ({ from, to }));
 
 /**
- * Splits a film into at most `count` runs of samples that look alike. Every sample starts as
- * its own run, so a long quiet stretch stays whole and a short, very different one survives.
- */
-export function findActs(frames: readonly Colors[], count: number): Act[] {
-  const runs = frames.map(single);
-  reduce(runs, count);
-  return bare(runs);
-}
-
-/**
- * Like `findActs`, but no run is shorter than `shortest` samples. Short runs are absorbed
+ * Splits a film into at most `count` runs of samples that look alike, none shorter than
+ * `shortest` samples unless the film is. Every sample starts as a run. Short ones are absorbed
  * once the obvious neighbors have found each other, and before the last, hardest joins. That
  * way a passage of quick cuts becomes one scene instead of vanishing into those beside it.
  */

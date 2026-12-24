@@ -30,6 +30,8 @@ export interface TextRun {
   font: FontRole;
   size: number;
   fill: string;
+  /** How far it runs, which holds the line in place where its font is missing. */
+  width: number;
 }
 
 /** Where one sample can be pointed at, and what is outlined when it is marked. */

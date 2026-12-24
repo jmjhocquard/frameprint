@@ -1,7 +1,15 @@
 import { contrast, parseHex, type Rgb, toHex } from './color.ts';
 import type { Measure, TextRun } from './scene.ts';
 
+/** A line of text before it has been measured. */
+export type Line = Omit<TextRun, 'width'>;
+
 const LINE_HEIGHT = 1.02;
+/** For letters taller than plain capitals, whose lines would touch. */
+const TALL_LINE_HEIGHT = 1.2;
+/** Accented capitals, emoji, and scripts that stack marks above or below their letters. */
+const TALL =
+  /\p{Lu}\p{M}|\p{Extended_Pictographic}|[\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}\p{sc=Tibetan}\p{sc=Arabic}\p{sc=Hebrew}\p{sc=Devanagari}\p{sc=Bengali}\p{sc=Tamil}\p{sc=Telugu}\p{sc=Malayalam}\p{sc=Kannada}\p{sc=Gujarati}\p{sc=Gurmukhi}\p{sc=Sinhala}]/u;
 /** Height of a capital in the title and credits faces, as a fraction of the type size. */
 export const CAP = 0.69;
 const CHARCOAL: Rgb = [27, 27, 28];
@@ -98,6 +106,8 @@ function balance(title: string, lines: string[], width: (line: string) => number
 export interface FittedTitle {
   lines: string[];
   size: number;
+  /** Distance between two lines, as a fraction of the size. */
+  leading: number;
   /** False if the title had to be cut short or a word broken. */
   whole: boolean;
 }
@@ -113,13 +123,14 @@ export function fitTitle(
   minSize: number,
   measure: Measure,
 ): FittedTitle {
+  const leading = TALL.test(title.normalize('NFD')) ? TALL_LINE_HEIGHT : LINE_HEIGHT;
   const at = (size: number) => (line: string) => measure(line, 'title', size) <= box.w;
   const room = (size: number) =>
-    Math.max(1, 1 + Math.floor((box.h - size * CAP) / (size * LINE_HEIGHT)));
+    Math.max(1, 1 + Math.floor((box.h - size * CAP) / (size * leading)));
   const fit = (size: number): FittedTitle | null => {
     const lines = wrap(title, at(size));
     const isWhole = lines.length <= room(size) && lines.join(' ') === title;
-    return isWhole ? { lines, size, whole: true } : null;
+    return isWhole ? { lines, size, leading, whole: true } : null;
   };
   // The exact size at which the longest word fits, or the loop could step over it.
   const widestWord = Math.max(...title.split(' ').map((word) => measure(word, 'title', 1)));
@@ -146,16 +157,16 @@ export function fitTitle(
     while (last && !at(floor)(`${last}…`)) last = last.slice(0, -1);
     kept.push(`${last.trimEnd()}…`);
   }
-  return { lines: kept, size: floor, whole: false };
+  return { lines: kept, size: floor, leading, whole: false };
 }
 
 /** Sets lines of one size, the first or the last of them on `baseline`. */
 export function setLines(
   lines: readonly string[],
   at: { x: number; baseline: number; from: 'first' | 'last' },
-  style: Pick<TextRun, 'font' | 'size' | 'fill'>,
+  style: Pick<Line, 'font' | 'size' | 'fill'>,
   leading = LINE_HEIGHT,
-): TextRun[] {
+): Line[] {
   const start = at.from === 'first' ? 0 : 1 - lines.length;
   return lines.map((text, i) => ({
     ...style,

@@ -259,6 +259,8 @@ test('applies the title, background, count and color method', async ({ page }) =
   await setSamples(page, 120);
   await expect(page.locator(CELLS)).toHaveCount(120);
   await setSamples(page, 24);
+  await expect(page.locator(CELLS)).toHaveCount(24);
+  await expect(page.getByLabel('Marked frame')).toBeEnabled();
   const fills = () =>
     page.locator(CELLS).evaluateAll((all) => all.map((r) => r.getAttribute('fill')));
   const average = await fills();

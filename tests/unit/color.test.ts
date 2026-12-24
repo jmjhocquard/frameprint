@@ -169,6 +169,21 @@ describe('vivid', () => {
   });
 });
 
+describe('specks', () => {
+  it('does not let a speck of color stand for a black and white frame', () => {
+    // A small red channel logo: 0.1% of the frame, then 1% of it.
+    const frameWith = (red: number) =>
+      pixels(
+        [[235, 235, 235] as Rgb, 6000],
+        [[20, 20, 20] as Rgb, 4000 - red],
+        [[230, 20, 20] as Rgb, red],
+      );
+    const spread = ([r, g, b]: Rgb) => Math.max(r, g, b) - Math.min(r, g, b);
+    expect(spread(measureFrame(frameWith(10), 100).vivid)).toBeLessThan(6);
+    expect(spread(measureFrame(frameWith(100), 100).vivid)).toBeGreaterThan(150);
+  });
+});
+
 describe('regions and profile', () => {
   // Four pixels wide: a black line, ten red, ten blue, and another black line.
   const line = (rgb: Rgb, rows: number): [Rgb, number] => [rgb, rows * 4];

@@ -249,14 +249,18 @@ export function frameNumber(rgb: Rgb): number {
   }, 0);
 }
 
-/** The length of a fixture as this browser reports it. */
+/** The length of a fixture as this browser reports it, once it has seen the end of it. */
 export const durationOf = (page: Page) =>
   page.evaluate(
     () =>
       new Promise<number>((resolve) => {
         const input = document.querySelector<HTMLInputElement>('#probe');
         const video = document.createElement('video');
-        video.onloadedmetadata = () => resolve(video.duration);
+        video.onseeked = () => resolve(video.duration);
+        video.onloadedmetadata = () => {
+          if (Number.isFinite(video.duration)) resolve(video.duration);
+          else video.currentTime = 1e9;
+        };
         video.src = URL.createObjectURL(input?.files?.[0] as File);
       }),
   );
@@ -265,6 +269,20 @@ export function expectNear(actual: Rgb, wanted: Rgb, tolerance = TOLERANCE) {
   const distance = Math.max(...actual.map((v, i) => Math.abs(v - (wanted[i] as number))));
   expect(distance, `${actual} should be close to ${wanted}`).toBeLessThanOrEqual(tolerance);
 }
+
+/** Lets every file open late, so a test can act before it has. */
+export const slowOpening = (page: Page, delay: number) =>
+  page.addInitScript((ms) => {
+    const own = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src');
+    if (!own?.set) throw new Error('No src accessor');
+    const { set } = own;
+    Object.defineProperty(HTMLMediaElement.prototype, 'src', {
+      ...own,
+      set(this: HTMLMediaElement, value: string) {
+        setTimeout(() => set.call(this, value), ms);
+      },
+    });
+  }, delay);
 
 /** Slows every seek down, so a test can act while sampling is under way. */
 export const slowSeeks = (page: Page, delay: number) =>

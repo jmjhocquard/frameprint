@@ -20,6 +20,8 @@ interface InspectorProps {
   frame: Frame | undefined;
   /** The film whose colors the layouts and papers are shown in. */
   film: Film;
+  /** The paper of the poster, as a hex value. */
+  paper: string;
   look: Look;
   title: string;
   busy: boolean;
@@ -117,8 +119,8 @@ const MINIATURE_SAMPLES = 24;
 const NO_TYPE: Measure = Object.assign(() => 0, { bearing: () => 0 });
 
 /** Every layout, drawn from the film's own colors in the current format. */
-function LayoutPanel({ film, look, title, onLook }: InspectorProps) {
-  const { ratio, method, background } = look;
+function LayoutPanel({ film, paper, look, title, onLook }: InspectorProps) {
+  const { ratio, method } = look;
   // Without a title some layouts place their artwork differently.
   const named = title.trim() !== '';
   const options = useMemo(() => {
@@ -126,7 +128,8 @@ function LayoutPanel({ film, look, title, onLook }: InspectorProps) {
       ...{ ratio, method, samples: film.frames, duration: film.duration },
       title: named ? 'T' : '',
       synthetic: false,
-      background: paperHex(background, film.frames),
+      // Set below, so that a color dragged in the picker does not draw ten posters per step.
+      background: 'var(--paper)',
     };
     const step = film.frames.length / MINIATURE_SAMPLES;
     const few = film.frames.filter((_, i) => Math.floor(i / step) !== Math.floor((i - 1) / step));
@@ -153,9 +156,9 @@ function LayoutPanel({ film, look, title, onLook }: InspectorProps) {
         ),
       };
     });
-  }, [film, ratio, method, background, named]);
+  }, [film, ratio, method, named]);
   return (
-    <>
+    <div className="layouts-panel" style={{ '--paper': paper }}>
       <Choice
         legend="Layout"
         className="layouts"
@@ -164,7 +167,7 @@ function LayoutPanel({ film, look, title, onLook }: InspectorProps) {
         onChange={(layout) => onLook({ layout })}
       />
       <p className="note">{layoutOf(look.layout).description}.</p>
-    </>
+    </div>
   );
 }
 
@@ -202,8 +205,13 @@ function FormatPanel(props: InspectorProps) {
 }
 
 function FinishPanel(props: InspectorProps) {
-  const { compact, film, look, title, titleRef, onTitle, onLook } = props;
-  const preset = PAPERS.find((paper) => paper.value === look.background);
+  const { compact, film, paper, look, title, titleRef, onTitle, onLook } = props;
+  const preset = PAPERS.find(({ value }) => value === look.background);
+  // Two of them are mixed from the whole film.
+  const papers = useMemo(
+    () => PAPERS.map((option) => ({ ...option, hex: paperHex(option.value, film.frames) })),
+    [film],
+  );
   return (
     <>
       <Field.Root className="field title-field">
@@ -224,12 +232,10 @@ function FinishPanel(props: InspectorProps) {
         className="papers"
         value={preset ? look.background : null}
         onChange={(background) => onLook({ background })}
-        options={PAPERS.map(({ value, label }) => ({
+        options={papers.map(({ value, label, hex }) => ({
           value,
           label,
-          content: (
-            <span className="paper-chip" style={{ background: paperHex(value, film.frames) }} />
-          ),
+          content: <span className="paper-chip" style={{ background: hex }} />,
         }))}
       >
         <label
@@ -240,7 +246,7 @@ function FinishPanel(props: InspectorProps) {
           <input
             type="color"
             aria-label="Custom paper color"
-            value={paperHex(look.background, film.frames)}
+            value={paper}
             onChange={(event) => onLook({ background: event.currentTarget.value })}
           />
           {preset ? (

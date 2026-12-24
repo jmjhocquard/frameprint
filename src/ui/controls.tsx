@@ -80,7 +80,16 @@ export function SampleSlider({ value, onCommit }: SampleSliderProps) {
   useEffect(() => {
     latestOnCommit.current = onCommit;
   });
-  useEffect(() => () => clearTimeout(waiting.current?.timer), []);
+  // Turning a phone moves the slider to another place. The count must not get lost on the way.
+  useEffect(
+    () => () => {
+      if (!waiting.current) return;
+      clearTimeout(waiting.current.timer);
+      latestOnCommit.current(waiting.current.value);
+      waiting.current = null;
+    },
+    [],
+  );
   const commit = (next: number) => {
     clearTimeout(waiting.current?.timer);
     waiting.current = null;
@@ -101,6 +110,16 @@ export function SampleSlider({ value, onCommit }: SampleSliderProps) {
         if (reason === 'drag' || reason === 'track-press') return commit(next);
         clearTimeout(waiting.current?.timer);
         waiting.current = { value: next, timer: window.setTimeout(commit, KEY_PAUSE, next) };
+      }}
+      onKeyDown={(event) => {
+        const isUndo = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z';
+        if (!isUndo || event.shiftKey || !waiting.current) return;
+        // The newest change is the one that has not been used yet, so undo stops at it.
+        event.preventDefault();
+        event.stopPropagation();
+        clearTimeout(waiting.current.timer);
+        waiting.current = null;
+        setDraft(null);
       }}
       onBlur={() => {
         if (waiting.current) commit(waiting.current.value);

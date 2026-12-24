@@ -111,6 +111,17 @@ async function drawShape(context: CanvasRenderingContext2D, shape: Shape): Promi
   context.fillRect(x, y, w, h);
 }
 
+/** Signature and header of a PNG, which every other part has to follow. */
+const PNG_HEAD = 33;
+/** A `pHYs` chunk of 11811 pixels per meter, with its checksum. */
+const PRINT_DENSITY = new Uint8Array([
+  ...[0, 0, 0, 9, 0x70, 0x48, 0x59, 0x73, 0, 0, 0x2e, 0x23, 0, 0, 0x2e, 0x23, 1],
+  ...[0x78, 0xa5, 0x3f, 0x76],
+]);
+/** Marks a PNG as 300 dpi. Layout programs would otherwise place it at 72 dpi, two meters wide. */
+const forPrint = (png: Blob) =>
+  new Blob([png.slice(0, PNG_HEAD), PRINT_DENSITY, png.slice(PNG_HEAD)], { type: png.type });
+
 /** Paints a scene at `scale` times its own size. */
 export async function sceneToPng(scene: Scene, scale = 1): Promise<Blob> {
   await loadPosterFonts();
@@ -140,7 +151,7 @@ export async function sceneToPng(scene: Scene, scale = 1): Promise<Blob> {
     if (context.getImageData(0, 0, 1, 1).data[3] === 0) throw new Error('The canvas is too large.');
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('The browser returned no image.');
-    return blob;
+    return forPrint(blob);
   } finally {
     // Safari keeps large canvas backing stores alive until they are resized.
     canvas.width = 0;

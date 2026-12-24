@@ -830,6 +830,11 @@ svg {
   gap: 0.25rem;
 }
 
+/* Only there to carry the color of the paper to the miniatures. */
+.layouts-panel {
+  display: contents;
+}
+
 .miniature {
   container-type: size;
   display: grid;
@@ -1290,13 +1295,20 @@ svg {
     padding: 0 0.75rem;
   }
 
-  /* Over the row below, so that a message never hides the title of the poster. */
-  .message {
-    top: 100%;
-    bottom: auto;
-    width: calc(100% - 0.75rem);
-    max-width: none;
+  /* In a row of its own, for which the poster makes room: the title above it and the buttons
+     below it are too close together for a message to cover neither. */
+  .message[data-tone] {
+    position: static;
     justify-content: space-between;
+    width: 100%;
+    max-width: none;
+    transform: none;
+  }
+
+  .stage:has(.message[data-tone]) {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+    gap: 0.5rem;
   }
 
   .inspector {
@@ -1478,9 +1490,13 @@ svg {
 
 @media (max-width: 599px) and (max-height: 419px) {
   .workspace:not([data-solo]) {
-    grid-template-rows: 3rem 13rem auto auto;
+    grid-template-rows: 3rem auto auto auto;
     height: auto;
     overflow: visible;
+  }
+
+  .workspace:not([data-solo]) .easel {
+    height: 12rem;
   }
 
   .poster {

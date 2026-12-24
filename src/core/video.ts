@@ -1,16 +1,26 @@
 import { findPicture, holds, litRegion } from './bars.ts';
 import { measureFrame, type Region } from './color.ts';
 import type { Frame } from './film.ts';
-import { clampSampleCount, formatTime, MAX_DURATION, MIN_DURATION, midpoints } from './sampling.ts';
+import {
+  clampSampleCount,
+  formatTime,
+  MAX_DURATION,
+  MAX_SAMPLES,
+  MIN_DURATION,
+  midpoints,
+} from './sampling.ts';
+import { indexWebm } from './webm.ts';
 
 export type VideoErrorCode =
   | 'not-video'
   | 'empty'
+  | 'unreadable'
   | 'codec'
   | 'damaged'
   | 'no-duration'
   | 'too-short'
   | 'too-long'
+  | 'inexact'
   | 'timeout';
 
 export class VideoError extends Error {
@@ -22,11 +32,16 @@ export class VideoError extends Error {
   }
 }
 
+export const UNREADABLE = "This file can't be read. It may have changed or moved. Import it again.";
+
 const LOAD_TIMEOUT = 20_000;
 const SEEK_TIMEOUT = 10_000;
 /** Frames are measured at full size up to this many pixels on the longest side. */
 const MEASURE_SIDE = 1920;
-/** Longest side of the pictures that are kept for the filmstrip and the contact sheet. */
+/**
+ * Longest side of the pictures that are kept for the filmstrip and the contact sheet, when there
+ * are as many as there can be. Fewer pictures are printed larger, so they are kept larger too.
+ */
 const PICTURE_SIDE = 512;
 const PICTURE_QUALITY = 0.88;
 /** Frames looked at before sampling starts, to find black bars. */
@@ -37,6 +52,11 @@ const PROBES = 8;
  */
 const PRESENT_TIMEOUT = 1000;
 const HIDDEN_PRESENT_TIMEOUT = 50;
+/**
+ * A picture is on screen from its own time on, so none may be later than the time asked for.
+ * This allows for rounding, and for the one frame that browsers are sometimes early.
+ */
+const LATEST = 0.25;
 
 const CODEC_MESSAGE =
   "This browser can't decode the picture in this file. Try an H.264 MP4 or a VP9 WebM.";
@@ -83,7 +103,10 @@ interface Wait {
   onTimeout: () => VideoError;
 }
 
-/** Moves to `time`, waits until its frame can be drawn and returns that frame's own time. */
+/**
+ * Moves to `time`, waits until its frame can be drawn and returns that frame's own time, or
+ * `undefined` if the browser does not say, as in a hidden tab.
+ */
 async function seek(
   video: HTMLVideoElement,
   time: number,
@@ -144,6 +167,30 @@ async function pictureStart(video: HTMLVideoElement, signal: AbortSignal): Promi
   return shown > asked && shown < video.duration ? shown : 0;
 }
 
+/**
+ * How much of the timeline before the picture the browser left out of `duration`. If a whole file
+ * starts late, Chromium counts the length from its start but the time from zero, and only
+ * corrects the length, step by step, as it is sent towards the end.
+ */
+async function hiddenStart(
+  video: HTMLVideoElement,
+  start: number,
+  signal: AbortSignal,
+): Promise<number> {
+  if (start === 0) return 0;
+  const { duration } = video;
+  const end = start + duration;
+  let known = 0;
+  while (video.duration > known && known < end) {
+    known = video.duration;
+    await seek(video, Math.min(known, end), signal);
+  }
+  const grown = video.duration - duration;
+  if (grown <= 0) return 0;
+  // The corrected length ends at the last frame's start, not its end, so it falls a frame short.
+  return Math.abs(start - grown) < LATEST ? start : grown;
+}
+
 /** Copies pictures out of the video, shrunk only if they are larger than `MEASURE_SIDE`. */
 class Reader {
   readonly width: number;
@@ -151,10 +198,12 @@ class Reader {
   private readonly video: HTMLVideoElement;
   private readonly full: CanvasRenderingContext2D;
   private readonly small: CanvasRenderingContext2D;
+  private readonly pictureSide: number;
 
-  constructor(video: HTMLVideoElement) {
+  constructor(video: HTMLVideoElement, count: number) {
     const scale = Math.min(1, MEASURE_SIDE / Math.max(video.videoWidth, video.videoHeight));
     this.video = video;
+    this.pictureSide = Math.round(PICTURE_SIDE * Math.sqrt(MAX_SAMPLES / count));
     this.width = Math.max(1, Math.round(video.videoWidth * scale));
     this.height = Math.max(1, Math.round(video.videoHeight * scale));
     const context = (options?: CanvasRenderingContext2DSettings) => {
@@ -169,13 +218,15 @@ class Reader {
   }
 
   read(): Uint8ClampedArray {
+    // On black, as players show it, or earlier frames would shine through a transparent video.
+    this.full.fillRect(0, 0, this.width, this.height);
     this.full.drawImage(this.video, 0, 0, this.width, this.height);
     return this.full.getImageData(0, 0, this.width, this.height).data;
   }
 
   /** The given part of the last picture that was read, as a JPEG. */
   picture({ x, y, w, h }: Region): string {
-    const scale = Math.min(1, PICTURE_SIDE / Math.max(w, h));
+    const scale = Math.min(1, this.pictureSide / Math.max(w, h));
     const { canvas } = this.small;
     canvas.width = Math.max(1, Math.round(w * scale));
     canvas.height = Math.max(1, Math.round(h * scale));
@@ -206,6 +257,16 @@ export interface Sampled {
   cropped: boolean;
 }
 
+/** What to open: the file, or for a recording without an index, the file with one added. */
+async function openable(file: File, signal: AbortSignal): Promise<Blob> {
+  try {
+    return (await indexWebm(file, signal)) ?? file;
+  } catch {
+    signal.throwIfAborted();
+    throw new VideoError('unreadable', UNREADABLE);
+  }
+}
+
 /**
  * Reads `count` evenly spaced frames from a local file. The file is only ever opened
  * through an object URL, which is revoked on success, failure and cancellation alike.
@@ -220,7 +281,7 @@ export async function sampleVideo(
   }
   if (file.size === 0) throw new VideoError('empty', 'That file is empty. Choose an MP4 or WebM.');
 
-  const url = URL.createObjectURL(file);
+  const url = URL.createObjectURL(await openable(file, signal));
   const video = document.createElement('video');
   video.muted = true;
   video.playsInline = true;
@@ -247,18 +308,30 @@ export async function sampleVideo(
     }
     onStart(duration);
 
-    reader = new Reader(video);
+    const samples = clampSampleCount(count);
+    reader = new Reader(video, samples);
     const { width, height } = reader;
     const whole: Region = { x: 0, y: 0, w: width, h: height };
     const start = await pictureStart(video, signal);
-    const timesFor = (n: number) => midpoints(duration - start, n).map((t) => t + start);
+    const hidden = await hiddenStart(video, start, signal);
+    const timesFor = (n: number) => midpoints(duration + hidden - start, n).map((t) => t + start);
+    /** Reads the picture at `time`, and refuses one that belongs to a later moment. */
+    const readAt = async (from: Reader, time: number) => {
+      const shown = await seek(video, time, signal);
+      if (shown !== undefined && shown > time + LATEST) {
+        throw new VideoError(
+          'inexact',
+          "This browser can't jump to exact moments in this file. Try another browser, or an MP4.",
+        );
+      }
+      return from.read();
+    };
 
     let crop: Region | null = null;
     if (!keepBars) {
       const lit: (Region | null)[] = [];
       for (const time of timesFor(PROBES)) {
-        await seek(video, time, signal);
-        const region = litRegion(reader.read(), width, height);
+        const region = litRegion(await readAt(reader, time), width, height);
         lit.push(region);
         // A picture that reaches all four edges settles it: this film has no bars.
         if (region && region.w === width && region.h === height) break;
@@ -267,11 +340,10 @@ export async function sampleVideo(
     }
 
     const frames: Frame[] = [];
-    const times = timesFor(clampSampleCount(count));
+    const times = timesFor(samples);
     for (let i = 0; i < times.length; i++) {
       const time = times[i] as number;
-      await seek(video, time, signal);
-      const data = reader.read();
+      const data = await readAt(reader, time);
       if (crop && !holds(crop, litRegion(data, width, height))) {
         // Something is shown where the bars were, so they are part of the picture after all.
         crop = null;
@@ -281,7 +353,7 @@ export async function sampleVideo(
       }
       const region = crop ?? whole;
       const frame: Frame = {
-        time,
+        time: time - hidden,
         picture: reader.picture(region),
         aspect: region.w / region.h,
         ...measureFrame(data, width, region),
