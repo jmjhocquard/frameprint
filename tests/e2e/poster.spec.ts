@@ -14,6 +14,7 @@ import {
   openPanel,
   readPixels,
   setSamples,
+  slowSeeks,
   svgCells,
   svgTexts,
   test,
@@ -48,7 +49,7 @@ for (const [ratio, layout, width, height] of sizes) {
     const png = await exportFile(page, 'PNG');
     const stem = `low-light-ferry-${ratio.replace(':', 'x')}`;
     expect(svg.name).toBe(`${stem}.svg`);
-    expect(png.name).toBe(`${stem}.png`);
+    expect(png.name).toBe(`${stem}-3000px.png`);
 
     const cells = svgCells(svg.bytes.toString());
     expect(cells).toHaveLength(72);
@@ -110,7 +111,9 @@ test('exports a print-size PNG at twice the scale', async ({ page }) => {
   await openBarcode(page);
   const cells = svgCells((await exportFile(page, 'SVG')).bytes.toString());
   const points = cells.map((c) => [c.x * 2 + c.w, c.h] as [number, number]);
-  const { bytes } = await exportFile(page, 'PNG-large');
+  const { name, bytes } = await exportFile(page, 'PNG-large');
+  expect(name).toBe('low-light-ferry-4x3-6000px.png');
+  await expect(page.getByText(`Exported ${name}`)).toBeVisible();
   const image = await readPixels(page, bytes, 'image/png', points);
   expect([image.width, image.height]).toEqual([6000, 4500]);
   expect(image.colors).toEqual(cells.map((c) => c.rgb));
@@ -121,19 +124,70 @@ test('shows only the poster on request, larger, and comes back', async ({ page }
   const width = async () => (await page.locator('.poster').boundingBox())?.width as number;
   const before = await width();
   await page.getByRole('button', { name: 'Show only the poster' }).click();
-  await expect(page.getByRole('complementary', { name: 'Inspector' })).toBeHidden();
-  await expect(page.getByLabel('Marked frame')).toBeHidden();
+  for (const part of ['.toolbar', '.transport', '.inspector']) {
+    await expect(page.locator(part)).toBeHidden();
+  }
   expect(await width()).toBeGreaterThan(before);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('complementary', { name: 'Inspector' })).toBeVisible();
   expect(await width()).toBeCloseTo(before, 0);
-  // The key works wherever the last click left the focus, but not in the title.
-  await chooseLayout(page, 'Rings');
+  // The keys work wherever the focus is, and give it back.
+  const paper = page.getByRole('radio', { name: 'White' });
+  await paper.focus();
+  await page.keyboard.press('Control+.');
+  await expect(page.getByRole('button', { name: 'Show the tools' })).toBeFocused();
+  await page.keyboard.press('Control+.');
+  await expect(paper).toBeFocused();
+  // Letters alone do nothing, so that dictated words cannot trigger anything.
   await page.keyboard.press('f');
-  await expect(page.getByLabel('Marked frame')).toBeHidden();
-  await page.keyboard.press('f');
-  await page.getByRole('textbox', { name: 'Title' }).press('f');
-  await expect(page.getByLabel('Marked frame')).toBeVisible();
+  await expect(page.locator('.inspector')).toBeVisible();
+});
+
+test('magnifies the poster to full size and scrolls around in it', async ({ page }) => {
+  await openBarcode(page);
+  await page.getByRole('button', { name: 'Show only the poster' }).click();
+  await page.getByRole('button', { name: 'Show at full size' }).click();
+  const view = page.getByRole('region', { name: 'Poster at full size' });
+  await expect(view).toBeFocused();
+  const state = () =>
+    view.evaluate((e) => ({
+      left: e.scrollLeft,
+      sheet: (e.querySelector('.poster')?.getBoundingClientRect().width ?? 0) * devicePixelRatio,
+    }));
+  const { left, sheet } = await state();
+  expect(sheet).toBeCloseTo(3000, 0);
+  expect(left).toBeGreaterThan(200);
+  // A drag moves the sheet by as much, and picks no frame.
+  await page.mouse.move(700, 400);
+  await page.mouse.down();
+  await page.mouse.move(600, 400, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => Math.abs((await state()).left - left - 100)).toBeLessThan(3);
+  await expect(page.locator('.mark')).toHaveCount(0);
+  const { left: dragged } = await state();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await state()).left).toBeGreaterThan(dragged);
+  await page.getByRole('button', { name: 'Fit the window' }).click();
+  await expect(page.locator('.poster')).toBeInViewport({ ratio: 1 });
+});
+
+test('offers the poster alone on a phone too @mobile', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Phone layout');
+  await open(page);
+  const poster = page.locator('.poster');
+  await expect(poster).toHaveCSS('touch-action', 'pinch-zoom');
+  const before = await poster.boundingBox();
+  await page.getByRole('button', { name: 'More actions' }).tap();
+  await page.getByRole('menuitem', { name: 'Show only the poster' }).tap();
+  await expect(page.locator('.inspector')).toBeHidden();
+  expect((await poster.boundingBox())?.width).toBeGreaterThan(before?.width as number);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByRole('button', { name: 'Show at full size' }).tap();
+  const view = page.getByRole('region', { name: 'Poster at full size' });
+  expect(await view.evaluate((e) => e.scrollWidth / e.clientWidth)).toBeGreaterThan(1.5);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByRole('button', { name: 'Show the tools' }).tap();
+  await expect(page.getByRole('button', { name: 'More actions' })).toBeFocused();
 });
 
 test('opens the title for editing from the poster', async ({ page }) => {
@@ -225,45 +279,72 @@ test('hover previews a frame, click keeps it, and the mark is never exported', a
   const at = (sample: number) => [box.x + ((sample - 0.5) / 72) * box.width, box.y + 80] as const;
   const strip = page.getByLabel('Marked frame');
   await page.mouse.click(...at(26));
-  await expect(page.getByText('Sample 26 of 72')).toBeVisible();
+  await expect(page.getByText('Sample 26 of 72', { exact: true })).toBeVisible();
   await page.mouse.move(...at(54), { steps: 4 });
-  await expect(page.getByText('Sample 54 of 72')).toBeVisible();
+  await expect(page.getByText('Sample 54 of 72', { exact: true })).toBeVisible();
   // The way to the inspector crosses other samples; the picked one has to come back.
   const dominant = page.getByRole('radio', { name: 'Dominant' });
   const target = await dominant.boundingBox();
   if (!target) throw new Error('No radio');
   await page.mouse.move(target.x + 20, target.y + 10, { steps: 12 });
-  await expect(page.getByText('Sample 26 of 72')).toBeVisible();
+  await expect(page.getByText('Sample 26 of 72', { exact: true })).toBeVisible();
   await dominant.click();
-  await expect(page.getByText('Sample 26 of 72')).toBeVisible();
+  await expect(page.getByText('Sample 26 of 72', { exact: true })).toBeVisible();
   await expect(page.locator('.mark')).toHaveCount(1);
+  // While another frame is previewed, the picked one keeps a mark of its own.
+  await page.mouse.move(...at(54));
+  await expect(page.locator('.mark:not(.held)')).toHaveCount(1);
+  await expect(page.locator('.mark.held')).toHaveCount(1);
+  await expect(page.locator('.gate.held')).toHaveCount(1);
   await page.getByRole('radio', { name: 'Average' }).click();
+  await expect(page.locator('.held')).toHaveCount(0);
 
   await strip.focus();
   await page.keyboard.press('End');
   await expect(strip).toHaveAttribute('aria-valuetext', /^Sample 72 of 72, 1:35\.3, #[0-9a-f]{6}$/);
   await page.keyboard.press('ArrowLeft');
-  await expect(page.getByText('Sample 71 of 72')).toBeVisible();
+  await expect(page.getByText('Sample 71 of 72', { exact: true })).toBeVisible();
   expect((await exportFile(page, 'SVG')).bytes.equals(clean.bytes)).toBe(true);
 });
 
 test('steps through frames with the buttons and with the keys', async ({ page }) => {
   await open(page);
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByText('Sample 38 of 72')).toBeVisible();
+  await expect(page.getByText('Sample 38 of 72', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Previous sample' }).click();
   await page.keyboard.press('ArrowLeft');
-  await expect(page.getByText('Sample 36 of 72')).toBeVisible();
+  await expect(page.getByText('Sample 36 of 72', { exact: true })).toBeVisible();
+  await page.getByLabel('Marked frame').focus();
   await page.keyboard.press('PageDown');
-  await expect(page.getByText('Sample 46 of 72')).toBeVisible();
+  await expect(page.getByText('Sample 46 of 72', { exact: true })).toBeVisible();
   await page.keyboard.press('End');
-  await expect(page.getByText('Sample 72 of 72')).toBeVisible();
+  await expect(page.getByText('Sample 72 of 72', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Next sample' })).toBeDisabled();
+  // The strip tells screen readers where it is; steps from elsewhere have to be said.
+  await page.getByRole('button', { name: 'Previous sample' }).click();
+  await expect(page.getByText(/^Sample 71 of 72, 1:34\.0, #[0-9a-f]{6}$/)).toHaveRole('status');
+  await page.keyboard.press('End');
+  // Page keys scroll the inspector while the focus is in it.
+  await page.getByRole('button', { name: 'Copy vivid' }).focus();
+  await page.keyboard.press('PageUp');
   // Arrow keys that belong to another control must not move the frame.
   await page.getByRole('radio', { name: 'Strata' }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('radio', { name: 'Barcode' })).toBeChecked();
-  await expect(page.getByText('Sample 72 of 72')).toBeVisible();
+  await expect(page.getByText('Sample 72 of 72', { exact: true })).toBeVisible();
+});
+
+test('explains every reading, and says where it is used @mobile', async ({ page, isMobile }) => {
+  await open(page);
+  const note = page.locator('.panel-frame .note');
+  await chooseColor(page, 'Dominant');
+  await expect(note).toHaveText(
+    /^The largest group of similar pixels, \d+% of this frame\. In Strata it only colors/,
+  );
+  await expect(note).toBeInViewport({ ratio: isMobile ? 1 : 0.9 });
+  await chooseLayout(page, 'Barcode');
+  await chooseColor(page, 'Average');
+  await expect(note).toHaveText(/^All pixels mixed as light.*\. Barcode is printed in it\.$/);
 });
 
 test('copies every color of the picked frame @chromium', async ({ page, context }) => {
@@ -309,6 +390,7 @@ test('undoes a typed title as one step', async ({ page }) => {
   await title.pressSequentially(' At Dawn');
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(title).toHaveValue('Low Light Ferry');
+  await expect(page.getByText('Undone: title')).toHaveRole('status');
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
 });
 
@@ -323,13 +405,32 @@ test('reports an export the browser cannot make', async ({ page }) => {
   await exportFile(page, 'SVG');
 });
 
-test('has no detectable accessibility violations @mobile', async ({ page }) => {
+test('clears a message that needs no action, and leaves an error in place', async ({ page }) => {
+  await page.clock.install();
+  await open(page);
+  await exportFile(page, 'SVG');
+  const done = page.getByText('Exported low-light-ferry-4x3.svg');
+  await expect(done).toHaveRole('status');
+  await page.clock.fastForward(6500);
+  await expect(done).toBeHidden();
+  await importFile(page, 'unsupported-codec.mp4');
+  await expect(page.getByRole('alert')).toHaveText(/can't decode the picture/);
+  await page.clock.fastForward(20_000);
+  await expect(page.getByRole('alert')).toHaveText(/can't decode the picture/);
+});
+
+test('has no detectable accessibility violations @mobile', async ({ page, isMobile }) => {
   await open(page);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await chooseColor(page, 'Dominant');
   await importFile(page, 'unsupported-codec.mp4');
   await expect(page.getByRole('alert')).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  // On a phone the message lies below the poster, so it never hides the title.
+  const [poster, message] = await Promise.all(
+    ['.poster', '.message'].map((name) => page.locator(name).boundingBox()),
+  );
+  if (isMobile) expect(message?.y).toBeGreaterThan((poster?.y ?? 0) + (poster?.height ?? 0));
 });
 
 test('imports, marks and exports by touch @mobile', async ({ page, isMobile }) => {
@@ -340,7 +441,7 @@ test('imports, marks and exports by touch @mobile', async ({ page, isMobile }) =
   const box = await page.locator('.poster').boundingBox();
   if (!box) throw new Error('No poster');
   await page.touchscreen.tap(box.x + box.width - 2, box.y + 30);
-  await expect(page.getByText('Sample 72 of 72')).toBeVisible();
+  await expect(page.getByText('Sample 72 of 72', { exact: true })).toBeVisible();
   await expect(page.locator('.mark')).toHaveCount(1);
   const { bytes } = await exportFile(page, 'PNG');
   const { width, height, colors } = await readPixels(page, bytes, 'image/png', [[5, 5]]);
@@ -385,6 +486,58 @@ test('scrolls every focused setting fully into view on a short screen', async ({
   }
   expect(seen.size).toBeGreaterThanOrEqual(3);
 });
+
+// The last two are 1366x768 and 1280x1024 windows at 200% and 400%.
+const tight = [
+  [600, 960],
+  [640, 960],
+  [740, 360],
+  [844, 390],
+  [667, 375],
+  [683, 384],
+  [320, 256],
+] as const;
+for (const [width, height] of tight) {
+  test(`keeps every action within reach at ${width}x${height}, also during an import`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await slowSeeks(page, 60);
+    await open(page);
+    /** Clicks the middle of every button in sight, without letting anything happen. */
+    const unreachable = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('.toolbar button, .job button')]
+          .filter((button) => button.checkVisibility())
+          .filter((button) => {
+            button.scrollIntoView({ block: 'nearest' });
+            const { left, right, top, height } = button.getBoundingClientRect();
+            const hit = document.elementFromPoint((left + right) / 2, top + height / 2);
+            return !button.contains(hit) || right > innerWidth || left < 0;
+          })
+          .map((button) => button.getAttribute('aria-label') ?? button.textContent),
+      );
+    await importFile(page, 'six-colors.webm');
+    await expect(page.getByText(/^Sampling [1-9]/)).toBeVisible();
+    expect(await unreachable()).toEqual([]);
+    const cancel = page.getByRole('button', { name: 'Cancel' });
+    if (height > 300) {
+      await expect(cancel).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole('progressbar')).toBeInViewport({ ratio: 1 });
+    }
+    await cancel.click();
+    await expect(page.locator('.source-name')).toHaveText('Synthetic demo');
+    expect(await unreachable()).toEqual([]);
+    const poster = await page.locator('.poster').boundingBox();
+    expect(Math.min(poster?.width ?? 0, poster?.height ?? 0)).toBeGreaterThan(130);
+    // Whatever does not fit can be scrolled to, and never sideways.
+    const sideways = await page.evaluate(() => {
+      const { scrollWidth, clientWidth } = document.documentElement;
+      return scrollWidth - clientWidth;
+    });
+    expect(sideways).toBe(0);
+  });
+}
 
 const screens = [
   [320, 640],

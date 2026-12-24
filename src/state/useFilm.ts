@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEMO_DURATION, DEMO_TITLE } from '../core/demo.ts';
 import { createEncoder } from '../core/export.ts';
 import { type Frame, sampleDemo } from '../core/film.ts';
+import { titleFromFile } from '../core/type.ts';
 import { sampleVideo, VideoError } from '../core/video.ts';
 
 export const DEFAULT_SAMPLES = 72;
@@ -21,6 +22,9 @@ export interface Job {
   /** `null` until the file has been opened. */
   duration: number | null;
   frames: Frame[];
+  keepBars: boolean;
+  /** The title a new file brings along. */
+  newTitle: string | undefined;
 }
 
 export interface Notice {
@@ -34,17 +38,6 @@ const demoFilm = (count: number): Film => ({
   frames: sampleDemo(count, createEncoder()),
   bars: 'none',
 });
-
-/** Turns `night_ferry.final.mp4` into `night ferry final`. */
-export function titleFromFile(name: string): string {
-  return (
-    name
-      .replace(/\.[^.]+$/, '')
-      .replace(/[_.\s]+/g, ' ')
-      .trim()
-      .slice(0, 60) || 'Untitled'
-  );
-}
 
 /** Owns the current film and at most one sampling job; the film survives failed jobs. */
 export function useFilm() {
@@ -80,7 +73,8 @@ export function useFilm() {
       controller.current = current;
       const isCurrent = () => controller.current === current;
       setNotice(null);
-      setJob({ file, total, duration: null, frames: [] });
+      const start = { file, total, keepBars, newTitle, frames: [] };
+      setJob({ ...start, duration: null });
       try {
         const result = await sampleVideo(file, {
           count: total,
@@ -88,7 +82,7 @@ export function useFilm() {
           signal: current.signal,
           onStart: (duration) => {
             if (!isCurrent()) return;
-            setJob({ file, total, duration, frames: [] });
+            setJob({ ...start, duration });
             if (newTitle === undefined) return;
             heldTitle.current = currentTitle.current;
             setTitle(newTitle);
@@ -136,11 +130,17 @@ export function useFilm() {
 
   const setCount = useCallback(
     (count: number) => {
-      if (count === film.frames.length) return;
-      if (film.file) void run(film.file, count, film.bars === 'kept');
+      const isBack = count === film.frames.length;
+      if (job) {
+        // A new count replaces the running job; the old count of the same film just ends it.
+        if (count === job.total) return;
+        if (isBack && job.file === film.file) controller.current?.abort();
+        else void run(job.file, count, job.keepBars, job.newTitle);
+      } else if (isBack) return;
+      else if (film.file) void run(film.file, count, film.bars === 'kept');
       else setFilm(demoFilm(count));
     },
-    [run, film],
+    [run, film, job],
   );
 
   /** Samples the video again, with its black bars as part of the picture or without them. */

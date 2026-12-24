@@ -7,6 +7,8 @@ interface IconButtonProps extends Omit<ComponentProps<typeof Button>, 'aria-labe
   className?: string;
   /** Shown after the label, for example "Ctrl+Z". */
   shortcut?: string;
+  /** Where the tooltip opens if there is room. */
+  side?: 'bottom' | 'left';
   children: ReactNode;
 }
 
@@ -15,6 +17,7 @@ export function IconButton({
   label,
   className = '',
   shortcut,
+  side = 'bottom',
   children,
   ...props
 }: IconButtonProps) {
@@ -33,7 +36,7 @@ export function IconButton({
         {children}
       </Tooltip.Trigger>
       <Tooltip.Portal>
-        <Tooltip.Positioner sideOffset={6} collisionPadding={8}>
+        <Tooltip.Positioner side={side} sideOffset={6} collisionPadding={8}>
           <Tooltip.Popup className="tooltip">
             {label}
             {shortcut && <kbd>{shortcut}</kbd>}

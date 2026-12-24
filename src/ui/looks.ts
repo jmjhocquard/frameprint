@@ -35,10 +35,10 @@ export const layoutOf = (value: Layout) =>
 
 export const RATIOS: readonly RatioId[] = ['2:3', '3:4', '1:1', '4:3', '16:9'];
 
-export const METHODS: readonly { value: Method; label: string }[] = [
-  { value: 'average', label: 'Average' },
-  { value: 'dominant', label: 'Dominant' },
-  { value: 'vivid', label: 'Vivid' },
+export const METHODS: readonly { value: Method; label: string; meaning: string }[] = [
+  { value: 'average', label: 'Average', meaning: 'All pixels mixed as light, often muted' },
+  { value: 'dominant', label: 'Dominant', meaning: 'The largest group of similar pixels' },
+  { value: 'vivid', label: 'Vivid', meaning: 'The main color that stands out most' },
 ];
 
 export const PAPERS: readonly { value: string; label: string }[] = [

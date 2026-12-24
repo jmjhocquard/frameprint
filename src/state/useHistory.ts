@@ -6,7 +6,7 @@ const LIMIT = 30;
 const MERGE_WINDOW = 700;
 
 const changedKeys = <T extends object>(a: T, b: T) =>
-  (Object.keys(b) as (keyof T)[]).filter((key) => a[key] !== b[key]).join();
+  (Object.keys(b) as (keyof T & string)[]).filter((key) => a[key] !== b[key]);
 
 /**
  * Undo and redo for a set of immutable values. It records whatever `current` settles on, and
@@ -27,7 +27,7 @@ export function useHistory<T extends object>(
   useEffect(() => {
     if (paused) return;
     const before = settled.current;
-    const keys = changedKeys(before, current);
+    const keys = changedKeys(before, current).join();
     if (!keys) return;
     settled.current = current;
     const now = performance.now();
@@ -43,13 +43,14 @@ export function useHistory<T extends object>(
   const travel = useCallback(
     (from: T[], setFrom: typeof setPast, setTo: typeof setPast) => {
       const target = from.at(-1);
-      if (!target || paused) return;
+      if (!target || paused) return [];
       const present = settled.current;
       settled.current = target;
       lastChange.current = { keys: '', at: 0 };
       setFrom(from.slice(0, -1));
       setTo((steps) => [...steps, present]);
       restore(target);
+      return changedKeys(present, target);
     },
     [paused, restore],
   );
@@ -57,6 +58,7 @@ export function useHistory<T extends object>(
   return {
     canUndo: past.length > 0 && !paused,
     canRedo: future.length > 0 && !paused,
+    /** Both return the names of the values that changed. */
     undo: () => travel(past, setPast, setFuture),
     redo: () => travel(future, setFuture, setPast),
   };

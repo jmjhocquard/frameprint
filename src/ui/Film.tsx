@@ -11,6 +11,8 @@ interface FilmProps {
   total: number;
   method: Method;
   index: number;
+  /** The picked sample, while the pointer previews another one. */
+  held: number | null;
   disabled: boolean;
   inputRef: RefObject<HTMLInputElement | null>;
   onPick: (index: number) => void;
@@ -28,12 +30,28 @@ function trackImage(frames: readonly Frame[], total: number, method: Method, ver
 
 export const sampleText = (index: number, total: number) => `Sample ${index + 1} of ${total}`;
 
+/** A sample in words, such as "Sample 49 of 72, 1:04.6, #246978, 50% of pixels". */
+export function describeSample(
+  frame: Frame | undefined,
+  index: number,
+  total: number,
+  method: Method,
+): string {
+  const parts = [sampleText(index, total)];
+  if (frame) parts.push(formatTime(frame.time), frameHex(frame, method));
+  if (frame && method === 'dominant') {
+    parts.push(`${Math.round(frame.dominantShare * 100)}% of pixels`);
+  }
+  return parts.join(', ');
+}
+
 /**
  * The film itself: sampled pictures with a color track beside them, where a print carries its
  * sound. The gate marks one sample and can be dragged anywhere along the film.
  */
 export function Film(props: FilmProps) {
-  const { vertical, frames, total, method, index, disabled, inputRef, onPick, onPreview } = props;
+  const { vertical, frames, total, method, index, held, disabled, inputRef } = props;
+  const { onPick, onPreview } = props;
   const pictures = useRef<HTMLDivElement>(null);
   const [slots, setSlots] = useState(12);
   const aspect = frames[0]?.aspect ?? 16 / 9;
@@ -59,12 +77,6 @@ export function Film(props: FilmProps) {
     return Math.min(total - 1, Math.max(0, Math.floor(at * total)));
   };
   const frame = frames[index];
-  const valueText = [
-    sampleText(index, total),
-    frame && formatTime(frame.time),
-    frame && frameHex(frame, method),
-    frame && method === 'dominant' && `${Math.round(frame.dominantShare * 100)}% of pixels`,
-  ];
 
   return (
     <div
@@ -106,6 +118,7 @@ export function Film(props: FilmProps) {
           />
         ))}
       </div>
+      {held !== null && <div className="gate held" style={{ '--at': (held + 0.5) / total }} />}
       {frame && (
         <div
           className="gate"
@@ -124,7 +137,7 @@ export function Film(props: FilmProps) {
         disabled={disabled}
         aria-label="Marked frame"
         aria-orientation={vertical ? 'vertical' : 'horizontal'}
-        aria-valuetext={valueText.filter(Boolean).join(', ')}
+        aria-valuetext={describeSample(frame, index, total, method)}
         onChange={(event) => onPick(event.currentTarget.valueAsNumber)}
       />
     </div>

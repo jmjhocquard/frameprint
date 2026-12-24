@@ -11,6 +11,7 @@ import {
   frameNumber,
   importFile,
   liveObjectUrls,
+  open,
   openBarcode,
   REEL,
   type Rgb,
@@ -195,12 +196,12 @@ test('keeps a title typed during an import, and restores the old one on cancel',
   await setSamples(page, 24);
   const title = page.getByRole('textbox', { name: 'Title' });
   await importFile(page, 'six-colors.webm');
-  await expect(title).toHaveValue('six-colors');
+  await expect(title).toHaveValue('Six Colors');
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(title).toHaveValue('Low Light Ferry');
 
   await importFile(page, 'six-colors.webm');
-  await expect(title).toHaveValue('six-colors');
+  await expect(title).toHaveValue('Six Colors');
   await title.fill('Color Reel');
   await expectImported(page, 'six-colors.webm');
   await expect(title).toHaveValue('Color Reel');
@@ -214,19 +215,62 @@ test('gives keyboard focus back when a job ends', async ({ page }) => {
   await slowSeeks(page, 30);
   await openBarcode(page);
   await setSamples(page, 24);
-  await importFile(page, 'six-colors.webm');
-  await expectImported(page, 'six-colors.webm');
-  const samples = page.getByRole('slider', { name: 'Samples' });
-  await samples.focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(samples).toBeDisabled();
-  await expect(samples).toBeEnabled();
-  await expect(samples).toBeFocused();
+  await importFile(page, 'letterboxed.mp4');
+  await expectImported(page, 'letterboxed.mp4');
+  // The switch cannot be used during a job, so it loses the focus for a while.
+  const crop = page.getByRole('switch', { name: 'Crop black bars' });
+  await crop.focus();
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('progressbar')).toBeVisible();
+  await expect(page.getByRole('progressbar')).toBeHidden();
+  await expect(crop).toBeFocused();
 
-  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Space');
   await page.getByRole('button', { name: 'Cancel' }).focus();
   await expect(page.getByRole('progressbar')).toBeHidden();
   await expect(page.getByLabel(strip)).toBeFocused();
+});
+
+test('adds up key presses on the sample slider, also while it samples', async ({ page }) => {
+  await slowSeeks(page, 40);
+  await openBarcode(page);
+  await importFile(page, 'six-colors.webm');
+  await expectImported(page, 'six-colors.webm');
+  const samples = page.getByRole('slider', { name: 'Samples' });
+  const progress = page.getByRole('progressbar');
+  await samples.focus();
+  for (let i = 0; i < 4; i++) await samples.press('ArrowRight', { delay: 60 });
+  await expect(samples).toHaveValue('120');
+  await expect(page.getByText(/^Sampling [1-9]\d* of 120$/)).toBeVisible();
+  await expect(samples).toBeFocused();
+  // Another count replaces the job, and the count the film already has ends it.
+  await samples.press('Home');
+  await expect(page.getByText(/^Sampling [1-9]\d* of 24$/)).toBeVisible();
+  for (let i = 0; i < 4; i++) await samples.press('ArrowRight');
+  await expect(progress).toBeHidden();
+  await expect(samples).toHaveValue('72');
+  await expect(samples).toBeFocused();
+  await expect(page.locator(CELLS)).toHaveCount(72);
+});
+
+test('keeps the new file when the sample count changes during its import', async ({ page }) => {
+  await slowSeeks(page, 40);
+  await openBarcode(page);
+  await importFile(page, 'six-colors.webm');
+  await expect(page.getByText(/^Sampling [1-9]/)).toBeVisible();
+  await setSamples(page, 24);
+  await expect(page.getByText(/^Sampling \d+ of 24$/)).toBeVisible();
+  await expectImported(page, 'six-colors.webm');
+  await expect(page.locator(CELLS)).toHaveCount(24);
+  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Six Colors');
+});
+
+test('draws Strata from the first samples of an import', async ({ page }) => {
+  await slowSeeks(page, 120);
+  await open(page);
+  await importFile(page, 'six-colors.webm');
+  await expect(page.getByText(/^Sampling [2-6] of 72$/)).toBeVisible();
+  await expect(page.locator('.poster .art path')).not.toHaveCount(0);
 });
 
 test('gives up on a seek that never settles', async ({ page }) => {

@@ -1,8 +1,9 @@
 import { Button } from '@base-ui/react/button';
 import { Menu } from '@base-ui/react/menu';
-import { lazy, type ReactNode, Suspense, useState } from 'react';
+import { lazy, type ReactNode, type RefObject, Suspense, useState } from 'react';
 import { Icon } from './Icon.tsx';
 import { IconButton } from './IconButton.tsx';
+import { JobStatus, type JobStatusProps } from './Steps.tsx';
 
 export type Format = 'png' | 'png-large' | 'svg';
 
@@ -11,13 +12,16 @@ const ExportSheet = lazy(() => import('./ExportSheet.tsx'));
 
 interface ToolbarProps {
   compact: boolean;
+  /** Keeps only the frequent actions in sight and the others in a menu. */
+  slim: boolean;
+  /** The running job, unless it is shown elsewhere. */
+  job: JobStatusProps | null;
+  moreRef: RefObject<HTMLButtonElement | null>;
   /** File name of the video on the stage, or `null` for the demo. */
   fileName: string | null;
   length: string;
   /** Pixel size of the PNG at a given scale, such as "3000 × 2250 px". */
   dimensions: (scale: number) => string;
-  /** Whether everything but the poster is out of the way. */
-  solo: boolean;
   canUndo: boolean;
   canRedo: boolean;
   canExport: boolean;
@@ -31,7 +35,7 @@ interface ToolbarProps {
 }
 
 const isMac = /mac|iphone|ipad/i.test(navigator.userAgent);
-const COMMAND = isMac ? '⌘' : 'Ctrl+';
+export const COMMAND = isMac ? '⌘' : 'Ctrl+';
 
 function ExportControl({ compact, dimensions, canExport, onExport }: ToolbarProps) {
   const [open, setOpen] = useState(false);
@@ -108,7 +112,7 @@ function ExportControl({ compact, dimensions, canExport, onExport }: ToolbarProp
 }
 
 export function Toolbar(props: ToolbarProps) {
-  const { compact, fileName, length, canUndo, canRedo, solo } = props;
+  const { slim, job, moreRef, fileName, length, canUndo, canRedo } = props;
   const { onUndo, onRedo, onResetSettings, onCloseVideo, onImport, onSolo } = props;
   return (
     <header className="toolbar">
@@ -119,19 +123,20 @@ export function Toolbar(props: ToolbarProps) {
         <p className="source-name" title={fileName ?? undefined}>
           {fileName ?? 'Synthetic demo'}
         </p>
-        {!compact && <span className="secondary number length">{length}</span>}
-        {!compact && fileName && (
+        {!slim && !job && <span className="secondary number length">{length}</span>}
+        {!slim && !job && fileName && (
           <IconButton label="Close video" onClick={onCloseVideo}>
             <Icon name="X" size={16} />
           </IconButton>
         )}
+        {job && <JobStatus {...job} />}
       </div>
 
-      <div className="toolbar-group">
+      <div className="toolbar-group edits">
         <IconButton label="Undo" shortcut={`${COMMAND}Z`} disabled={!canUndo} onClick={onUndo}>
           <Icon name="ArrowUUpLeft" size={18} />
         </IconButton>
-        {!compact && (
+        {!slim && (
           <>
             <IconButton
               label="Redo"
@@ -144,24 +149,23 @@ export function Toolbar(props: ToolbarProps) {
             <IconButton label="Reset poster settings" onClick={onResetSettings}>
               <Icon name="ArrowCounterClockwise" size={18} />
             </IconButton>
-            <IconButton
-              className="solo"
-              label={solo ? 'Show the tools' : 'Show only the poster'}
-              shortcut="F"
-              onClick={onSolo}
-            >
-              {solo ? <Icon name="CornersIn" size={18} /> : <Icon name="CornersOut" size={18} />}
+            <IconButton label="Show only the poster" shortcut={`${COMMAND}.`} onClick={onSolo}>
+              <Icon name="CornersOut" size={18} />
             </IconButton>
           </>
         )}
-        {compact && (
+        {slim && (
           <Menu.Root>
-            <Menu.Trigger className="icon-button" aria-label="More actions">
+            <Menu.Trigger ref={moreRef} className="icon-button" aria-label="More actions">
               <Icon name="DotsThree" size={22} />
             </Menu.Trigger>
             <Menu.Portal>
               <Menu.Positioner className="positioner" align="end" sideOffset={6}>
                 <Menu.Popup className="menu">
+                  <Menu.Item className="menu-item" onClick={onSolo}>
+                    <Icon name="CornersOut" size={20} />
+                    Show only the poster
+                  </Menu.Item>
                   <Menu.Item className="menu-item" disabled={!canRedo} onClick={onRedo}>
                     <Icon name="ArrowUUpRight" size={20} />
                     Redo

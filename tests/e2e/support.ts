@@ -104,6 +104,8 @@ export async function setSamples(page: Page, count: number) {
   await page.keyboard.press('Home');
   for (let n = 24; n < count; n += 12) await page.keyboard.press('ArrowRight');
   await expect(slider).toHaveValue(String(count));
+  // Leaving the slider uses the count at once instead of waiting for more keys.
+  await slider.blur();
 }
 
 export async function exportFile(page: Page, format: 'PNG' | 'PNG-large' | 'SVG') {

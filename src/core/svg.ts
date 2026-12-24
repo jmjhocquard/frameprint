@@ -85,8 +85,8 @@ export function sceneToSvg(scene: Scene, title: string, fontCss = ''): string {
     .join('\n');
 }
 
-/** A safe download name such as `low-light-ferry-4x3.png`. */
-export function exportName(title: string, ratio: string, extension: 'svg' | 'png'): string {
+/** A safe download name: `low-light-ferry-4x3.svg`, or `low-light-ferry-4x3-6000px.png`. */
+export function exportName(title: string, ratio: string, pixels?: number): string {
   const slug = title
     .normalize('NFKD')
     .replace(/\p{M}/gu, '')
@@ -94,5 +94,6 @@ export function exportName(title: string, ratio: string, extension: 'svg' | 'png
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 60);
-  return `${slug || 'frameprint'}-${ratio.replace(':', 'x')}.${extension}`;
+  const stem = `${slug || 'frameprint'}-${ratio.replace(':', 'x')}`;
+  return pixels === undefined ? `${stem}.svg` : `${stem}-${pixels}px.png`;
 }

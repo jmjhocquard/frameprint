@@ -36,6 +36,10 @@ interface PosterProps {
   scene: Scene;
   label: string;
   marked: number | null;
+  /** The picked sample, while the pointer previews another one. */
+  held: number | null;
+  /** Shown at full size, where a drag moves the view instead of picking samples. */
+  full: boolean;
   /** The pointer is over a sample, or has left the poster. */
   onPreview: (index: number | null) => void;
   /** A sample was clicked, tapped or dragged to. */
@@ -44,8 +48,10 @@ interface PosterProps {
 }
 
 /** The live preview, plus the mark on one sample, which is never exported. */
-export function Poster({ scene, label, marked, onPreview, onPick, onEditTitle }: PosterProps) {
+export function Poster(props: PosterProps) {
+  const { scene, label, marked, held, full, onPreview, onPick, onEditTitle } = props;
   const zone = scene.zones.find((z) => z.index === marked);
+  const heldZone = scene.zones.find((z) => z.index === held);
 
   const sampleAt = (event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -62,22 +68,33 @@ export function Poster({ scene, label, marked, onPreview, onPick, onEditTitle }:
     <svg
       className="poster"
       viewBox={`0 0 ${scene.width} ${scene.height}`}
-      style={{ '--ratio': scene.width / scene.height }}
+      style={{
+        '--ratio': scene.width / scene.height,
+        '--width': scene.width / devicePixelRatio,
+      }}
       role="img"
       aria-label={label}
-      onPointerDown={(event) => {
-        if (event.button === 0) pick(event);
-      }}
-      onPointerMove={(event) => {
-        if (event.buttons === 1) pick(event);
-        else onPreview(sampleAt(event));
-      }}
-      onPointerLeave={() => onPreview(null)}
-      onPointerUp={(event) => {
-        if ((event.target as Element).closest('.poster-title')) onEditTitle();
-      }}
+      {...(!full && {
+        onPointerDown: (event) => {
+          if (event.button === 0) pick(event);
+        },
+        onPointerMove: (event) => {
+          if (event.buttons === 1) pick(event);
+          else onPreview(sampleAt(event));
+        },
+        onPointerLeave: () => onPreview(null),
+        onPointerUp: (event) => {
+          if ((event.target as Element).closest('.poster-title')) onEditTitle();
+        },
+      })}
     >
       <Artwork scene={scene} prefix="poster-" />
+      {heldZone && (
+        <g className="mark held">
+          <Outline zone={heldZone} className="mark-case" />
+          <Outline zone={heldZone} className="mark-line" />
+        </g>
+      )}
       {zone && (
         <g className="mark">
           <Outline zone={zone} className="mark-case" />

@@ -4,7 +4,7 @@ import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { Slider } from '@base-ui/react/slider';
 import { Switch } from '@base-ui/react/switch';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { MAX_SAMPLES, MIN_SAMPLES } from '../core/sampling.ts';
 
 /** Multiples of twelve always fill the palette grid. */
@@ -60,15 +60,33 @@ export function Choice<T extends string>(props: ChoiceProps<T>) {
   );
 }
 
+/** Keys come one by one, so the count they add up to is used once they pause this long. */
+const KEY_PAUSE = 600;
+
 interface SampleSliderProps {
   value: number;
-  disabled: boolean;
   onCommit: (value: number) => void;
 }
 
-/** Shows the count while dragging, but only samples again when the thumb is released. */
-export function SampleSlider({ value, disabled, onCommit }: SampleSliderProps) {
+/**
+ * Shows the count while it changes, but only samples again when the thumb is released, the
+ * keys pause or the slider loses focus. It stays usable meanwhile: a new count replaces the
+ * running job.
+ */
+export function SampleSlider({ value, onCommit }: SampleSliderProps) {
   const [draft, setDraft] = useState<number | null>(null);
+  const waiting = useRef<{ value: number; timer: number } | null>(null);
+  const latestOnCommit = useRef(onCommit);
+  useEffect(() => {
+    latestOnCommit.current = onCommit;
+  });
+  useEffect(() => () => clearTimeout(waiting.current?.timer), []);
+  const commit = (next: number) => {
+    clearTimeout(waiting.current?.timer);
+    waiting.current = null;
+    setDraft(null);
+    latestOnCommit.current(next);
+  };
   return (
     <Slider.Root
       className="field samples"
@@ -77,12 +95,15 @@ export function SampleSlider({ value, disabled, onCommit }: SampleSliderProps) {
       step={SAMPLE_STEP}
       largeStep={SAMPLE_STEP * 2}
       value={draft ?? value}
-      disabled={disabled}
       thumbAlignment="edge"
       onValueChange={setDraft}
-      onValueCommitted={(next) => {
-        setDraft(null);
-        onCommit(next);
+      onValueCommitted={(next, { reason }) => {
+        if (reason === 'drag' || reason === 'track-press') return commit(next);
+        clearTimeout(waiting.current?.timer);
+        waiting.current = { value: next, timer: window.setTimeout(commit, KEY_PAUSE, next) };
+      }}
+      onBlur={() => {
+        if (waiting.current) commit(waiting.current.value);
       }}
     >
       <Slider.Label className="field-label">Samples</Slider.Label>

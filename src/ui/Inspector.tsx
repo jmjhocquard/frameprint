@@ -63,6 +63,11 @@ function CopyColor({ name, hex }: { name: string; hex: string }) {
 /** The marked frame: its picture, its main colors, and the three single-color readings. */
 function FramePanel({ compact, frame, look, steps, onLook }: InspectorProps) {
   const layout = layoutOf(look.layout).label;
+  const reading = METHODS.find(({ value }) => value === look.method);
+  const share =
+    frame && look.method === 'dominant'
+      ? `, ${Math.round(frame.dominantShare * 100)}% of this frame`
+      : '';
   return (
     <>
       <div className="specimen">
@@ -89,12 +94,7 @@ function FramePanel({ compact, frame, look, steps, onLook }: InspectorProps) {
             content: (
               <>
                 <span className="reading" style={{ background: hex }} />
-                <span className="reading-name">
-                  {label}
-                  {frame && value === 'dominant' && (
-                    <span className="share number">{Math.round(frame.dominantShare * 100)}%</span>
-                  )}
-                </span>
+                <span className="reading-name">{label}</span>
               </>
             ),
             action: hex && <CopyColor name={label.toLowerCase()} hex={hex} />,
@@ -102,9 +102,10 @@ function FramePanel({ compact, frame, look, steps, onLook }: InspectorProps) {
         })}
       />
       <p className="note">
+        {`${reading?.meaning}${share}. `}
         {usesMethod(look.layout)
-          ? `${layout} is printed in the color you choose here.`
-          : `${layout} uses more than one color per frame, so this only changes the film strip.`}
+          ? `${layout} is printed in it.`
+          : `In ${layout} it only colors the film strip.`}
       </p>
     </>
   );
@@ -154,13 +155,16 @@ function LayoutPanel({ film, look, title, onLook }: InspectorProps) {
     });
   }, [film, ratio, method, background, named]);
   return (
-    <Choice
-      legend="Layout"
-      className="layouts"
-      value={look.layout}
-      options={options}
-      onChange={(layout) => onLook({ layout })}
-    />
+    <>
+      <Choice
+        legend="Layout"
+        className="layouts"
+        value={look.layout}
+        options={options}
+        onChange={(layout) => onLook({ layout })}
+      />
+      <p className="note">{layoutOf(look.layout).description}.</p>
+    </>
   );
 }
 
@@ -184,7 +188,7 @@ function FormatPanel(props: InspectorProps) {
           ),
         }))}
       />
-      <SampleSlider value={sampleCount} disabled={busy} onCommit={onSampleCount} />
+      <SampleSlider value={sampleCount} onCommit={onSampleCount} />
       {film.bars !== 'none' && (
         <Toggle
           label={compact ? 'Crop bars' : 'Crop black bars'}
@@ -197,8 +201,9 @@ function FormatPanel(props: InspectorProps) {
   );
 }
 
-function FinishPanel({ film, look, title, titleRef, onTitle, onLook }: InspectorProps) {
-  const isPreset = PAPERS.some((paper) => paper.value === look.background);
+function FinishPanel(props: InspectorProps) {
+  const { compact, film, look, title, titleRef, onTitle, onLook } = props;
+  const preset = PAPERS.find((paper) => paper.value === look.background);
   return (
     <>
       <Field.Root className="field title-field">
@@ -217,7 +222,7 @@ function FinishPanel({ film, look, title, titleRef, onTitle, onLook }: Inspector
       <Choice
         legend="Paper"
         className="papers"
-        value={isPreset ? look.background : null}
+        value={preset ? look.background : null}
         onChange={(background) => onLook({ background })}
         options={PAPERS.map(({ value, label }) => ({
           value,
@@ -229,7 +234,7 @@ function FinishPanel({ film, look, title, titleRef, onTitle, onLook }: Inspector
       >
         <label
           className="option custom"
-          data-active={!isPreset || undefined}
+          data-active={!preset || undefined}
           title="Custom paper color"
         >
           <input
@@ -238,13 +243,14 @@ function FinishPanel({ film, look, title, titleRef, onTitle, onLook }: Inspector
             value={paperHex(look.background, film.frames)}
             onChange={(event) => onLook({ background: event.currentTarget.value })}
           />
-          {isPreset ? (
+          {preset ? (
             <Icon name="Eyedropper" size={18} />
           ) : (
             <span className="paper-chip" style={{ background: look.background }} />
           )}
         </label>
       </Choice>
+      {compact && <p className="note">{preset?.label ?? 'Your own color'}.</p>}
     </>
   );
 }

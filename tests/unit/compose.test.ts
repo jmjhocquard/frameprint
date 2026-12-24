@@ -16,7 +16,7 @@ import {
 } from '../../src/core/compose.ts';
 import { type Scene, type Shape, zoneAt } from '../../src/core/scene.ts';
 import { exportName, sceneToSvg } from '../../src/core/svg.ts';
-import { cleanTitle, fitTitle, inkFor } from '../../src/core/type.ts';
+import { cleanTitle, fitTitle, inkFor, titleFromFile } from '../../src/core/type.ts';
 import { frame, frames, measure } from './support.ts';
 
 const input = (over: Partial<PosterInput> = {}): PosterInput => ({
@@ -488,6 +488,33 @@ describe('titles and ink', () => {
     ]);
   });
 
+  it('sets type that measures nothing, as the miniatures do', () => {
+    const nothing = Object.assign(() => 0, { bearing: () => 0 });
+    expect(fitTitle('T', { w: 400, h: 220 }, 100, 40, nothing).lines).toEqual(['T']);
+    for (const layout of LAYOUTS) {
+      expect(composePoster(input({ layout, title: 'T' }), nothing).shapes.length).toBeGreaterThan(
+        0,
+      );
+    }
+  });
+
+  it.each([
+    ['tears_of_steel_720p.mov', 'Tears of Steel'],
+    ['sintel_trailer-1080p.mp4', 'Sintel Trailer'],
+    ['BigBuckBunny_320x180.mp4', 'Big Buck Bunny'],
+    ['night_ferry.final.mp4', 'Night Ferry Final'],
+    ['Spider-Man at the Sea.webm', 'Spider-Man at the Sea'],
+    ['the-wind-in-the-willows.x264.1080p.webm', 'The Wind in the Willows'],
+    ['McKay.mp4', 'McKay'],
+    ['1080p.mp4', '1080p'],
+    ['IMG_1234.MOV', 'IMG 1234'],
+    ['夜.mp4', '夜'],
+    ['élan vital.mp4', 'Élan Vital'],
+    ['.mp4', 'Untitled'],
+  ])('makes a title of %s', (name, title) => {
+    expect(titleFromFile(name)).toBe(title);
+  });
+
   it('removes control characters and collapses whitespace', () => {
     expect(cleanTitle('  Night\n\tFerry\u0000\u0008 ')).toBe('Night Ferry');
   });
@@ -531,8 +558,8 @@ describe('sceneToSvg', () => {
   });
 
   it('builds safe file names', () => {
-    expect(exportName('Été à Paris / 2', '16:9', 'png')).toBe('ete-a-paris-2-16x9.png');
-    expect(exportName('../..', '1:1', 'svg')).toBe('frameprint-1x1.svg');
-    expect(exportName('夜', '2:3', 'svg')).toBe('夜-2x3.svg');
+    expect(exportName('Été à Paris / 2', '16:9', 6000)).toBe('ete-a-paris-2-16x9-6000px.png');
+    expect(exportName('../..', '1:1')).toBe('frameprint-1x1.svg');
+    expect(exportName('夜', '2:3')).toBe('夜-2x3.svg');
   });
 });
