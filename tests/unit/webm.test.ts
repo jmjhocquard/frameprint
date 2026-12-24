@@ -66,6 +66,14 @@ async function readIndex(blob: Blob) {
   return points;
 }
 
+/** The length in the header, in the units of the file, and how many lengths there are. */
+async function readLength(blob: Blob | null) {
+  const bytes = Buffer.from(await (blob as Blob).arrayBuffer());
+  const at = bytes.indexOf(Buffer.from('4489', 'hex'));
+  const count = bytes.toString('hex').split('448988').length - 1;
+  return { count, length: at < 0 ? null : bytes.readDoubleBE(at + 3) };
+}
+
 describe('indexWebm', () => {
   const expected = [
     { time: 7, track: 2, target: '1f43b675' },
@@ -96,7 +104,9 @@ describe('indexWebm', () => {
     const tail = Buffer.from(clusters.flat());
     expect(bytes.subarray(-tail.length).equals(tail)).toBe(true);
     expect(bytes.indexOf(Buffer.from('114d9b74', 'hex'))).toBe(-1);
-    expect(bytes.indexOf(Buffer.from([...INFO, ...TRACKS]))).toBeGreaterThan(0);
+    expect(bytes.indexOf(Buffer.from(TRACKS))).toBeGreaterThan(0);
+    // The time scale is still there.
+    expect(bytes.indexOf(Buffer.from(el('2ad7b1', big(1_000_000, 4))))).toBeGreaterThan(0);
     expect(await readIndex(indexed)).toEqual(expected);
   });
 
@@ -113,6 +123,42 @@ describe('indexWebm', () => {
     // A download that stopped early names an index that never arrived.
     const cut = file(HEADER, el('18538067', seekTo(length + 9000), ...body));
     expect(await readIndex((await indexWebm(cut, signal)) as Blob)).toEqual(expected);
+  });
+
+  it.each([
+    ['clusters of known length', el],
+    ['clusters of unknown length', open],
+  ] as const)('adds the length that a recording in %s does not give', async (_, make) => {
+    const length = async (...parts: Bytes[]) =>
+      readLength(await indexWebm(file(HEADER, open('18538067', INFO, TRACKS, ...parts)), signal));
+    const steady = [0, 40, 80, 120].map((at) => simple(2, at, at === 0));
+    expect(await length(cluster(make, 0, ...steady))).toEqual({ count: 1, length: 160 });
+    // The last picture lasts as long as the one before it, also across clusters.
+    const next = cluster(make, 160, simple(2, 0, true));
+    expect(await length(cluster(make, 0, ...steady), next)).toEqual({ count: 1, length: 200 });
+    // Sound that goes on longer counts, as it does in a file with a length.
+    const sound = cluster(make, 160, simple(1, 0, true), simple(1, 100, true));
+    expect(await length(cluster(make, 0, ...steady), sound)).toEqual({ count: 1, length: 360 });
+  });
+
+  it('keeps a length that is there, and replaces one that was never filled in', async () => {
+    const lengthOf = async (value: number, ...more: Bytes[]) => {
+      const bytes = Buffer.alloc(8);
+      bytes.writeDoubleBE(value);
+      const info = el('1549a966', ...more, el('2ad7b1', big(1_000_000, 4)), [
+        ...hex('448988'),
+        ...bytes,
+      ]);
+      const blocks = cluster(el, 0, simple(2, 0, true), simple(2, 40, false));
+      return readLength(
+        await indexWebm(file(HEADER, open('18538067', info, TRACKS, blocks)), signal),
+      );
+    };
+    expect(await lengthOf(12_345)).toEqual({ count: 1, length: 12_345 });
+    expect(await lengthOf(0)).toEqual({ count: 1, length: 80 });
+    // A checksum would no longer be right.
+    const checksum = el('bf', [1, 2, 3, 4]);
+    expect(await lengthOf(0, checksum)).toEqual({ count: 1, length: 80 });
   });
 
   it('indexes what there is of a recording that was cut off at any byte', async () => {
@@ -150,6 +196,12 @@ describe('indexWebm', () => {
     const cues = bytes.indexOf(Buffer.from('1c53bb6b', 'hex'));
     // Four keyframes, 43 bytes for each.
     expect(bytes.readUInt32BE(cues + 5)).toBe(4 * 43);
+    // 290 pictures at 24 per second, in whole milliseconds.
+    expect((await readLength(indexed)).length).toBeCloseTo(12_083, -1);
+    // Its six seconds have an index, but no length.
+    expect(
+      (await readLength(await indexWebm(await fixture('no-duration.webm'), signal))).length,
+    ).toBeCloseTo(6000, -2);
     expect(await indexWebm(await fixture('numbered.webm'), signal)).toBeNull();
     expect(await indexWebm(await fixture('numbered.mp4'), signal)).toBeNull();
     await expect(indexWebm(live, AbortSignal.abort())).rejects.toThrow();

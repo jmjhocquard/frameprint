@@ -228,6 +228,8 @@ svg {
 .source-name {
   flex: 0 1 auto;
   min-width: 0;
+  /* Browsers may draw a line a little wider than they measure it, and cut its last letter. */
+  padding-right: 0.125rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

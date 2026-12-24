@@ -5,6 +5,7 @@ import {
   chooseColor,
   chooseLayout,
   comparePictures,
+  engineOf,
   expect,
   expectImported,
   expectNear,
@@ -102,7 +103,8 @@ for (const layout of [
     const { worst, mean } = await comparePictures(page, png.bytes, svg.bytes);
     expect(mean).toBeLessThan(0.5);
     // Browsers may place a letter a fraction of a pixel apart. A line one pixel off gives 130.
-    expect(worst).toBeLessThan(32);
+    // In WebKit two words of the credits are a quarter of a pixel apart, which gives 33.
+    expect(worst).toBeLessThan(engineOf(page) === 'webkit' ? 40 : 32);
     // The comparison would notice another poster.
     await page.getByRole('radio', { name: 'Charcoal' }).click();
     const other = await comparePictures(page, png.bytes, (await exportFile(page, 'SVG')).bytes);
@@ -176,6 +178,9 @@ test('magnifies the poster to full size and scrolls around in it', async ({ page
       left: e.scrollLeft,
       sheet: (e.querySelector('.poster')?.getBoundingClientRect().width ?? 0) * devicePixelRatio,
     }));
+  // It opens on the middle of the sheet. WebKit takes a moment to get there.
+  const offCenter = () => view.evaluate((e) => e.scrollLeft - (e.scrollWidth - e.clientWidth) / 2);
+  await expect.poll(async () => Math.abs(await offCenter())).toBeLessThanOrEqual(1);
   const { left, sheet } = await state();
   expect(sheet).toBeCloseTo(3000, 0);
   expect(left).toBeGreaterThan(200);
@@ -509,8 +514,8 @@ test('scrolls every focused setting fully into view on a short screen', async ({
   await page.locator('.inspector').evaluate((e) => e.scrollTo(0, 0));
   const seen = new Set<string>();
   await page.getByRole('radio', { name: 'Strata' }).focus();
-  for (let i = 0; i < 10; i++) {
-    const hidden = await page.evaluate(() => {
+  const hiddenPart = () =>
+    page.evaluate(() => {
       const panel = document.querySelector('.inspector')?.getBoundingClientRect();
       const active = document.activeElement;
       const field = active?.closest('.option, .slider-control') ?? active;
@@ -521,9 +526,14 @@ test('scrolls every focused setting fully into view on a short screen', async ({
         by: Math.max(panel.top - box.top, box.bottom - panel.bottom),
       };
     });
-    if (hidden) {
-      seen.add(hidden.name);
-      expect(hidden.by, hidden.name).toBeLessThanOrEqual(1);
+  for (let i = 0; i < 10; i++) {
+    const field = await hiddenPart();
+    if (field) {
+      seen.add(field.name);
+      // WebKit scrolls there smoothly.
+      await expect
+        .poll(async () => (await hiddenPart())?.by, { message: field.name })
+        .toBeLessThanOrEqual(1);
     }
     await page.keyboard.press('Tab');
   }

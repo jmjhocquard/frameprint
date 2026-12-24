@@ -1,8 +1,10 @@
+import type { Page } from '@playwright/test';
 import {
   allow,
   CELLS,
   chooseColor,
   durationOf,
+  engineOf,
   expect,
   expectIdle,
   expectImported,
@@ -63,13 +65,16 @@ const NUMBERED = {
     return (Math.round((next * 1000) / 24) / 1000 <= time ? next : next - 1) % 125;
   },
 };
+/** 290 frames at 24 per second, in whole milliseconds. */
+const RECORDED = 12.083;
 for (const [file, frameAt] of Object.entries(NUMBERED)) {
   test(`reads exactly the right frames of ${file}`, async ({ page }) => {
     await trackObjectUrls(page);
     await page.goto('about:blank');
     await page.setContent('<input type="file" id="probe">');
     await page.locator('#probe').setInputFiles(fixture(file));
-    const duration = await durationOf(page);
+    // Browsers can only guess the length of a recording. The app reads it from the file.
+    const duration = file === 'no-index.webm' ? RECORDED : await durationOf(page);
     await openBarcode(page);
     await importFile(page, file);
     await expectImported(page, file);
@@ -94,6 +99,34 @@ test('shows nothing of earlier frames through a transparent video', async ({ pag
   });
 });
 
+test('reports a browser that draws nothing, and prints no black poster', async ({ page }) => {
+  // WebKit does this, without an error, if the video is not part of the page.
+  await page.addInitScript(() => {
+    const { drawImage } = CanvasRenderingContext2D.prototype;
+    CanvasRenderingContext2D.prototype.drawImage = function (...args: unknown[]) {
+      if (!(args[0] instanceof HTMLVideoElement)) Reflect.apply(drawImage, this, args);
+    };
+  });
+  await openBarcode(page);
+  await importFile(page, 'six-colors.mp4');
+  await expectIdle(page);
+  await expect(page.getByRole('alert')).toHaveText(/can't decode the picture/);
+  await expect(page.locator('.source-name')).toHaveText('Synthetic demo');
+  await expect(page.locator('video')).toHaveCount(0);
+});
+
+/**
+ * WebKit shows nothing at all before the first picture, so the app cannot tell when that comes.
+ * It has to say so there instead of printing black for the time before.
+ */
+async function isRefusedByWebKit(page: Page) {
+  if (engineOf(page) !== 'webkit') return false;
+  await expectIdle(page);
+  await expect(page.getByRole('alert')).toHaveText(/can't jump to exact moments in this file/);
+  await expect(page.locator('.source-name')).toHaveText('Synthetic demo');
+  return true;
+}
+
 for (const delay of [0, 80]) {
   const opened = delay ? 'that opens slowly' : 'that opens at once';
   test(`reads all of a late-starting film ${opened}, and its first frame once`, async ({
@@ -103,6 +136,7 @@ for (const delay of [0, 80]) {
     if (delay) await slowSeeks(page, delay);
     await openBarcode(page);
     await importFile(page, 'late-start.mp4');
+    if (await isRefusedByWebKit(page)) return;
     await expectImported(page, 'late-start.mp4');
     const cells = svgCells((await exportFile(page, 'SVG')).bytes.toString());
     // Five seconds of picture. Chromium has them from 1.5 to 6.5 s but gives a length of 5 s,
@@ -122,6 +156,7 @@ for (const delay of [0, 80]) {
 test('starts with the picture where the sound comes first', async ({ page }) => {
   await openBarcode(page);
   await importFile(page, 'late-picture.mp4');
+  if (await isRefusedByWebKit(page)) return;
   await expectImported(page, 'late-picture.mp4');
   const cells = svgCells((await exportFile(page, 'SVG')).bytes.toString());
   const read = cells.map((cell) => frameNumber(cell.rgb));
@@ -347,13 +382,13 @@ for (const [name, file, message] of rejected) {
     allow(problems, /Media resource blob:\S+ could not/);
     await trackObjectUrls(page);
     await openBarcode(page);
-    await page
-      .getByTestId('file-input')
-      .setInputFiles(typeof file === 'string' ? fixture(file) : file);
+    if (typeof file === 'string') await importFile(page, file);
+    else await page.getByTestId('file-input').setInputFiles(file);
     await expect(page.getByRole('alert')).toHaveText(message);
     await expect(page.locator('.source-name')).toHaveText('Synthetic demo');
     await expect(page.locator(CELLS)).toHaveCount(72);
     expect(await liveObjectUrls(page)).toBe(0);
+    await expect(page.locator('video')).toHaveCount(0);
     await page.getByRole('button', { name: 'Dismiss' }).click();
     await expect(page.getByText('Sample 37 of 72')).toBeVisible();
   });

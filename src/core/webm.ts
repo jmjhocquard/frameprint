@@ -1,7 +1,8 @@
 /**
- * Browsers record WebM without an index of its keyframes ("Cues"), because they write the file
- * before they know where they are. Firefox then answers a seek with whatever keyframe comes
- * next, up to several seconds late. This puts the missing index in front of the untouched media.
+ * Browsers record WebM without an index of its keyframes ("Cues") and without its length, because
+ * they write the file before they know either. Firefox then answers a seek with whatever keyframe
+ * comes next, up to several seconds late, and WebKit takes the part it has read so far for the
+ * whole. This puts what is missing in front of the untouched media.
  *
  * Only the parts needed for that are read: https://www.matroska.org/technical/elements.html
  */
@@ -13,6 +14,9 @@ const SEEK = 0x4dbb;
 const SEEK_ID = 0x53ab;
 const SEEK_POSITION = 0x53ac;
 const CUES = 0x1c53bb6b;
+const INFO = 0x1549a966;
+const DURATION = 0x4489;
+const CHECKSUM = 0xbf;
 const TRACKS = 0x1654ae6b;
 const TRACK_ENTRY = 0xae;
 const TRACK_NUMBER = 0xd7;
@@ -24,10 +28,10 @@ const BLOCK_GROUP = 0xa0;
 const BLOCK = 0xa1;
 const REFERENCE_BLOCK = 0xfb;
 const VOID = 0xec;
-/** What a segment is made of: Info, Tags, Chapters and Attachments, and those above. */
+/** What a segment is made of: Tags, Chapters and Attachments, and those above. */
 const TOP_LEVEL = new Set([
-  ...[SEEK_HEAD, CUES, TRACKS, CLUSTER],
-  ...[0x1549a966, 0x1254c367, 0x1043a770, 0x1941a469],
+  ...[SEEK_HEAD, INFO, CUES, TRACKS, CLUSTER],
+  ...[0x1254c367, 0x1043a770, 0x1941a469],
 ]);
 
 /** Read at once, so that no more than this is in memory, however long the recording. */
@@ -45,6 +49,12 @@ interface Element {
 }
 
 const toNumber = (bytes: Uint8Array) => bytes.reduce((sum, byte) => sum * 256 + byte, 0);
+/** Matroska allows both sizes of number. */
+const toFloat = (bytes: Uint8Array) => {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (bytes.length === 8) return view.getFloat64(0);
+  return bytes.length === 4 ? view.getFloat32(0) : 0;
+};
 const toBytes = (value: number, length: number) =>
   Array.from({ length }, (_, i) => Math.floor(value / 256 ** (length - 1 - i)) % 256);
 
@@ -134,8 +144,15 @@ async function videoTrack(reader: Reader, tracks: Element): Promise<number | nul
   return null;
 }
 
-/** How long after its cluster a block of the given track starts, if a keyframe is in it. */
-async function keyframeIn(reader: Reader, child: Element, track: number): Promise<number | null> {
+interface Block {
+  track: number;
+  /** How long after its cluster it starts. */
+  offset: number;
+  isKey: boolean;
+}
+
+/** What a part of a cluster says about the picture or sound in it, if it holds any. */
+async function readBlock(reader: Reader, child: Element): Promise<Block | null> {
   let block = child;
   let isKey = true;
   if (child.id === BLOCK_GROUP) {
@@ -147,7 +164,8 @@ async function keyframeIn(reader: Reader, child: Element, track: number): Promis
   // The track number, which takes one byte below 128, a signed 16-bit time, and the flags.
   const [number = 0, high = 0, low = 0, flags = 0] = await reader.bytes(block.body, 4);
   if (child.id === SIMPLE_BLOCK) isKey = (flags & 0x80) !== 0;
-  return isKey && number === (track | 0x80) ? (((high << 8) | low) << 16) >> 16 : null;
+  if (number < 0x80) return null;
+  return { track: number & 0x7f, offset: (((high << 8) | low) << 16) >> 16, isKey };
 }
 
 interface Cue {
@@ -173,12 +191,45 @@ async function readCluster(
     if (child.end > limit) return { cue, end: limit };
     end = child.end;
     if (child.id === TIMESTAMP) start = await reader.value(child);
-    const offset: number | null = cue ? null : await keyframeIn(reader, child, track);
-    if (offset === null) continue;
-    cue = { time: start + offset, cluster: cluster.at };
+    const block: Block | null = cue ? null : await readBlock(reader, child);
+    if (!block?.isKey || block.track !== track) continue;
+    cue = { time: start + block.offset, cluster: cluster.at };
     if (cluster.end <= limit) return { cue, end: cluster.end };
   }
   return { cue, end: Math.min(cluster.end, limit, Math.max(end, cluster.body)) };
+}
+
+/**
+ * When the last picture or sound of a file ends, from its last clusters. Blocks do not say how
+ * long they last, so the last one is given the shortest time between two others of its track.
+ */
+async function readLength(
+  reader: Reader,
+  clusters: readonly Pick<Element, 'body' | 'end'>[],
+): Promise<number> {
+  const tracks = new Map<number, { last: number; step: number }>();
+  for (const cluster of clusters) {
+    let start = 0;
+    for await (const child of reader.children(cluster)) {
+      if (child.end > cluster.end) break;
+      if (child.id === TIMESTAMP) start = await reader.value(child);
+      const block = await readBlock(reader, child);
+      if (!block) continue;
+      const time = start + block.offset;
+      const { last, step } = tracks.get(block.track) ?? {
+        last: time,
+        step: Number.POSITIVE_INFINITY,
+      };
+      tracks.set(block.track, {
+        last: Math.max(last, time),
+        step: time > last ? Math.min(step, time - last) : step,
+      });
+    }
+  }
+  const ends = [...tracks.values()].map(({ last, step }) =>
+    Number.isFinite(step) ? last + step : last,
+  );
+  return Math.max(0, ...ends);
 }
 
 /** An element whose length takes five bytes, enough for four gigabytes. */
@@ -203,9 +254,25 @@ function writeCues(cues: readonly Cue[], track: number, shift: number): Uint8Arr
   return new Uint8Array(write(CUES, 4, points));
 }
 
+/** The general information of a file with its length added, or `null` if it has one. */
+async function writeInfo(reader: Reader, info: Element, length: number) {
+  const body: number[] = [];
+  for await (const field of reader.children(info)) {
+    const bytes = await reader.bytes(field.at, field.end - field.at);
+    if (field.id === DURATION) {
+      if (toFloat(bytes.subarray(field.body - field.at)) > 0) return null;
+      // The checksum was made for the old content, and may be left out.
+    } else if (field.id !== CHECKSUM) body.push(...bytes);
+  }
+  if (length === 0) return null;
+  const float = new Uint8Array(8);
+  new DataView(float.buffer).setFloat64(0, length);
+  return new Uint8Array(write(INFO, 4, [...body, ...toBytes(DURATION, 2), 0x88, ...float]));
+}
+
 /**
- * The same video with an index of its keyframes. The media itself is not copied, only referred
- * to. `null` if the file is not WebM, has an index already, or cannot be read as WebM.
+ * The same video with an index of its keyframes, and its length. The media itself is not copied,
+ * only referred to. `null` if the file is not WebM, has an index already, or cannot be read as WebM.
  */
 export async function indexWebm(file: Blob, signal: AbortSignal): Promise<Blob | null> {
   const reader = new Reader(file, signal);
@@ -217,6 +284,7 @@ export async function indexWebm(file: Blob, signal: AbortSignal): Promise<Blob |
   const limit = Math.min(segment.end, reader.size);
   const kept: Element[] = [];
   const cues: Cue[] = [];
+  let last: Pick<Element, 'body' | 'end'>[] = [];
   let track: number | null = null;
   let media = 0;
   for (let at = segment.body; at < limit; ) {
@@ -228,6 +296,7 @@ export async function indexWebm(file: Blob, signal: AbortSignal): Promise<Blob |
       media ||= part.at;
       const { cue, end } = await readCluster(reader, part, track, limit);
       if (cue) cues.push(cue);
+      last = [...last.slice(-1), { body: part.body, end }];
       at = end;
       continue;
     }
@@ -241,20 +310,20 @@ export async function indexWebm(file: Blob, signal: AbortSignal): Promise<Blob |
   // The number of a track is written in one byte below.
   if (track === null || track > 126 || cues.length === 0) return null;
 
+  const length = await readLength(reader, last);
+  const opened: Blob[] = [];
+  for (const part of kept) {
+    const info = part.id === INFO ? await writeInfo(reader, part, length) : null;
+    opened.push(info ? new Blob([info]) : file.slice(part.at, part.end));
+  }
   // Positions count from the start of the segment's content.
-  const keptSize = kept.reduce((sum, part) => sum + part.end - part.at, 0);
+  const keptSize = opened.reduce((sum, { size }) => sum + size, 0);
   const indexSize = writeCues(cues, track, 0).length;
   const index = writeCues(cues, track, keptSize + indexSize - media);
   // A length of all ones means "unknown", so the segment runs to the end of the file.
   const opening = new Uint8Array([...toBytes(SEGMENT, 4), 0x01, ...Array(7).fill(0xff)]);
   return new Blob(
-    [
-      file.slice(0, header.end),
-      opening,
-      ...kept.map((part) => file.slice(part.at, part.end)),
-      index,
-      file.slice(media, limit),
-    ],
+    [file.slice(0, header.end), opening, ...opened, index, file.slice(media, limit)],
     { type: file.type },
   );
 }

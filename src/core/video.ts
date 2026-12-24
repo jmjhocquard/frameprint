@@ -121,19 +121,29 @@ async function seek(
         `The video stopped responding at ${formatTime(time)}. Try fewer samples or a shorter file.`,
       ),
   });
+  let hasSettled = false;
+  let shown: number | undefined;
   // `seeked` can fire just before the new frame is ready to draw, which would read the old one.
-  const presented = new Promise<number>((resolve) => {
-    video.requestVideoFrameCallback?.((_, frame) => resolve(frame.mediaTime));
+  const presented = new Promise<void>((resolve) => {
+    const onFrame: VideoFrameRequestCallback = (_, { mediaTime }) => {
+      shown = mediaTime;
+      // Before that, WebKit may still announce the frame of an earlier seek. If this is one, the
+      // right frame follows. If none does, it counts, and is refused for being too late.
+      if (hasSettled || mediaTime <= time + LATEST) resolve();
+      else video.requestVideoFrameCallback(onFrame);
+    };
+    video.requestVideoFrameCallback?.(onFrame);
   });
   video.currentTime = time;
   await settled;
+  hasSettled = true;
   const patience =
     document.hidden || !video.requestVideoFrameCallback ? HIDDEN_PRESENT_TIMEOUT : PRESENT_TIMEOUT;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<undefined>((resolve) => {
-    timer = setTimeout(() => resolve(undefined), patience);
+  const late = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, patience);
   });
-  const shown = await Promise.race([presented, late]);
+  await Promise.race([presented, late]);
   clearTimeout(timer);
   signal.throwIfAborted();
   return shown;
@@ -199,6 +209,8 @@ class Reader {
   private readonly full: CanvasRenderingContext2D;
   private readonly small: CanvasRenderingContext2D;
   private readonly pictureSide: number;
+  /** Whether the browser has drawn anything yet. */
+  hasDrawn = false;
 
   constructor(video: HTMLVideoElement, count: number) {
     const scale = Math.min(1, MEASURE_SIDE / Math.max(video.videoWidth, video.videoHeight));
@@ -217,11 +229,19 @@ class Reader {
     this.small = context();
   }
 
-  read(): Uint8ClampedArray {
-    // On black, as players show it, or earlier frames would shine through a transparent video.
-    this.full.fillRect(0, 0, this.width, this.height);
+  private draw() {
     this.full.drawImage(this.video, 0, 0, this.width, this.height);
     return this.full.getImageData(0, 0, this.width, this.height).data;
+  }
+
+  read(): Uint8ClampedArray {
+    if (!this.hasDrawn) {
+      this.full.clearRect(0, 0, this.width, this.height);
+      this.hasDrawn = this.draw().some((value, i) => i % 4 === 3 && value > 0);
+    }
+    // On black, as players show it, or earlier frames would shine through a transparent video.
+    this.full.fillRect(0, 0, this.width, this.height);
+    return this.draw();
   }
 
   /** The given part of the last picture that was read, as a JPEG. */
@@ -286,6 +306,18 @@ export async function sampleVideo(
   video.muted = true;
   video.playsInline = true;
   video.preload = 'auto';
+  // WebKit draws nothing from a video that is not displayed, so it is there but cannot be seen.
+  video.ariaHidden = 'true';
+  Object.assign(video.style, {
+    position: 'fixed',
+    top: '0',
+    left: '0',
+    width: '1px',
+    height: '1px',
+    opacity: '0',
+    pointerEvents: 'none',
+  });
+  document.body.append(video);
   let reader: Reader | undefined;
   try {
     const ready = waitFor(video, 'loadeddata', {
@@ -361,9 +393,12 @@ export async function sampleVideo(
       frames.push(frame);
       onFrame(frame, i);
     }
+    // Better no poster than a black one that looks like a measurement.
+    if (!reader.hasDrawn) throw new VideoError('codec', CODEC_MESSAGE);
     return { duration, frames, cropped: crop !== null };
   } finally {
     reader?.release();
+    video.remove();
     video.removeAttribute('src');
     video.load();
     URL.revokeObjectURL(url);

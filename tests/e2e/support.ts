@@ -88,8 +88,18 @@ export async function openBarcode(page: Page) {
 /** The artwork of the preview, one element per sample in flat layouts. */
 export const CELLS = '.poster .art rect:not(.paper)';
 
-export const importFile = (page: Page, file: string) =>
-  page.getByTestId('file-input').setInputFiles(fixture(file));
+export const engineOf = (page: Page) => page.context().browser()?.browserType().name();
+
+export async function importFile(page: Page, file: string) {
+  const input = page.getByTestId('file-input');
+  if (file !== 'unsupported-codec.mp4' || engineOf(page) !== 'webkit') {
+    return input.setInputFiles(fixture(file));
+  }
+  // WebKit on Linux can play MPEG-4 Part 2, so there the file claims a codec that nobody has.
+  const bytes = await readFile(fixture(file));
+  bytes.write('nope', bytes.indexOf('mp4v', bytes.indexOf('stsd')), 'latin1');
+  return input.setInputFiles({ name: file, mimeType: 'video/mp4', buffer: bytes });
+}
 
 /** The name appears as soon as an import starts, so the end is when the frames can be used. */
 export async function expectImported(page: Page, name: string) {
