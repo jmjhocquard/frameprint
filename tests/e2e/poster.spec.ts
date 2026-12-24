@@ -641,7 +641,8 @@ test('fits every setting of a letterboxed film on a phone @mobile', async ({ pag
   for (const panel of ['Layout', 'Color', 'Finish', 'Format'] as const) {
     await openPanel(page, panel);
     const hidden = await page
-      .locator('.panel')
+      // By its name: the panel of the tool before may still be on its way out.
+      .getByRole('tabpanel', { name: panel })
       .evaluate((element) => element.scrollHeight - element.clientHeight);
     expect(hidden, panel).toBeLessThanOrEqual(0);
   }
