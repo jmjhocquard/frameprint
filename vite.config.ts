@@ -1,0 +1,36 @@
+import react from '@vitejs/plugin-react';
+import type { Plugin } from 'vite';
+import { defineConfig } from 'vitest/config';
+
+/** Backs the privacy claim in production: the page may not send data to any other origin. */
+const contentSecurityPolicy: Plugin = {
+  name: 'content-security-policy',
+  apply: 'build',
+  transformIndexHtml: () => [
+    {
+      tag: 'meta',
+      injectTo: 'head-prepend',
+      attrs: {
+        'http-equiv': 'Content-Security-Policy',
+        content: [
+          "default-src 'self'",
+          "style-src 'self' 'unsafe-inline'",
+          'media-src blob:',
+          "object-src 'none'",
+          "base-uri 'none'",
+          "form-action 'none'",
+        ].join('; '),
+      },
+    },
+  ],
+};
+
+export default defineConfig({
+  // GitHub Pages serves the app from /frameprint/.
+  base: '/frameprint/',
+  plugins: [react(), contentSecurityPolicy],
+  build: { license: { fileName: 'licenses.md' } },
+  server: { port: 4331, strictPort: true },
+  preview: { port: 4331, strictPort: true },
+  test: { include: ['tests/unit/**/*.test.ts'] },
+});

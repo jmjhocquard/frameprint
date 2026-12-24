@@ -1,0 +1,46 @@
+{
+  "name": "frameprint",
+  "version": "1.0.0",
+  "description": "Turn motion into color. A local-first cinematic color-barcode poster generator.",
+  "private": true,
+  "license": "MIT",
+  "homepage": "https://jmjhocquard.github.io/frameprint/",
+  "repository": "github:jmjhocquard/frameprint",
+  "type": "module",
+  "packageManager": "pnpm@11.14.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "screenshots": "node scripts/screenshots.mjs",
+    "fixtures": "node scripts/make-fixtures.mjs",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:e2e"
+  },
+  "dependencies": {
+    "@base-ui/react": "1.10.0",
+    "@fontsource-variable/newsreader": "5.3.1",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@biomejs/biome": "2.6.12",
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  }
+}

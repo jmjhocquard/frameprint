@@ -1,0 +1,16 @@
+.claude/
+.agents/
+.mcp.json
+skills-lock.json
+node_modules/
+dist/
+.env*
+SPRINT-TOOLS.md
+LAUNCH.txt
+.omc/
+.sprint/
+CLAUDE.md
+PROJECT.md
+test-results/
+playwright-report/
+*.tsbuildinfo

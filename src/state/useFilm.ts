@@ -1,0 +1,162 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { DEMO_DURATION, DEMO_TITLE } from '../core/demo.ts';
+import { type Frame, sampleDemo } from '../core/film.ts';
+import { sampleVideo, VideoError } from '../core/video.ts';
+
+export const DEFAULT_SAMPLES = 72;
+
+export interface Film {
+  /** `null` for the built-in synthetic demo. */
+  file: File | null;
+  duration: number;
+  frames: Frame[];
+}
+
+export interface Job {
+  file: File;
+  total: number;
+  /** `null` until the file has been opened. */
+  duration: number | null;
+  frames: Frame[];
+}
+
+export interface Notice {
+  tone: 'error' | 'info';
+  text: string;
+}
+
+const demoFilm = (count: number): Film => ({
+  file: null,
+  duration: DEMO_DURATION,
+  frames: sampleDemo(count),
+});
+
+/** Turns `night_ferry.final.mp4` into `night ferry final`. */
+export function titleFromFile(name: string): string {
+  return (
+    name
+      .replace(/\.[^.]+$/, '')
+      .replace(/[_.\s]+/g, ' ')
+      .trim()
+      .slice(0, 60) || 'Untitled'
+  );
+}
+
+/** Owns the current film and at most one sampling job; the film survives failed jobs. */
+export function useFilm() {
+  const [film, setFilm] = useState<Film>(() => demoFilm(DEFAULT_SAMPLES));
+  const [title, setTitleState] = useState(DEMO_TITLE);
+  const [job, setJob] = useState<Job | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  /** Spoken by screen readers when a job succeeds; sighted users see the poster change. */
+  const [summary, setSummary] = useState('');
+  const controller = useRef<AbortController | null>(null);
+  const currentTitle = useRef(DEMO_TITLE);
+  /** The film's own title, held while an import shows the new file's name instead. */
+  const heldTitle = useRef<string | null>(null);
+
+  const setTitle = useCallback((next: string) => {
+    currentTitle.current = next;
+    setTitleState(next);
+  }, []);
+
+  const restoreTitle = useCallback(() => {
+    if (heldTitle.current !== null) setTitle(heldTitle.current);
+    heldTitle.current = null;
+  }, [setTitle]);
+
+  useEffect(() => () => controller.current?.abort(), []);
+
+  const run = useCallback(
+    async (file: File, total: number, newTitle?: string) => {
+      controller.current?.abort();
+      restoreTitle();
+      setSummary('');
+      const current = new AbortController();
+      controller.current = current;
+      const isCurrent = () => controller.current === current;
+      setNotice(null);
+      setJob({ file, total, duration: null, frames: [] });
+      try {
+        const result = await sampleVideo(file, {
+          count: total,
+          signal: current.signal,
+          onStart: (duration) => {
+            if (!isCurrent()) return;
+            setJob({ file, total, duration, frames: [] });
+            if (newTitle === undefined) return;
+            heldTitle.current = currentTitle.current;
+            setTitle(newTitle);
+          },
+          onFrame: (frame) =>
+            isCurrent() && setJob((j) => j && { ...j, frames: [...j.frames, frame] }),
+        });
+        if (!isCurrent()) return;
+        setFilm({ file, ...result });
+        heldTitle.current = null;
+        setSummary(`Sampled ${total} frames from ${file.name}`);
+      } catch (error) {
+        if (!isCurrent()) return;
+        restoreTitle();
+        if (current.signal.aborted) {
+          setNotice({
+            tone: 'info',
+            text: 'Sampling canceled. Your previous poster is unchanged.',
+          });
+        } else {
+          const text =
+            error instanceof VideoError
+              ? error.message
+              : 'This video could not be sampled. Try another MP4 or WebM.';
+          setNotice({ tone: 'error', text });
+        }
+      }
+      setJob(null);
+    },
+    [restoreTitle, setTitle],
+  );
+
+  const importFile = useCallback(
+    (file: File) => run(file, job?.total ?? film.frames.length, titleFromFile(file.name)),
+    [run, job, film],
+  );
+
+  const setCount = useCallback(
+    (count: number) => {
+      if (count === film.frames.length) return;
+      if (film.file) void run(film.file, count);
+      else setFilm(demoFilm(count));
+    },
+    [run, film],
+  );
+
+  const cancel = useCallback(() => controller.current?.abort(), []);
+
+  const reset = useCallback(() => {
+    const running = controller.current;
+    controller.current = null;
+    running?.abort();
+    setJob(null);
+    setNotice(null);
+    setSummary('');
+    setFilm(demoFilm(DEFAULT_SAMPLES));
+    heldTitle.current = null;
+    setTitle(DEMO_TITLE);
+  }, [setTitle]);
+
+  const dismiss = useCallback(() => setNotice(null), []);
+
+  return {
+    film,
+    job,
+    notice,
+    summary,
+    title,
+    setTitle,
+    importFile,
+    setCount,
+    cancel,
+    reset,
+    dismiss,
+  };
+}
