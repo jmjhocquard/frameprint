@@ -135,7 +135,7 @@ Pushes to `main` run every check, then deploy to GitHub Pages. See the [changelo
   _Big Buck Bunny_, © 2008 Blender Foundation, [bigbuckbunny.org](https://peach.blender.org);
   _Sintel_, © Blender Foundation, [durian.blender.org](https://durian.blender.org);
   _Tears of Steel_, (CC) Blender Foundation, [mango.blender.org](https://mango.blender.org);
-  _Caminandes: Gran Dillama_, © Blender Foundation, [caminandes.com](https://caminandes.com).
+  _Caminandes: Gran Dillama_, © Blender Foundation - www.caminandes.org, now at [caminandes.com](https://caminandes.com).
   The Blender Foundation is not involved in Frameprint.
 
 Frameprint is released under the [MIT License](LICENSE).
