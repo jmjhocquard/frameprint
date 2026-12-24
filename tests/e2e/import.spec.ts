@@ -4,6 +4,7 @@ import {
   chooseColor,
   durationOf,
   expect,
+  expectIdle,
   expectImported,
   expectNear,
   exportFile,
@@ -15,6 +16,7 @@ import {
   openBarcode,
   REEL,
   type Rgb,
+  setDemoSamples,
   setSamples,
   slowSeeks,
   svgCells,
@@ -28,7 +30,7 @@ for (const file of ['six-colors.mp4', 'six-colors.webm', 'no-duration.webm']) {
   test(`samples ${file} in order, from real pixels`, async ({ page }) => {
     await trackObjectUrls(page);
     await openBarcode(page);
-    await setSamples(page, 24);
+    await setDemoSamples(page, 24);
     await importFile(page, file);
     await expectImported(page, file);
     // A frame of one color reads the same in all three ways.
@@ -71,17 +73,18 @@ for (const [file, frameAt] of Object.entries(NUMBERED)) {
     await openBarcode(page);
     await importFile(page, file);
     await expectImported(page, file);
+    // Before the export, whose own URL lives on for ten seconds.
+    await expect.poll(() => liveObjectUrls(page)).toBe(0);
     const cells = svgCells((await exportFile(page, 'SVG')).bytes.toString());
     expect(cells.map((cell) => frameNumber(cell.rgb))).toEqual(
       Array.from({ length: 72 }, (_, i) => frameAt(((i + 0.5) * duration) / 72)),
     );
-    await expect.poll(() => liveObjectUrls(page), { timeout: 15_000 }).toBe(0);
   });
 }
 
 test('shows nothing of earlier frames through a transparent video', async ({ page }) => {
   await openBarcode(page);
-  await setSamples(page, 24);
+  await setDemoSamples(page, 24);
   await importFile(page, 'transparent.webm');
   await expectImported(page, 'transparent.webm');
   const cells = svgCells((await exportFile(page, 'SVG')).bytes.toString());
@@ -129,7 +132,7 @@ test('starts with the picture where the sound comes first', async ({ page }) => 
 
 test('leaves black bars out, and keeps them on request', async ({ page }) => {
   await openBarcode(page);
-  await setSamples(page, 24);
+  await setDemoSamples(page, 24);
   const crop = page.getByRole('switch', { name: 'Crop black bars' });
   await expect(crop).toBeHidden();
   await importFile(page, 'letterboxed.mp4');
@@ -141,8 +144,8 @@ test('leaves black bars out, and keeps them on request', async ({ page }) => {
     expectNear(cell.rgb, REEL[Math.floor(i / 4)] as Rgb);
   });
   await crop.click();
+  await expectIdle(page);
   await expect(crop).not.toBeChecked();
-  await expect(page.getByLabel(strip)).toBeEnabled();
   // 76 of 108 lines are lit, averaged as light: 200 falls to about 171.
   expectNear((await read())[0]?.rgb as Rgb, [171, 23, 23]);
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -152,7 +155,7 @@ test('leaves black bars out, and keeps them on request', async ({ page }) => {
 
 test('keeps the bars of a film that fills the screen later on', async ({ page }) => {
   await openBarcode(page);
-  await setSamples(page, 24);
+  await setDemoSamples(page, 24);
   await importFile(page, 'opens-up.mp4');
   await expectImported(page, 'opens-up.mp4');
   await expect(page.getByRole('switch', { name: 'Crop black bars' })).toBeHidden();
@@ -165,13 +168,13 @@ test('keeps the bars of a film that fills the screen later on', async ({ page })
 
 test('samples the same file identically twice, and again at a new count', async ({ page }) => {
   await openBarcode(page);
-  await setSamples(page, 24);
+  await setDemoSamples(page, 24);
   await importFile(page, 'six-colors.webm');
   await expectImported(page, 'six-colors.webm');
   const first = await exportFile(page, 'SVG');
   await importFile(page, 'six-colors.webm');
   await expect(page.getByRole('progressbar')).toBeVisible();
-  await expect(page.getByRole('progressbar')).toBeHidden();
+  await expectIdle(page);
   const second = await exportFile(page, 'SVG');
   expect(second.bytes.equals(first.bytes)).toBe(true);
 
@@ -208,7 +211,7 @@ test('shows progress and restores the previous poster when canceled', async ({ p
 test('a newer import replaces one that is still running', async ({ page }) => {
   await slowSeeks(page, 40);
   await openBarcode(page);
-  await setSamples(page, 24);
+  await setDemoSamples(page, 24);
   await importFile(page, 'reversed.webm');
   await expect(page.getByText(/^Sampling [1-9]/)).toBeVisible();
   await importFile(page, 'six-colors.mp4');
@@ -226,7 +229,7 @@ test('keeps a title typed during an import, and restores the old one on cancel',
 }) => {
   await slowSeeks(page, 60);
   await openBarcode(page);
-  await setSamples(page, 24);
+  await setDemoSamples(page, 24);
   const title = page.getByRole('textbox', { name: 'Title' });
   await importFile(page, 'six-colors.webm');
   await expect(title).toHaveValue('Six Colors');
@@ -247,7 +250,7 @@ test('keeps a title typed during an import, and restores the old one on cancel',
 test('gives keyboard focus back when a job ends', async ({ page }) => {
   await slowSeeks(page, 30);
   await openBarcode(page);
-  await setSamples(page, 24);
+  await setDemoSamples(page, 24);
   await importFile(page, 'letterboxed.mp4');
   await expectImported(page, 'letterboxed.mp4');
   // The switch cannot be used during a job, so it loses the focus for a while.
@@ -255,12 +258,12 @@ test('gives keyboard focus back when a job ends', async ({ page }) => {
   await crop.focus();
   await page.keyboard.press('Space');
   await expect(page.getByRole('progressbar')).toBeVisible();
-  await expect(page.getByRole('progressbar')).toBeHidden();
+  await expectIdle(page);
   await expect(crop).toBeFocused();
 
   await page.keyboard.press('Space');
   await page.getByRole('button', { name: 'Cancel' }).focus();
-  await expect(page.getByRole('progressbar')).toBeHidden();
+  await expectIdle(page);
   await expect(page.getByLabel(strip)).toBeFocused();
 });
 
@@ -270,7 +273,6 @@ test('adds up key presses on the sample slider, also while it samples', async ({
   await importFile(page, 'six-colors.webm');
   await expectImported(page, 'six-colors.webm');
   const samples = page.getByRole('slider', { name: 'Samples' });
-  const progress = page.getByRole('progressbar');
   await samples.focus();
   for (let i = 0; i < 4; i++) await samples.press('ArrowRight', { delay: 60 });
   await expect(samples).toHaveValue('120');
@@ -280,7 +282,7 @@ test('adds up key presses on the sample slider, also while it samples', async ({
   await samples.press('Home');
   await expect(page.getByText(/^Sampling [1-9]\d* of 24$/)).toBeVisible();
   for (let i = 0; i < 4; i++) await samples.press('ArrowRight');
-  await expect(progress).toBeHidden();
+  await expectIdle(page);
   await expect(samples).toHaveValue('72');
   await expect(samples).toBeFocused();
   await expect(page.locator(CELLS)).toHaveCount(72);

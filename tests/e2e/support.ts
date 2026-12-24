@@ -94,8 +94,7 @@ export const importFile = (page: Page, file: string) =>
 /** The name appears as soon as an import starts, so the end is when the frames can be used. */
 export async function expectImported(page: Page, name: string) {
   await expect(page.locator('.source-name')).toHaveText(name);
-  await expect(page.getByRole('progressbar')).toBeHidden({ timeout: 20_000 });
-  await expect(page.getByLabel('Marked frame')).toBeEnabled();
+  await expectIdle(page);
 }
 
 export async function setSamples(page: Page, count: number) {
@@ -106,6 +105,19 @@ export async function setSamples(page: Page, count: number) {
   await expect(slider).toHaveValue(String(count));
   // Leaving the slider uses the count at once instead of waiting for more keys.
   await slider.blur();
+}
+
+/** Waits for the job that is running, or that a count has just started, to end. */
+export async function expectIdle(page: Page) {
+  await expect(page.getByRole('progressbar')).toBeHidden({ timeout: 20_000 });
+  await expect(page.getByLabel('Marked frame')).toBeEnabled();
+}
+
+/** Draws the demo at another count and waits for it, so that Cancel goes back to that. */
+export async function setDemoSamples(page: Page, count: number) {
+  await setSamples(page, count);
+  await expect(page.getByLabel('Marked frame')).toHaveAttribute('max', String(count - 1));
+  await expectIdle(page);
 }
 
 export async function exportFile(page: Page, format: 'PNG' | 'PNG-large' | 'SVG') {

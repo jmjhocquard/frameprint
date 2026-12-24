@@ -5,6 +5,7 @@ import {
   CELLS,
   chooseLayout,
   expect,
+  expectIdle,
   expectImported,
   exportFile,
   fixture,
@@ -12,6 +13,7 @@ import {
   open,
   openBarcode,
   openPanel,
+  setDemoSamples,
   setSamples,
   slowOpening,
   slowSeeks,
@@ -85,8 +87,9 @@ test('keeps a title typed during an import when the count changes', async ({ pag
 
 test('keeps a title typed while a file is still opening', async ({ page }) => {
   await slowOpening(page, 1500);
+  await slowSeeks(page, 40);
   await openBarcode(page);
-  await setSamples(page, 24);
+  await setDemoSamples(page, 24);
   await importFile(page, 'six-colors.webm');
   await expect(page.getByText('Opening…')).toBeVisible();
   await titleField(page).fill('Early Bird');
@@ -202,7 +205,7 @@ test('leaves the page keys to a page that scrolls', async ({ page }) => {
 test('keeps a change of the black bars when the count goes there and back', async ({ page }) => {
   await slowSeeks(page, 40);
   await openBarcode(page);
-  await setSamples(page, 24);
+  await setDemoSamples(page, 24);
   await importFile(page, 'letterboxed.mp4');
   await expectImported(page, 'letterboxed.mp4');
   const crop = page.getByRole('switch', { name: 'Crop black bars' });
@@ -211,7 +214,7 @@ test('keeps a change of the black bars when the count goes there and back', asyn
   await setSamples(page, 36);
   await expect(page.getByText(/^Sampling \d+ of 36$/)).toBeVisible();
   await setSamples(page, 24);
-  await expect(progress(page)).toBeHidden();
+  await expectIdle(page);
   await expect(crop).not.toBeChecked();
 });
 
@@ -225,7 +228,7 @@ test('closing a video that is still opening leaves nothing to undo', async ({ pa
   await page.getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('menuitem', { name: 'Close video' }).click();
   await expect(page.locator('.source-name')).toHaveText('Synthetic demo');
-  await expect(progress(page)).toBeHidden();
+  await expectIdle(page);
   await expect(page.locator('.poster')).toContainText(/Low Light\s*Ferry/);
   await expect(undo(page)).toBeDisabled();
 });
@@ -308,7 +311,7 @@ test('says that a file has changed when it is needed again', async ({
   const path = testInfo.outputPath('moving.webm');
   await copyFile(fixture('six-colors.webm'), path);
   await openBarcode(page);
-  await setSamples(page, 24);
+  await setDemoSamples(page, 24);
   await page.getByTestId('file-input').setInputFiles(path);
   await expectImported(page, 'moving.webm');
   await writeFile(path, 'something else');

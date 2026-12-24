@@ -6,6 +6,9 @@ export const FONT_STACKS: Record<FontRole, string> = {
   credits: "'Frameprint Credits', 'Arial Narrow', Arial, sans-serif",
 };
 
+/** The title face is heavy, so letters it lacks come from the bold of another font. */
+export const FONT_WEIGHTS: Record<FontRole, number> = { title: 700, credits: 400 };
+
 function escapeXml(value: string): string {
   return value
     .replaceAll('&', '&amp;')
@@ -56,7 +59,7 @@ export function sceneMarkup(scene: Scene, prefix = ''): Markup {
       .map((t) => {
         const length =
           t.width > 0 ? ` textLength="${round(t.width)}" lengthAdjust="spacingAndGlyphs"` : '';
-        return `<text x="${round(t.x)}" y="${round(t.y)}"${length} font-family="${escapeXml(FONT_STACKS[t.font])}" font-size="${round(t.size)}" fill="${t.fill}" text-rendering="geometricPrecision">${escapeXml(t.text)}</text>`;
+        return `<text x="${round(t.x)}" y="${round(t.y)}"${length} font-family="${escapeXml(FONT_STACKS[t.font])}" font-weight="${FONT_WEIGHTS[t.font]}" font-size="${round(t.size)}" fill="${t.fill}" text-rendering="geometricPrecision">${escapeXml(t.text)}</text>`;
       })
       .join('\n');
   const drawn = shapes.map(draw);

@@ -28,6 +28,16 @@ export default defineConfig({
       // Playwright can only grant clipboard permissions in Chromium.
       grepInvert: /@chromium/,
     },
+    // Runs on GitHub, where its system libraries can be installed.
+    ...(process.env.WEBKIT
+      ? [
+          {
+            name: 'webkit',
+            use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } },
+            grepInvert: /@chromium/,
+          },
+        ]
+      : []),
   ],
   // Tests run against the production build, served from the GitHub Pages subpath.
   ...(!elsewhere && {

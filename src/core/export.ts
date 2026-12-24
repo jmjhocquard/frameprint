@@ -2,7 +2,7 @@ import creditsUrl from '../assets/fonts/archivo-credits.woff2?url&no-inline';
 import titleUrl from '../assets/fonts/archivo-title.woff2?url&no-inline';
 import type { Encode } from './film.ts';
 import type { FontRole, Measure, Scene, Shape } from './scene.ts';
-import { FONT_STACKS, stopAt } from './svg.ts';
+import { FONT_STACKS, FONT_WEIGHTS, stopAt } from './svg.ts';
 
 const FACES: Record<FontRole, { family: string; url: string }> = {
   title: { family: 'Frameprint Title', url: titleUrl },
@@ -24,12 +24,14 @@ let fontCss: Promise<string> | undefined;
  */
 export function loadPosterFonts(): Promise<string> {
   fontCss ??= Promise.all(
-    Object.values(FACES).map(async ({ family, url }) => {
+    (Object.keys(FACES) as FontRole[]).map(async (role) => {
+      const { family, url } = FACES[role];
+      const weight = FONT_WEIGHTS[role];
       const response = await fetch(url);
       if (!response.ok) throw new Error(`Font request failed with ${response.status}.`);
       const buffer = await response.arrayBuffer();
-      document.fonts.add(await new FontFace(family, buffer).load());
-      return `@font-face{font-family:'${family}';src:url(data:font/woff2;base64,${toBase64(buffer)}) format('woff2')}`;
+      document.fonts.add(await new FontFace(family, buffer, { weight: `${weight}` }).load());
+      return `@font-face{font-family:'${family}';font-weight:${weight};src:url(data:font/woff2;base64,${toBase64(buffer)}) format('woff2')}`;
     }),
   )
     .then((rules) => rules.join(''))
@@ -42,7 +44,7 @@ export function loadPosterFonts(): Promise<string> {
  * canvas but not of an SVG, so the same title would come out wider in one file than the other.
  */
 const TYPE_SIZE = 100;
-const fontOf = (font: FontRole) => `${TYPE_SIZE}px ${FONT_STACKS[font]}`;
+const fontOf = (font: FontRole) => `${FONT_WEIGHTS[font]} ${TYPE_SIZE}px ${FONT_STACKS[font]}`;
 
 export function createMeasure(): Measure {
   const context = document.createElement('canvas').getContext('2d');
