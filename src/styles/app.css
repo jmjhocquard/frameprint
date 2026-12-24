@@ -737,6 +737,8 @@ svg {
   min-width: 0;
   overflow-y: auto;
   padding: 0 1rem 1rem;
+  /* WebKit scrolls to the text in a field, not to its edge. */
+  scroll-padding-block: 1.5rem;
   scrollbar-width: thin;
   scrollbar-color: var(--hover) transparent;
 }

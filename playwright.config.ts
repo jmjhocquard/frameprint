@@ -33,7 +33,12 @@ export default defineConfig({
       ? [
           {
             name: 'webkit',
-            use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } },
+            // One screen pixel to a CSS pixel, as in the other two.
+            use: {
+              ...devices['Desktop Safari'],
+              viewport: { width: 1440, height: 900 },
+              deviceScaleFactor: 1,
+            },
             grepInvert: /@chromium/,
           },
         ]
