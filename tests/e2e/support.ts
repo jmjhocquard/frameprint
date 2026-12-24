@@ -128,6 +128,21 @@ export async function exportFile(page: Page, format: 'PNG' | 'PNG-large' | 'SVG'
   return { name: download.suggestedFilename(), bytes: await readFile(await download.path()) };
 }
 
+/** The parts of a PNG file in order, each with the checksum that is written after it. */
+export function pngChunks(bytes: Buffer) {
+  const chunks: { name: string; body: Buffer; checksum: number }[] = [];
+  for (let at = 8; at < bytes.length; ) {
+    const end = at + 8 + bytes.readUInt32BE(at);
+    chunks.push({
+      name: bytes.toString('latin1', at + 4, at + 8),
+      body: bytes.subarray(at + 8, end),
+      checksum: bytes.readUInt32BE(end),
+    });
+    at = end + 4;
+  }
+  return chunks;
+}
+
 export interface SvgCell {
   x: number;
   y: number;

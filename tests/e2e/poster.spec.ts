@@ -1,3 +1,4 @@
+import { crc32 } from 'node:zlib';
 import AxeBuilder from '@axe-core/playwright';
 import {
   CELLS,
@@ -12,6 +13,7 @@ import {
   open,
   openBarcode,
   openPanel,
+  pngChunks,
   readPixels,
   setDemoSamples,
   setSamples,
@@ -119,6 +121,25 @@ test('exports a print-size PNG at twice the scale', async ({ page }) => {
   expect([image.width, image.height]).toEqual([6000, 4500]);
   expect(image.colors).toEqual(cells.map((c) => c.rgb));
 });
+
+for (const format of ['PNG', 'PNG-large'] as const) {
+  test(`marks the ${format} file as 300 dpi, once and before the picture`, async ({ page }) => {
+    await openBarcode(page);
+    const chunks = pngChunks((await exportFile(page, format)).bytes);
+    for (const { name, body, checksum } of chunks) {
+      expect(crc32(body, crc32(name)), `checksum of ${name}`).toBe(checksum);
+    }
+    const names = chunks.map((chunk) => chunk.name);
+    expect([names[0], names.at(-1)]).toEqual(['IHDR', 'IEND']);
+    expect(names.filter((name) => name === 'pHYs')).toHaveLength(1);
+    expect(names.indexOf('pHYs')).toBeLessThan(names.indexOf('IDAT'));
+    const density = chunks[names.indexOf('pHYs')]?.body as Buffer;
+    // Pixels per meter across and down, and the code for the meter.
+    expect([density.readUInt32BE(0), density.readUInt32BE(4), density[8]]).toEqual([
+      11811, 11811, 1,
+    ]);
+  });
+}
 
 test('shows only the poster on request, larger, and comes back', async ({ page }) => {
   await open(page);
@@ -242,6 +263,27 @@ test('embeds its fonts and an escaped title in the SVG', async ({ page }) => {
     svg,
   );
   expect(parsed).toBe(true);
+});
+
+test('sets letters its own fonts lack in bold, alike in both files', async ({ page }) => {
+  await open(page);
+  await page.getByRole('textbox', { name: 'Title' }).fill('Ночь Νύχτα');
+  await expect(page.locator('.poster .poster-title')).toContainText('Ночь');
+  const png = await exportFile(page, 'PNG');
+  const svg = await exportFile(page, 'SVG');
+  const text = svg.bytes.toString();
+  const weights = [
+    ...text.matchAll(/<text [^>]*font-family="'Frameprint (\w+)'[^>]*font-weight="(\d+)"/g),
+  ];
+  expect(new Set(weights.map(([, face, weight]) => `${face} ${weight}`))).toEqual(
+    new Set(['Title 700', 'Credits 400']),
+  );
+  // The fonts in the file have the same weights, or browsers would thicken them further.
+  expect(text).toMatch(/font-family:'Frameprint Title';font-weight:700/);
+  expect(text).toMatch(/font-family:'Frameprint Credits';font-weight:400/);
+  const { worst, mean } = await comparePictures(page, png.bytes, svg.bytes);
+  expect(mean).toBeLessThan(0.5);
+  expect(worst).toBeLessThan(32);
 });
 
 test('applies the title, background, count and color method', async ({ page }) => {
