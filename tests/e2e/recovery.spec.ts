@@ -307,7 +307,11 @@ test('says that a file has changed when it is needed again', async ({
   page,
   problems,
 }, testInfo) => {
-  allow(problems, /Media resource blob:\S+ could not|ERR_UPLOAD_FILE_CHANGED|ERR_FILE_NOT_FOUND/);
+  // Each browser logs that it could not read the file, in its own words.
+  allow(
+    problems,
+    /Media resource blob:\S+ could not|ERR_UPLOAD_FILE_CHANGED|ERR_FILE_NOT_FOUND|^Failed to load resource/,
+  );
   const path = testInfo.outputPath('moving.webm');
   await copyFile(fixture('six-colors.webm'), path);
   await openBarcode(page);
