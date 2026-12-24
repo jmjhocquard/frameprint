@@ -61,6 +61,9 @@ const LATEST = 0.25;
 const CODEC_MESSAGE =
   "This browser can't decode the picture in this file. Try an H.264 MP4 or a VP9 WebM.";
 
+/** Better no poster than a black one that looks like a measurement. */
+const nothingDrawn = () => new VideoError('codec', CODEC_MESSAGE);
+
 function mediaFailure(video: HTMLVideoElement): VideoError {
   // MediaError 3 is MEDIA_ERR_DECODE; 4 is MEDIA_ERR_SRC_NOT_SUPPORTED.
   return video.error?.code === 3
@@ -121,22 +124,20 @@ async function seek(
         `The video stopped responding at ${formatTime(time)}. Try fewer samples or a shorter file.`,
       ),
   });
-  let hasSettled = false;
   let shown: number | undefined;
   // `seeked` can fire just before the new frame is ready to draw, which would read the old one.
   const presented = new Promise<void>((resolve) => {
     const onFrame: VideoFrameRequestCallback = (_, { mediaTime }) => {
       shown = mediaTime;
-      // Before that, WebKit may still announce the frame of an earlier seek. If this is one, the
-      // right frame follows. If none does, it counts, and is refused for being too late.
-      if (hasSettled || mediaTime <= time + LATEST) resolve();
+      // WebKit may still announce the frame of an earlier seek. If this is one, the right frame
+      // follows. If none does, it counts, and is refused for being too late.
+      if (mediaTime <= time + LATEST) resolve();
       else video.requestVideoFrameCallback(onFrame);
     };
     video.requestVideoFrameCallback?.(onFrame);
   });
   video.currentTime = time;
   await settled;
-  hasSettled = true;
   const patience =
     document.hidden || !video.requestVideoFrameCallback ? HIDDEN_PRESENT_TIMEOUT : PRESENT_TIMEOUT;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -368,6 +369,7 @@ export async function sampleVideo(
         // A picture that reaches all four edges settles it: this film has no bars.
         if (region && region.w === width && region.h === height) break;
       }
+      if (!reader.hasDrawn) throw nothingDrawn();
       crop = findPicture(lit, width, height);
     }
 
@@ -393,8 +395,7 @@ export async function sampleVideo(
       frames.push(frame);
       onFrame(frame, i);
     }
-    // Better no poster than a black one that looks like a measurement.
-    if (!reader.hasDrawn) throw new VideoError('codec', CODEC_MESSAGE);
+    if (!reader.hasDrawn) throw nothingDrawn();
     return { duration, frames, cropped: crop !== null };
   } finally {
     reader?.release();

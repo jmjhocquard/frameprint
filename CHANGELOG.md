@@ -18,7 +18,9 @@ A new engine, ten poster layouts and a new workspace.
 - Main colors are clustered in OKLab.
 - Black bars are found and left out; a switch keeps them.
 - Each sample is the exact frame at its time, also in files with a variable frame rate, with a picture that starts late, or without an index, as browsers record them.
+- Recordings that don't give their length are read to the end, and that length is right.
 - Transparent video is read on black. Earlier frames used to show through.
+- A browser that can't draw a video says so. WebKit used to print it black.
 
 ### Workspace
 
@@ -36,7 +38,7 @@ A new engine, ten poster layouts and a new workspace.
 - PNG files carry their size in the name, such as `night-ferry-4x3-3000px.png`.
 - The small print counts samples, not frames: a very short clip has fewer frames than samples.
 - The defaults are Strata and Vivid.
-- Tested in Chromium and Firefox.
+- Tested in Chromium, Firefox and WebKit for Linux. Safari itself has not been tested.
 
 ## 1.0.0
 

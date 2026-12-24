@@ -161,6 +161,59 @@ describe('indexWebm', () => {
     expect(await lengthOf(0, checksum)).toEqual({ count: 1, length: 80 });
   });
 
+  /** The length given to a recording with these parts after its header. */
+  const lengthWith = async (info: Bytes, ...parts: Bytes[]) =>
+    readLength(await indexWebm(file(HEADER, open('18538067', info, TRACKS, ...parts)), signal));
+
+  it('gives the last picture no more than a tenth of a second', async () => {
+    // Recordings of a still screen hold a picture now and then.
+    const sparse = [0, 10_000, 20_000].map((at) => cluster(el, at, simple(2, 0, true)));
+    expect((await lengthWith(INFO, ...sparse)).length).toBe(20_100);
+    const sound = cluster(el, 20_980, simple(1, 0, true), simple(1, 20, true));
+    expect((await lengthWith(INFO, ...sparse, sound)).length).toBe(21_020);
+    // In a file that counts in tenths of a millisecond.
+    const fine = el('1549a966', el('2ad7b1', big(100_000, 4)));
+    expect((await lengthWith(fine, ...sparse)).length).toBe(21_000);
+  });
+
+  it('is not misled by pictures that are stored out of order', async () => {
+    const stored = [0, 120, 40, 80, 240, 160, 200].map((at) => simple(2, at, at === 0));
+    expect((await lengthWith(INFO, cluster(open, 0, ...stored))).length).toBe(280);
+  });
+
+  it.each([
+    ['clusters of known length', el],
+    ['clusters of unknown length', open],
+  ] as const)('gives no length to a file in %s that is damaged on the way', async (_, make) => {
+    const second = (at: number) =>
+      cluster(make, at * 1000, simple(2, 0, true), simple(2, 500, false));
+    const parts = [0, 1, 2, 3, 4, 5].map(second);
+    expect((await lengthWith(INFO, ...parts)).length).toBe(5600);
+    const damaged = parts.with(2, second(2).with(0, 0));
+    expect(await lengthWith(INFO, ...damaged)).toEqual({ count: 0, length: null });
+    // The size of the first block in the last cluster.
+    const at = make('1f43b675').length + el('e7', big(0, 3)).length + 1;
+    const last = parts.with(5, second(5).with(at, 0));
+    expect(await lengthWith(INFO, ...last)).toEqual({ count: 0, length: null });
+  });
+
+  it('keeps general information that it does not understand as it is', async () => {
+    const scale = el('2ad7b1', big(1_000_000, 4));
+    const blocks = cluster(el, 0, simple(2, 0, true), simple(2, 40, false));
+    const large = el('1549a966', el('ec', Array<number>(300_000).fill(0)), scale);
+    expect((await lengthWith(large, blocks)).length).toBe(80);
+    for (const odd of [
+      el('1549a966', scale, open('ec', [1, 2, 3])),
+      el('1549a966', [0, 0, 0], scale),
+    ]) {
+      const source = file(HEADER, open('18538067', odd, TRACKS, blocks));
+      const indexed = (await indexWebm(source, signal)) as Blob;
+      const bytes = Buffer.from(await indexed.arrayBuffer());
+      expect(bytes.indexOf(Buffer.from([...odd, ...TRACKS]))).toBeGreaterThan(0);
+      expect(await readIndex(indexed)).toHaveLength(1);
+    }
+  });
+
   it('indexes what there is of a recording that was cut off at any byte', async () => {
     const whole = [HEADER, open('18538067', INFO, TRACKS, ...media(open))].flat();
     const head = HEADER.length + 12 + INFO.length + TRACKS.length;

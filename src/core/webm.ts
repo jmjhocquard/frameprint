@@ -16,6 +16,7 @@ const SEEK_POSITION = 0x53ac;
 const CUES = 0x1c53bb6b;
 const INFO = 0x1549a966;
 const DURATION = 0x4489;
+const TIMESTAMP_SCALE = 0x2ad7b1;
 const CHECKSUM = 0xbf;
 const TRACKS = 0x1654ae6b;
 const TRACK_ENTRY = 0xae;
@@ -38,6 +39,8 @@ const TOP_LEVEL = new Set([
 const CHUNK = 1 << 20;
 /** The longest element header: four bytes of id and eight of length. */
 const HEADER = 12;
+/** A tenth of a second, in nanoseconds, as the time scale of a file is. */
+const LONGEST_STEP = 1e8;
 
 interface Element {
   id: number;
@@ -200,35 +203,37 @@ async function readCluster(
 }
 
 /**
- * When the last picture or sound of a file ends, from its last clusters. Blocks do not say how
- * long they last, so the last one is given the shortest time between two others of its track.
+ * When the last picture or sound of a file ends, from its last clusters, or `null` if they are
+ * damaged. Blocks do not say how long they last, so the last one is given the shortest time
+ * between two others of its track, and no more than `longest`: a recording of a still screen may
+ * have seconds between its pictures.
  */
 async function readLength(
   reader: Reader,
   clusters: readonly Pick<Element, 'body' | 'end'>[],
-): Promise<number> {
-  const tracks = new Map<number, { last: number; step: number }>();
+  longest: number,
+): Promise<number | null> {
+  const tracks = new Map<number, number[]>();
   for (const cluster of clusters) {
     let start = 0;
+    let reached = cluster.body;
     for await (const child of reader.children(cluster)) {
+      reached = child.end;
       if (child.end > cluster.end) break;
       if (child.id === TIMESTAMP) start = await reader.value(child);
       const block = await readBlock(reader, child);
       if (!block) continue;
-      const time = start + block.offset;
-      const { last, step } = tracks.get(block.track) ?? {
-        last: time,
-        step: Number.POSITIVE_INFINITY,
-      };
-      tracks.set(block.track, {
-        last: Math.max(last, time),
-        step: time > last ? Math.min(step, time - last) : step,
-      });
+      // Some may be stored out of order, but not by more than a few.
+      const times = tracks.get(block.track) ?? [];
+      tracks.set(block.track, [...times.slice(-31), start + block.offset]);
     }
+    if (cluster.end - reached >= HEADER) return null;
   }
-  const ends = [...tracks.values()].map(({ last, step }) =>
-    Number.isFinite(step) ? last + step : last,
-  );
+  const ends = [...tracks.values()].map((times) => {
+    const sorted = times.sort((x, y) => x - y);
+    const steps = sorted.map((time, i) => time - (sorted[i - 1] ?? time)).filter((v) => v > 0);
+    return (sorted.at(-1) as number) + (steps.length > 0 ? Math.min(longest, ...steps) : 0);
+  });
   return Math.max(0, ...ends);
 }
 
@@ -254,20 +259,40 @@ function writeCues(cues: readonly Cue[], track: number, shift: number): Uint8Arr
   return new Uint8Array(write(CUES, 4, points));
 }
 
-/** The general information of a file with its length added, or `null` if it has one. */
-async function writeInfo(reader: Reader, info: Element, length: number) {
-  const body: number[] = [];
+/**
+ * The general information of a file with its length added, or `null` if it is to stay as it is:
+ * if it has a length, or something in it or in the last clusters cannot be read.
+ */
+async function writeInfo(
+  reader: Reader,
+  file: Blob,
+  info: Element,
+  clusters: readonly Pick<Element, 'body' | 'end'>[],
+): Promise<Blob | null> {
+  const fields: Blob[] = [];
+  let scale = 1_000_000;
+  let reached = info.body;
   for await (const field of reader.children(info)) {
-    const bytes = await reader.bytes(field.at, field.end - field.at);
+    reached = field.end;
+    if (reached > info.end) return null;
+    if (field.id === TIMESTAMP_SCALE) scale = (await reader.value(field)) || scale;
     if (field.id === DURATION) {
-      if (toFloat(bytes.subarray(field.body - field.at)) > 0) return null;
+      if (field.end - field.body > 8) return null;
+      if (toFloat(await reader.bytes(field.body, field.end - field.body)) > 0) return null;
       // The checksum was made for the old content, and may be left out.
-    } else if (field.id !== CHECKSUM) body.push(...bytes);
+    } else if (field.id !== CHECKSUM) fields.push(file.slice(field.at, field.end));
   }
-  if (length === 0) return null;
-  const float = new Uint8Array(8);
-  new DataView(float.buffer).setFloat64(0, length);
-  return new Uint8Array(write(INFO, 4, [...body, ...toBytes(DURATION, 2), 0x88, ...float]));
+  if (reached !== info.end) return null;
+  const length = await readLength(reader, clusters, LONGEST_STEP / scale);
+  if (!length) return null;
+  const added = new Uint8Array([...toBytes(DURATION, 2), 0x88, ...Array(8).fill(0)]);
+  new DataView(added.buffer).setFloat64(3, length);
+  const size = fields.reduce((sum, field) => sum + field.size, added.length);
+  return new Blob([
+    new Uint8Array([...toBytes(INFO, 4), 0x08, ...toBytes(size, 4)]),
+    ...fields,
+    added,
+  ]);
 }
 
 /**
@@ -287,7 +312,8 @@ export async function indexWebm(file: Blob, signal: AbortSignal): Promise<Blob |
   let last: Pick<Element, 'body' | 'end'>[] = [];
   let track: number | null = null;
   let media = 0;
-  for (let at = segment.body; at < limit; ) {
+  let at = segment.body;
+  while (at < limit) {
     const part = await reader.element(at);
     if (!part || !(TOP_LEVEL.has(part.id) || part.id === VOID)) break;
     if (part.id === CUES) return null;
@@ -310,11 +336,12 @@ export async function indexWebm(file: Blob, signal: AbortSignal): Promise<Blob |
   // The number of a track is written in one byte below.
   if (track === null || track > 126 || cues.length === 0) return null;
 
-  const length = await readLength(reader, last);
+  // Behind a damaged spot there may be more, and nobody knows how much.
+  const isWhole = limit - at < HEADER;
   const opened: Blob[] = [];
   for (const part of kept) {
-    const info = part.id === INFO ? await writeInfo(reader, part, length) : null;
-    opened.push(info ? new Blob([info]) : file.slice(part.at, part.end));
+    const info = isWhole && part.id === INFO ? await writeInfo(reader, file, part, last) : null;
+    opened.push(info ?? file.slice(part.at, part.end));
   }
   // Positions count from the start of the segment's content.
   const keptSize = opened.reduce((sum, { size }) => sum + size, 0);

@@ -73,13 +73,13 @@ The file name fills in the poster title, so check the title before you share an 
 - **Sampling is not a full decode.** At most 120 frames are read, so short shots can fall between samples. Strata and Scenes also smooth over changes too short to see on paper.
 - **Color conversion belongs to the browser.** In Chromium, saturated test colors came back up to 8 levels (out of 255) away from their source values. Films that don't say which color matrix they use can differ between browsers: the averages of _Tears of Steel_ do by 1 to 4 levels. HDR video is reduced to whatever the browser draws to an sRGB canvas.
 - **Sound can outlast the picture.** Frameprint samples until the end of the file, so the last frame then repeats. Where the picture starts after the sound, sampling starts with the picture. In Firefox, a WebM film whose picture starts late with no sound before it also repeats its last frame at the end.
-- **Recordings made in a browser** are often WebM files without an index, in which Firefox can't find the right frame. Frameprint adds the index in memory. If a browser still shows a later frame than the one asked for, the import stops with an error.
+- **Recordings made in a browser** are often WebM files without a length or an index, and browsers then guess or show the wrong frame. Frameprint adds both in memory. If a browser still shows a later frame than the one asked for, the import stops with an error.
 - **Hidden tabs are less certain.** Browsers don't say which frame they show in a tab you can't see, so keep the tab open while a film is read.
 - **Pictures are small copies.** They are kept at about 510 to 1140 px, the fewer the larger, and a sheet of 6000 px enlarges some of them.
 - **Titles in other scripts**, and in Vietnamese, use a font from your device. The PNG keeps their look; an SVG may show another font elsewhere.
 - **Some editors ignore fonts embedded in SVG files.** Text then falls back to Arial, squeezed to the width it should have. Use the PNG if the lettering matters.
 - Exports are sRGB. Convert them if your printer asks for CMYK.
-- Automated tests run in Chromium and Firefox. Safari has not been tested.
+- **Safari has not been tested.** The automated tests run in Chromium, Firefox and WebKit for Linux, which shares its engine with Safari but not its video decoders. In that build, H.264 films are read up to two frames off, a film whose picture starts late is refused or gets black at the start, and larger files sometimes fail to open. WebM is read exactly.
 
 ## Development
 
@@ -104,13 +104,15 @@ pnpm dev                                        # http://localhost:4331/framepri
 | `pnpm screenshots`          | Retakes the README screenshots from a running preview |
 | `pnpm fixtures [names]`     | Rebuilds all or some of the test clips (needs FFmpeg) |
 
+To test in WebKit too, install it with `pnpm exec playwright install --with-deps webkit` and set `WEBKIT=1`.
+
 ## Architecture
 
 ```
 src/core/      No React
   sampling.ts  Sample times, limits and time formatting
   video.ts     Opens, seeks and reads a local video; typed errors, timeouts, cleanup
-  webm.ts      Adds the missing index to WebM files that were recorded live
+  webm.ts      Adds the missing index and length to WebM files that were recorded live
   bars.ts      Finds black bars around the picture
   color.ts     Average, dominant, main and vivid colors
   film.ts      A sampled frame, and the frames of the demo
