@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEMO_DURATION, DEMO_TITLE } from '../core/demo.ts';
+import { createEncoder } from '../core/export.ts';
 import { type Frame, sampleDemo } from '../core/film.ts';
 import { sampleVideo, VideoError } from '../core/video.ts';
 
@@ -10,6 +11,8 @@ export interface Film {
   file: File | null;
   duration: number;
   frames: Frame[];
+  /** Black bars around the picture: left out of every measurement, or kept on request. */
+  bars: 'none' | 'left-out' | 'kept';
 }
 
 export interface Job {
@@ -28,7 +31,8 @@ export interface Notice {
 const demoFilm = (count: number): Film => ({
   file: null,
   duration: DEMO_DURATION,
-  frames: sampleDemo(count),
+  frames: sampleDemo(count, createEncoder()),
+  bars: 'none',
 });
 
 /** Turns `night_ferry.final.mp4` into `night ferry final`. */
@@ -68,7 +72,7 @@ export function useFilm() {
   useEffect(() => () => controller.current?.abort(), []);
 
   const run = useCallback(
-    async (file: File, total: number, newTitle?: string) => {
+    async (file: File, total: number, keepBars: boolean, newTitle?: string) => {
       controller.current?.abort();
       restoreTitle();
       setSummary('');
@@ -80,6 +84,7 @@ export function useFilm() {
       try {
         const result = await sampleVideo(file, {
           count: total,
+          keepBars,
           signal: current.signal,
           onStart: (duration) => {
             if (!isCurrent()) return;
@@ -88,11 +93,19 @@ export function useFilm() {
             heldTitle.current = currentTitle.current;
             setTitle(newTitle);
           },
-          onFrame: (frame) =>
-            isCurrent() && setJob((j) => j && { ...j, frames: [...j.frames, frame] }),
+          // Sampling can start over, so the index decides what this frame follows.
+          onFrame: (frame, index) =>
+            isCurrent() &&
+            setJob((j) => j && { ...j, frames: [...j.frames.slice(0, index), frame] }),
         });
         if (!isCurrent()) return;
-        setFilm({ file, ...result });
+        const { duration, frames, cropped } = result;
+        setFilm({
+          file,
+          duration,
+          frames,
+          bars: keepBars ? 'kept' : cropped ? 'left-out' : 'none',
+        });
         heldTitle.current = null;
         setSummary(`Sampled ${total} frames from ${file.name}`);
       } catch (error) {
@@ -117,15 +130,23 @@ export function useFilm() {
   );
 
   const importFile = useCallback(
-    (file: File) => run(file, job?.total ?? film.frames.length, titleFromFile(file.name)),
+    (file: File) => run(file, job?.total ?? film.frames.length, false, titleFromFile(file.name)),
     [run, job, film],
   );
 
   const setCount = useCallback(
     (count: number) => {
       if (count === film.frames.length) return;
-      if (film.file) void run(film.file, count);
+      if (film.file) void run(film.file, count, film.bars === 'kept');
       else setFilm(demoFilm(count));
+    },
+    [run, film],
+  );
+
+  /** Samples the video again, with its black bars as part of the picture or without them. */
+  const setKeepBars = useCallback(
+    (keep: boolean) => {
+      if (film.file) void run(film.file, film.frames.length, keep);
     },
     [run, film],
   );
@@ -166,6 +187,7 @@ export function useFilm() {
     setTitle,
     importFile,
     setCount,
+    setKeepBars,
     cancel,
     closeVideo,
     restore,

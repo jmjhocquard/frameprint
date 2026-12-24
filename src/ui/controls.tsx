@@ -3,6 +3,7 @@ import { Fieldset } from '@base-ui/react/fieldset';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { Slider } from '@base-ui/react/slider';
+import { Switch } from '@base-ui/react/switch';
 import { type ReactNode, useState } from 'react';
 import { MAX_SAMPLES, MIN_SAMPLES } from '../core/sampling.ts';
 
@@ -12,6 +13,8 @@ const SAMPLE_STEP = 12;
 export interface Option<T extends string> {
   value: T;
   label: string;
+  /** Shown as a tooltip; the label when left out. */
+  hint?: string;
   /** Visible content. The label is still read out when it is not part of the content. */
   content: ReactNode;
   /** An action that belongs to the option but does not select it. */
@@ -39,7 +42,7 @@ export function Choice<T extends string>(props: ChoiceProps<T>) {
         <div className="options">
           {options.map((option) => (
             <Field.Item key={option.value} className="option-item">
-              <Field.Label className="option" title={option.label}>
+              <Field.Label className="option" title={option.hint ?? option.label}>
                 <Radio.Root
                   value={option.value}
                   className="option-control"
@@ -91,5 +94,28 @@ export function SampleSlider({ value, disabled, onCommit }: SampleSliderProps) {
       </Slider.Control>
       <Slider.Value className="number slider-value" />
     </Slider.Root>
+  );
+}
+
+interface ToggleProps {
+  label: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+export function Toggle({ label, checked, disabled, onChange }: ToggleProps) {
+  return (
+    <Field.Root className="toggle">
+      <Field.Label className="field-label">{label}</Field.Label>
+      <Switch.Root
+        className="switch"
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={onChange}
+      >
+        <Switch.Thumb className="switch-thumb" />
+      </Switch.Root>
+    </Field.Root>
   );
 }

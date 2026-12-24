@@ -50,6 +50,41 @@ ffmpeg(
   '1',
   'no-duration.webm',
 );
+
+// Every frame of these has its own color, so a test can tell exactly which frame was read.
+// 120 frames in five seconds, one keyframe, and B-frames that are stored out of order.
+// tests/e2e/support.ts decodes the same numbering.
+const WIDTH = 96;
+const HEIGHT = 54;
+const LEVELS = [30, 78, 126, 174, 222];
+const numbered = Buffer.concat(
+  Array.from({ length: 120 }, (_, n) =>
+    Buffer.alloc(
+      WIDTH * HEIGHT * 3,
+      Buffer.from([LEVELS[Math.floor(n / 25)], LEVELS[Math.floor(n / 5) % 5], LEVELS[n % 5]]),
+    ),
+  ),
+);
+const encodeNumbered = (...args) =>
+  execFileSync(
+    'ffmpeg',
+    [
+      ...['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${WIDTH}x${HEIGHT}`],
+      ...['-r', '24', '-i', '-', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p'],
+      ...bt709,
+      ...args,
+    ],
+    { cwd: dir, input: numbered, stdio: ['pipe', 'inherit', 'inherit'] },
+  );
+const h264 = ['-c:v', 'libx264', '-crf', '8', '-g', '250', '-bf', '3', '-sc_threshold', '0'];
+encodeNumbered(...h264, '-movflags', '+faststart', 'numbered.mp4');
+encodeNumbered('-c:v', 'libvpx-vp9', '-crf', '8', '-b:v', '0', '-g', '250', 'numbered.webm');
+// The same clip, with its first picture 1.5 seconds into the timeline.
+ffmpeg(
+  ...['-itsoffset', '1.5', '-i', 'numbered.mp4', '-c', 'copy', '-avoid_negative_ts', 'disabled'],
+  ...['-movflags', '+faststart', 'late-start.mp4'],
+);
+
 // MPEG-4 Part 2 video beside AAC audio: the container opens, the picture does not.
 ffmpeg(
   ...['-f', 'lavfi', '-i', 'color=c=0xc81e1e:s=192x108:r=12:d=2'],

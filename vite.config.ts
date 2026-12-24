@@ -16,6 +16,8 @@ const contentSecurityPolicy: Plugin = {
           "default-src 'self'",
           "style-src 'self' 'unsafe-inline'",
           'media-src blob:',
+          // The sampled pictures, which the page itself writes as data URLs. They send nothing.
+          "img-src 'self' data:",
           "object-src 'none'",
           "base-uri 'none'",
           "form-action 'none'",

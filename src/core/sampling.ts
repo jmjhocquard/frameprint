@@ -12,13 +12,16 @@ export function clampSampleCount(count: number): number {
  * Splits the running time into `count` equal slices and returns the middle of each.
  * Midpoints avoid the first and last instants, where decoders often have no frame.
  */
-export function sampleTimes(duration: number, count: number): number[] {
+export function midpoints(duration: number, count: number): number[] {
   if (!Number.isFinite(duration) || duration <= 0) {
     throw new RangeError('Duration must be a positive, finite number of seconds.');
   }
-  const samples = clampSampleCount(count);
-  return Array.from({ length: samples }, (_, i) => ((i + 0.5) / samples) * duration);
+  return Array.from({ length: count }, (_, i) => ((i + 0.5) / count) * duration);
 }
+
+/** `midpoints` for a number of samples within the allowed range. */
+export const sampleTimes = (duration: number, count: number): number[] =>
+  midpoints(duration, clampSampleCount(count));
 
 /** `m:ss.t` below an hour, `h:mm:ss` from an hour up. */
 export function formatTime(seconds: number): string {

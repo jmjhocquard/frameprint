@@ -4,18 +4,30 @@ import type { ComponentProps, ReactNode } from 'react';
 
 interface IconButtonProps extends Omit<ComponentProps<typeof Button>, 'aria-label' | 'className'> {
   label: string;
+  className?: string;
   /** Shown after the label, for example "Ctrl+Z". */
   shortcut?: string;
   children: ReactNode;
 }
 
 /** An icon-only button. Its label names it for assistive technology and fills its tooltip. */
-export function IconButton({ label, shortcut, children, ...props }: IconButtonProps) {
+export function IconButton({
+  label,
+  className = '',
+  shortcut,
+  children,
+  ...props
+}: IconButtonProps) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger
         render={
-          <Button {...props} focusableWhenDisabled className="icon-button" aria-label={label} />
+          <Button
+            {...props}
+            focusableWhenDisabled
+            className={`icon-button ${className}`}
+            aria-label={label}
+          />
         }
       >
         {children}

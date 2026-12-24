@@ -1,5 +1,7 @@
-import { BUFFER_SIDE, type Frame, measure } from './film.ts';
-import { formatTime, MAX_DURATION, MIN_DURATION, sampleTimes } from './sampling.ts';
+import { findPicture, holds, litRegion } from './bars.ts';
+import { measureFrame, type Region } from './color.ts';
+import type { Frame } from './film.ts';
+import { clampSampleCount, formatTime, MAX_DURATION, MIN_DURATION, midpoints } from './sampling.ts';
 
 export type VideoErrorCode =
   | 'not-video'
@@ -22,6 +24,13 @@ export class VideoError extends Error {
 
 const LOAD_TIMEOUT = 20_000;
 const SEEK_TIMEOUT = 10_000;
+/** Frames are measured at full size up to this many pixels on the longest side. */
+const MEASURE_SIDE = 1920;
+/** Longest side of the pictures that are kept for the filmstrip and the contact sheet. */
+const PICTURE_SIDE = 512;
+const PICTURE_QUALITY = 0.88;
+/** Frames looked at before sampling starts, to find black bars. */
+const PROBES = 8;
 /** Longest wait, once a seek has settled, for the browser to present the new frame. */
 const PRESENT_GRACE = 50;
 
@@ -107,11 +116,79 @@ async function resolveDuration(video: HTMLVideoElement, signal: AbortSignal): Pr
   return video.duration;
 }
 
+/**
+ * The time of the first picture. Some files start their picture late, and Chromium holds that
+ * picture until then, so sampling from zero would read it again and again.
+ */
+async function pictureStart(video: HTMLVideoElement): Promise<number> {
+  if (!video.requestVideoFrameCallback) return 0;
+  const first = new Promise<number>((resolve) => {
+    video.requestVideoFrameCallback((_, frame) => resolve(frame.mediaTime));
+  });
+  const grace = new Promise<number>((resolve) => setTimeout(() => resolve(0), PRESENT_GRACE));
+  return Promise.race([first, grace]);
+}
+
+/** Copies pictures out of the video, shrunk only if they are larger than `MEASURE_SIDE`. */
+class Reader {
+  readonly width: number;
+  readonly height: number;
+  private readonly video: HTMLVideoElement;
+  private readonly full: CanvasRenderingContext2D;
+  private readonly small: CanvasRenderingContext2D;
+
+  constructor(video: HTMLVideoElement) {
+    const scale = Math.min(1, MEASURE_SIDE / Math.max(video.videoWidth, video.videoHeight));
+    this.video = video;
+    this.width = Math.max(1, Math.round(video.videoWidth * scale));
+    this.height = Math.max(1, Math.round(video.videoHeight * scale));
+    const context = (options?: CanvasRenderingContext2DSettings) => {
+      const made = document.createElement('canvas').getContext('2d', options);
+      if (!made) throw new Error('Canvas 2D is not available in this browser.');
+      return made;
+    };
+    this.full = context({ willReadFrequently: true });
+    this.full.canvas.width = this.width;
+    this.full.canvas.height = this.height;
+    this.small = context();
+  }
+
+  read(): Uint8ClampedArray {
+    this.full.drawImage(this.video, 0, 0, this.width, this.height);
+    return this.full.getImageData(0, 0, this.width, this.height).data;
+  }
+
+  /** The given part of the last picture that was read, as a JPEG. */
+  picture({ x, y, w, h }: Region): string {
+    const scale = Math.min(1, PICTURE_SIDE / Math.max(w, h));
+    const { canvas } = this.small;
+    canvas.width = Math.max(1, Math.round(w * scale));
+    canvas.height = Math.max(1, Math.round(h * scale));
+    this.small.imageSmoothingQuality = 'high';
+    this.small.drawImage(this.full.canvas, x, y, w, h, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', PICTURE_QUALITY);
+  }
+
+  release() {
+    this.full.canvas.width = 0;
+    this.small.canvas.width = 0;
+  }
+}
+
 export interface SampleOptions {
   count: number;
+  /** Measure black bars as part of the picture instead of leaving them out. */
+  keepBars?: boolean;
   signal: AbortSignal;
   onStart: (duration: number) => void;
   onFrame: (frame: Frame, index: number) => void;
+}
+
+export interface Sampled {
+  duration: number;
+  frames: Frame[];
+  /** Whether black bars were found and left out. */
+  cropped: boolean;
 }
 
 /**
@@ -120,8 +197,8 @@ export interface SampleOptions {
  */
 export async function sampleVideo(
   file: File,
-  { count, signal, onStart, onFrame }: SampleOptions,
-): Promise<{ duration: number; frames: Frame[] }> {
+  { count, keepBars = false, signal, onStart, onFrame }: SampleOptions,
+): Promise<Sampled> {
   signal.throwIfAborted();
   if (file.type && !file.type.startsWith('video/')) {
     throw new VideoError('not-video', "That file isn't a video. Choose an MP4 or WebM.");
@@ -133,6 +210,7 @@ export async function sampleVideo(
   video.muted = true;
   video.playsInline = true;
   video.preload = 'auto';
+  let reader: Reader | undefined;
   try {
     const ready = waitFor(video, 'loadeddata', {
       timeout: LOAD_TIMEOUT,
@@ -141,10 +219,12 @@ export async function sampleVideo(
         new VideoError('timeout', 'The video took too long to open. Try a shorter file.'),
     });
     video.src = url;
+    const started = pictureStart(video);
     await ready;
     // The container opened and its audio may play, but no picture was decoded.
     if (video.videoWidth === 0) throw new VideoError('codec', CODEC_MESSAGE);
 
+    const start = await started;
     const duration = await resolveDuration(video, signal);
     if (!(duration >= MIN_DURATION)) {
       throw new VideoError('too-short', 'This video is too short to sample. Use at least 0.2 s.');
@@ -154,26 +234,52 @@ export async function sampleVideo(
     }
     onStart(duration);
 
-    const scale = BUFFER_SIDE / Math.max(video.videoWidth, video.videoHeight);
-    const width = Math.max(1, Math.round(video.videoWidth * scale));
-    const height = Math.max(1, Math.round(video.videoHeight * scale));
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const context = canvas.getContext('2d', { willReadFrequently: true });
-    if (!context) throw new Error('Canvas 2D is not available in this browser.');
+    reader = new Reader(video);
+    const { width, height } = reader;
+    const whole: Region = { x: 0, y: 0, w: width, h: height };
+    // A start at or past the end would leave nothing to sample.
+    const offset = start < duration ? start : 0;
+    const timesFor = (n: number) => midpoints(duration - offset, n).map((t) => t + offset);
+
+    let crop: Region | null = null;
+    if (!keepBars) {
+      const lit: (Region | null)[] = [];
+      for (const time of timesFor(PROBES)) {
+        await seek(video, time, signal);
+        const region = litRegion(reader.read(), width, height);
+        lit.push(region);
+        // A picture that reaches all four edges settles it: this film has no bars.
+        if (region && region.w === width && region.h === height) break;
+      }
+      crop = findPicture(lit, width, height);
+    }
 
     const frames: Frame[] = [];
-    for (const time of sampleTimes(duration, count)) {
+    const times = timesFor(clampSampleCount(count));
+    for (let i = 0; i < times.length; i++) {
+      const time = times[i] as number;
       await seek(video, time, signal);
-      context.drawImage(video, 0, 0, width, height);
-      const { data } = context.getImageData(0, 0, width, height);
-      const frame = measure(time, { width, height, data });
+      const data = reader.read();
+      if (crop && !holds(crop, litRegion(data, width, height))) {
+        // Something is shown where the bars were, so they are part of the picture after all.
+        crop = null;
+        frames.length = 0;
+        i = -1;
+        continue;
+      }
+      const region = crop ?? whole;
+      const frame: Frame = {
+        time,
+        picture: reader.picture(region),
+        aspect: region.w / region.h,
+        ...measureFrame(data, width, region),
+      };
       frames.push(frame);
-      onFrame(frame, frames.length - 1);
+      onFrame(frame, i);
     }
-    return { duration, frames };
+    return { duration, frames, cropped: crop !== null };
   } finally {
+    reader?.release();
     video.removeAttribute('src');
     video.load();
     URL.revokeObjectURL(url);

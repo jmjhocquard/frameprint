@@ -1,11 +1,12 @@
-import monoUrl from '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2?url&no-inline';
-import displayUrl from '../assets/fonts/newsreader-display.woff2?url&no-inline';
-import type { FontRole, Measure, Scene } from './compose.ts';
-import { FONT_STACKS } from './svg.ts';
+import creditsUrl from '../assets/fonts/archivo-credits.woff2?url&no-inline';
+import titleUrl from '../assets/fonts/archivo-title.woff2?url&no-inline';
+import type { Encode } from './film.ts';
+import type { FontRole, Measure, Scene, Shape } from './scene.ts';
+import { FONT_STACKS, stopAt } from './svg.ts';
 
 const FACES: Record<FontRole, { family: string; url: string }> = {
-  display: { family: 'Frameprint Display', url: displayUrl },
-  mono: { family: 'Frameprint Mono', url: monoUrl },
+  title: { family: 'Frameprint Title', url: titleUrl },
+  credits: { family: 'Frameprint Credits', url: creditsUrl },
 };
 
 const fontOf = (font: FontRole, size: number) => `${size}px ${FONT_STACKS[font]}`;
@@ -49,26 +50,78 @@ export function createMeasure(): Measure {
   };
 }
 
-export async function sceneToPng(scene: Scene): Promise<Blob> {
+/** Draws RGBA pixels into a JPEG data URL. One canvas serves every call. */
+export function createEncoder(): Encode {
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Canvas 2D is not available in this browser.');
+  return (data, width, height) => {
+    canvas.width = width;
+    canvas.height = height;
+    const image = new ImageData(width, height);
+    image.data.set(data);
+    context.putImageData(image, 0, 0);
+    return canvas.toDataURL('image/jpeg', 0.9);
+  };
+}
+
+async function loadPicture(href: string): Promise<HTMLImageElement> {
+  const image = new Image();
+  image.src = href;
+  await image.decode();
+  return image;
+}
+
+async function drawShape(context: CanvasRenderingContext2D, shape: Shape): Promise<void> {
+  if (shape.kind === 'path') {
+    context.fillStyle = shape.fill;
+    context.fill(new Path2D(shape.d));
+    return;
+  }
+  const { x, y, w, h } = shape;
+  if (shape.kind === 'image') {
+    const picture = await loadPicture(shape.href);
+    // Fills the box and crops what is left over, like "slice" in SVG.
+    const scale = Math.max(w / picture.naturalWidth, h / picture.naturalHeight);
+    const [cropW, cropH] = [w / scale, h / scale];
+    const left = (picture.naturalWidth - cropW) / 2;
+    const top = (picture.naturalHeight - cropH) / 2;
+    context.drawImage(picture, left, top, cropW, cropH, x, y, w, h);
+    return;
+  }
+  if (typeof shape.fill === 'string') context.fillStyle = shape.fill;
+  else {
+    const gradient = context.createLinearGradient(0, y, 0, y + h);
+    shape.fill.forEach((color, i, all) => {
+      gradient.addColorStop(stopAt(i, all.length), color);
+    });
+    context.fillStyle = gradient;
+  }
+  context.fillRect(x, y, w, h);
+}
+
+/** Paints a scene at `scale` times its own size. */
+export async function sceneToPng(scene: Scene, scale = 1): Promise<Blob> {
   await loadPosterFonts();
   const canvas = document.createElement('canvas');
-  canvas.width = scene.width;
-  canvas.height = scene.height;
+  canvas.width = scene.width * scale;
+  canvas.height = scene.height * scale;
   try {
     const context = canvas.getContext('2d');
     if (!context) throw new Error('Canvas 2D is not available in this browser.');
+    context.scale(scale, scale);
+    context.imageSmoothingQuality = 'high';
     context.fillStyle = scene.background;
     context.fillRect(0, 0, scene.width, scene.height);
-    for (const cell of scene.cells) {
-      context.fillStyle = cell.fill;
-      context.fillRect(cell.x, cell.y, cell.w, cell.h);
-    }
+    for (const shape of scene.shapes) await drawShape(context, shape);
     context.textRendering = 'geometricPrecision';
     for (const run of scene.texts) {
       context.font = fontOf(run.font, run.size);
       context.fillStyle = run.fill;
       context.fillText(run.text, run.x, run.y);
     }
+    // A canvas over the browser's size limit stays empty instead of failing.
+    if (context.getImageData(0, 0, 1, 1).data[3] === 0) throw new Error('The canvas is too large.');
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('The browser returned no image.');
     return blob;

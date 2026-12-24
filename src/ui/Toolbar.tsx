@@ -4,24 +4,28 @@ import { Menu } from '@base-ui/react/menu';
 import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
 import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
 import { ArrowUUpRightIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpRight';
+import { CornersInIcon } from '@phosphor-icons/react/dist/csr/CornersIn';
+import { CornersOutIcon } from '@phosphor-icons/react/dist/csr/CornersOut';
 import { DotsThreeIcon } from '@phosphor-icons/react/dist/csr/DotsThree';
 import { ExportIcon } from '@phosphor-icons/react/dist/csr/Export';
 import { FilePngIcon } from '@phosphor-icons/react/dist/csr/FilePng';
 import { FileSvgIcon } from '@phosphor-icons/react/dist/csr/FileSvg';
-import { FilmStripIcon } from '@phosphor-icons/react/dist/csr/FilmStrip';
 import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { type ReactNode, useState } from 'react';
 import { IconButton } from './IconButton.tsx';
 
-export type Format = 'png' | 'svg';
+export type Format = 'png' | 'png-large' | 'svg';
 
 interface ToolbarProps {
   compact: boolean;
   /** File name of the video on the stage, or `null` for the demo. */
   fileName: string | null;
   length: string;
-  dimensions: string;
+  /** Pixel size of the PNG at a given scale, such as "3000 × 2250 px". */
+  dimensions: (scale: number) => string;
+  /** Whether everything but the poster is out of the way. */
+  solo: boolean;
   canUndo: boolean;
   canRedo: boolean;
   canExport: boolean;
@@ -30,6 +34,7 @@ interface ToolbarProps {
   onResetSettings: () => void;
   onCloseVideo: () => void;
   onImport: () => void;
+  onSolo: () => void;
   onExport: (format: Format) => void;
 }
 
@@ -39,7 +44,13 @@ const COMMAND = isMac ? '⌘' : 'Ctrl+';
 function ExportControl({ compact, dimensions, canExport, onExport }: ToolbarProps) {
   const [open, setOpen] = useState(false);
   const formats: { format: Format; icon: ReactNode; name: string; detail: string }[] = [
-    { format: 'png', icon: <FilePngIcon size={24} />, name: 'PNG image', detail: dimensions },
+    { format: 'png', icon: <FilePngIcon size={24} />, name: 'PNG image', detail: dimensions(1) },
+    {
+      format: 'png-large',
+      icon: <FilePngIcon size={24} />,
+      name: 'Large PNG for print',
+      detail: dimensions(2),
+    },
     {
       format: 'svg',
       icon: <FileSvgIcon size={24} />,
@@ -122,19 +133,18 @@ function ExportControl({ compact, dimensions, canExport, onExport }: ToolbarProp
 }
 
 export function Toolbar(props: ToolbarProps) {
-  const { compact, fileName, length, canUndo, canRedo } = props;
-  const { onUndo, onRedo, onResetSettings, onCloseVideo, onImport } = props;
+  const { compact, fileName, length, canUndo, canRedo, solo } = props;
+  const { onUndo, onRedo, onResetSettings, onCloseVideo, onImport, onSolo } = props;
   return (
     <header className="toolbar">
       <h1 className="wordmark" translate="no">
         Frameprint
       </h1>
       <div className="source">
-        {!compact && <FilmStripIcon size={18} aria-hidden="true" />}
         <p className="source-name" title={fileName ?? undefined}>
           {fileName ?? 'Synthetic demo'}
         </p>
-        {!compact && <span className="secondary number">{length}</span>}
+        {!compact && <span className="secondary number length">{length}</span>}
         {!compact && fileName && (
           <IconButton label="Close video" onClick={onCloseVideo}>
             <XIcon size={16} />
@@ -158,6 +168,14 @@ export function Toolbar(props: ToolbarProps) {
             </IconButton>
             <IconButton label="Reset poster settings" onClick={onResetSettings}>
               <ArrowCounterClockwiseIcon size={18} />
+            </IconButton>
+            <IconButton
+              className="solo"
+              label={solo ? 'Show the tools' : 'Show only the poster'}
+              shortcut="F"
+              onClick={onSolo}
+            >
+              {solo ? <CornersInIcon size={18} /> : <CornersOutIcon size={18} />}
             </IconButton>
           </>
         )}

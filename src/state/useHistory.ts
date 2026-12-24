@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-const LIMIT = 50;
+/** Each film in the history holds a few megabytes of small pictures. */
+const LIMIT = 30;
 /** Changes to one continuous field closer together than this undo as one step. */
 const MERGE_WINDOW = 700;
 

@@ -1,6 +1,36 @@
-import { memo, type PointerEvent } from 'react';
-import { cellAt, type Scene } from '../core/compose.ts';
-import { FONT_STACKS } from '../core/svg.ts';
+import { type PointerEvent, useMemo } from 'react';
+import { type Scene, type Zone, zoneAt } from '../core/scene.ts';
+import { sceneMarkup } from '../core/svg.ts';
+
+/**
+ * Artwork written by `sceneMarkup`, exactly as the SVG export writes it. That function escapes
+ * the title, the only free text in a scene; every other value is a number or a color.
+ */
+export function Artwork({ scene, prefix }: { scene: Scene; prefix: string }) {
+  const markup = useMemo(() => sceneMarkup(scene, prefix), [scene, prefix]);
+  return (
+    <>
+      {/* biome-ignore lint/security/noDangerouslySetInnerHtml: see above. */}
+      <g className="art" dangerouslySetInnerHTML={{ __html: markup.art }} />
+      {/* biome-ignore lint/security/noDangerouslySetInnerHtml: see above. */}
+      <g className="poster-title" dangerouslySetInnerHTML={{ __html: markup.title }} />
+      {/* biome-ignore lint/security/noDangerouslySetInnerHtml: see above. */}
+      <g className="poster-credits" dangerouslySetInnerHTML={{ __html: markup.credits }} />
+    </>
+  );
+}
+
+function Outline({ zone, className }: { zone: Zone; className: string }) {
+  if (zone.kind === 'box') {
+    return <rect className={className} x={zone.x} y={zone.y} width={zone.w} height={zone.h} />;
+  }
+  return (
+    <>
+      <circle className={className} cx={zone.cx} cy={zone.cy} r={zone.outer} />
+      {zone.inner > 0 && <circle className={className} cx={zone.cx} cy={zone.cy} r={zone.inner} />}
+    </>
+  );
+}
 
 interface PosterProps {
   scene: Scene;
@@ -13,42 +43,15 @@ interface PosterProps {
   onEditTitle: () => void;
 }
 
-const Artwork = memo(function Artwork({ scene }: { scene: Scene }) {
-  return (
-    <>
-      <rect className="paper" width={scene.width} height={scene.height} fill={scene.background} />
-      <g className="cells" shapeRendering="crispEdges">
-        {scene.cells.map((c) => (
-          <rect key={c.index} x={c.x} y={c.y} width={c.w} height={c.h} fill={c.fill} />
-        ))}
-      </g>
-      {scene.texts.map((t) => (
-        <text
-          key={`${t.x} ${t.y}`}
-          className={t.font === 'display' ? 'poster-title' : undefined}
-          x={t.x}
-          y={t.y}
-          fontFamily={FONT_STACKS[t.font]}
-          fontSize={t.size}
-          fill={t.fill}
-          textRendering="geometricPrecision"
-        >
-          {t.text}
-        </text>
-      ))}
-    </>
-  );
-});
-
-/** The live preview: the same scene the exporters draw, plus the mark, which is never exported. */
+/** The live preview, plus the mark on one sample, which is never exported. */
 export function Poster({ scene, label, marked, onPreview, onPick, onEditTitle }: PosterProps) {
-  const cell = scene.cells.find((c) => c.index === marked);
+  const zone = scene.zones.find((z) => z.index === marked);
 
   const sampleAt = (event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     const x = ((event.clientX - box.left) / box.width) * scene.width;
     const y = ((event.clientY - box.top) / box.height) * scene.height;
-    return cellAt(scene, x, y)?.index ?? null;
+    return zoneAt(scene, x, y)?.index ?? null;
   };
   const pick = (event: PointerEvent<SVGSVGElement>) => {
     const index = sampleAt(event);
@@ -74,12 +77,11 @@ export function Poster({ scene, label, marked, onPreview, onPick, onEditTitle }:
         if ((event.target as Element).closest('.poster-title')) onEditTitle();
       }}
     >
-      <Artwork scene={scene} />
-      {cell && (
+      <Artwork scene={scene} prefix="poster-" />
+      {zone && (
         <g className="mark">
-          <rect className="mark-case" x={cell.x} y={cell.y} width={cell.w} height={cell.h} />
-          <rect className="mark-line" x={cell.x} y={cell.y} width={cell.w} height={cell.h} />
-          <rect x={cell.x} y={cell.y} width={cell.w} height={cell.h} style={{ fill: cell.fill }} />
+          <Outline zone={zone} className="mark-case" />
+          <Outline zone={zone} className="mark-line" />
         </g>
       )}
     </svg>

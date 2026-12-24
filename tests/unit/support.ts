@@ -1,0 +1,28 @@
+import type { Rgb } from '../../src/core/color.ts';
+import type { Frame } from '../../src/core/film.ts';
+import type { Measure } from '../../src/core/scene.ts';
+
+/** A fixed-width stand-in for the browser's text measurement. */
+export const measure: Measure = (text, font, size) =>
+  text.length * size * (font === 'credits' ? 0.36 : 0.68);
+
+export function frame(index: number, over: Partial<Frame> = {}): Frame {
+  const rgb: Rgb = [(index * 47) % 256, (index * 91) % 256, index % 256];
+  return {
+    time: index,
+    picture: `data:image/jpeg;base64,${index}`,
+    aspect: 16 / 9,
+    average: rgb,
+    dominant: [rgb[2], rgb[0], rgb[1]],
+    dominantShare: 0.5,
+    vivid: [rgb[1], rgb[2], rgb[0]],
+    palette: [
+      { rgb, share: 0.7 },
+      { rgb: [255 - rgb[0], 200, 40], share: 0.3 },
+    ],
+    profile: Array.from({ length: 24 }, (): Rgb => rgb),
+    ...over,
+  };
+}
+
+export const frames = (count: number) => Array.from({ length: count }, (_, i) => frame(i));

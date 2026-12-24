@@ -2,21 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { DEMO_DURATION, drawDemoFrame } from '../../src/core/demo.ts';
 import { frameHex, sampleDemo } from '../../src/core/film.ts';
 
+const blank = () => 'data:,';
+
 describe('synthetic demo', () => {
   it('is deterministic', () => {
-    const hexes = (n: number) => sampleDemo(n).map((f) => frameHex(f, 'average'));
+    const hexes = (n: number) => sampleDemo(n, blank).map((f) => frameHex(f, 'average'));
     expect(hexes(48)).toEqual(hexes(48));
     expect(hexes(48).slice(0, 3)).toMatchInlineSnapshot(`
       [
-        "#342c29",
-        "#3c383b",
-        "#3b383c",
+        "#262b3a",
+        "#283141",
+        "#2a3546",
       ]
     `);
   });
 
-  it('gives the two color methods genuinely different answers', () => {
-    const frames = sampleDemo(72);
+  it('gives the color methods genuinely different answers', () => {
+    const frames = sampleDemo(72, blank);
     const same = frames.filter((f) => frameHex(f, 'average') === frameHex(f, 'dominant'));
     expect(same.length).toBeLessThan(8);
     for (const f of frames) {
