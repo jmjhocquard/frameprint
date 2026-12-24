@@ -1,14 +1,16 @@
 import { memo, type PointerEvent } from 'react';
-import { cellAt, type Layout, type Scene } from '../core/compose.ts';
+import { cellAt, type Scene } from '../core/compose.ts';
 import { FONT_STACKS } from '../core/svg.ts';
 
 interface PosterProps {
   scene: Scene;
-  layout: Layout;
   label: string;
   marked: number | null;
-  onMark: (index: number) => void;
-  onLeave: () => void;
+  /** The pointer is over a sample, or has left the poster. */
+  onPreview: (index: number | null) => void;
+  /** A sample was clicked, tapped or dragged to. */
+  onPick: (index: number) => void;
+  onEditTitle: () => void;
 }
 
 const Artwork = memo(function Artwork({ scene }: { scene: Scene }) {
@@ -23,6 +25,7 @@ const Artwork = memo(function Artwork({ scene }: { scene: Scene }) {
       {scene.texts.map((t) => (
         <text
           key={`${t.x} ${t.y}`}
+          className={t.font === 'display' ? 'poster-title' : undefined}
           x={t.x}
           y={t.y}
           fontFamily={FONT_STACKS[t.font]}
@@ -38,15 +41,18 @@ const Artwork = memo(function Artwork({ scene }: { scene: Scene }) {
 });
 
 /** The live preview: the same scene the exporters draw, plus the mark, which is never exported. */
-export function Poster({ scene, layout, label, marked, onMark, onLeave }: PosterProps) {
+export function Poster({ scene, label, marked, onPreview, onPick, onEditTitle }: PosterProps) {
   const cell = scene.cells.find((c) => c.index === marked);
 
-  const markAt = (event: PointerEvent<SVGSVGElement>) => {
+  const sampleAt = (event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     const x = ((event.clientX - box.left) / box.width) * scene.width;
     const y = ((event.clientY - box.top) / box.height) * scene.height;
-    const hit = cellAt(scene, x, y);
-    if (hit) onMark(hit.index);
+    return cellAt(scene, x, y)?.index ?? null;
+  };
+  const pick = (event: PointerEvent<SVGSVGElement>) => {
+    const index = sampleAt(event);
+    if (index !== null) onPick(index);
   };
 
   return (
@@ -56,18 +62,23 @@ export function Poster({ scene, layout, label, marked, onMark, onLeave }: Poster
       style={{ '--ratio': scene.width / scene.height }}
       role="img"
       aria-label={label}
-      onPointerDown={markAt}
-      onPointerMove={markAt}
-      onPointerLeave={(event) => event.pointerType === 'mouse' && onLeave()}
+      onPointerDown={(event) => {
+        if (event.button === 0) pick(event);
+      }}
+      onPointerMove={(event) => {
+        if (event.buttons === 1) pick(event);
+        else onPreview(sampleAt(event));
+      }}
+      onPointerLeave={() => onPreview(null)}
+      onPointerUp={(event) => {
+        if ((event.target as Element).closest('.poster-title')) onEditTitle();
+      }}
     >
-      <g key={layout} className="artwork">
-        <Artwork scene={scene} />
-      </g>
+      <Artwork scene={scene} />
       {cell && (
         <g className="mark">
           <rect className="mark-case" x={cell.x} y={cell.y} width={cell.w} height={cell.h} />
-          <rect className="mark-gap" x={cell.x} y={cell.y} width={cell.w} height={cell.h} />
-          <rect className="mark-wax" x={cell.x} y={cell.y} width={cell.w} height={cell.h} />
+          <rect className="mark-line" x={cell.x} y={cell.y} width={cell.w} height={cell.h} />
           <rect x={cell.x} y={cell.y} width={cell.w} height={cell.h} style={{ fill: cell.fill }} />
         </g>
       )}

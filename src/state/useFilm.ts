@@ -132,7 +132,18 @@ export function useFilm() {
 
   const cancel = useCallback(() => controller.current?.abort(), []);
 
-  const reset = useCallback(() => {
+  /** Puts back an earlier film and title, for undo and redo. */
+  const restore = useCallback(
+    (nextFilm: Film, nextTitle: string) => {
+      setNotice(null);
+      setFilm(nextFilm);
+      setTitle(nextTitle);
+    },
+    [setTitle],
+  );
+
+  /** Leaves the video, or a running import, and goes back to the demo. */
+  const closeVideo = useCallback(() => {
     const running = controller.current;
     controller.current = null;
     running?.abort();
@@ -156,7 +167,8 @@ export function useFilm() {
     importFile,
     setCount,
     cancel,
-    reset,
+    closeVideo,
+    restore,
     dismiss,
   };
 }

@@ -1,20 +1,35 @@
-import { Button } from '@base-ui/react/button';
-import { type DragEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { composePoster, type Measure } from './core/compose.ts';
+import { Tooltip } from '@base-ui/react/tooltip';
+import { XIcon } from '@phosphor-icons/react/dist/csr/X';
+import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { composePoster, type Measure, posterSize } from './core/compose.ts';
 import { createMeasure, download, loadPosterFonts, sceneToPng } from './core/export.ts';
 import { frameHex } from './core/film.ts';
 import { formatTime } from './core/sampling.ts';
 import { exportName, sceneToSvg } from './core/svg.ts';
-import { useFilm } from './state/useFilm.ts';
-import { Holder } from './ui/Holder.tsx';
-import { DEFAULT_LOOK, Inspector, type Look } from './ui/Inspector.tsx';
+import { type Film, useFilm } from './state/useFilm.ts';
+import { useHistory } from './state/useHistory.ts';
+import { IconButton } from './ui/IconButton.tsx';
+import { DEFAULT_LOOK, Inspector, type Look, type Panel } from './ui/Inspector.tsx';
 import { Poster } from './ui/Poster.tsx';
+import { type Format, Toolbar } from './ui/Toolbar.tsx';
+import { Transport } from './ui/Transport.tsx';
+import { COMPACT, useMedia } from './ui/useMedia.ts';
 
 const LAYOUT_NAMES = {
   vertical: 'Vertical color barcode',
   horizontal: 'Horizontal color barcode',
   grid: 'Palette grid',
 };
+
+/** Controls that use the arrow, Home or End keys themselves. */
+const OWNS_KEYS =
+  'input, [role=radio], [role=tab], [role=slider], [role=menu], [role=menuitem], [role=dialog]';
+
+type Snapshot = { film: Film; title: string } & Look;
+
+/** Typing a title or dragging in the color picker undoes as one step. */
+const CONTINUOUS = ['title', 'background'] as const;
 
 const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files');
 
@@ -23,7 +38,11 @@ export function App() {
   const { film, job, notice, title } = state;
   const [look, setLook] = useState<Look>(DEFAULT_LOOK);
   const [position, setPosition] = useState(0.5);
+  /** Where the pointer hovers. Leaving the poster goes back to the picked sample. */
+  const [preview, setPreview] = useState<number | null>(null);
   const [isMarking, setIsMarking] = useState(false);
+  const [panel, setPanel] = useState<Panel>('frame');
+  const compact = useMedia(COMPACT);
   const [isDragging, setIsDragging] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [exportStatus, setExportStatus] = useState<{
@@ -33,6 +52,7 @@ export function App() {
   const [measure, setMeasure] = useState<Measure | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const strip = useRef<HTMLInputElement>(null);
+  const titleInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -48,16 +68,17 @@ export function App() {
   const total = isSampling ? job.total : film.frames.length;
   const duration = isSampling ? (job.duration as number) : film.duration;
   const isDemo = isSampling ? false : film.file === null;
-  const marked = Math.min(total - 1, Math.floor(position * total));
+  const picked = Math.min(total - 1, Math.floor(position * total));
+  const shown = preview !== null && preview < total ? preview : picked;
 
-  const scene = useMemo(() => {
-    if (!measure) return null;
+  const poster = useMemo(() => {
     const colors = Array.from({ length: total }, (_, i) => {
       const frame = frames[i];
       return frame ? frameHex(frame, look.method) : null;
     });
-    return composePoster({ ...look, colors, duration, title, synthetic: isDemo }, measure);
-  }, [measure, frames, total, duration, isDemo, title, look]);
+    return { ...look, colors, duration, title, synthetic: isDemo };
+  }, [frames, total, duration, isDemo, title, look]);
+  const scene = useMemo(() => measure && composePoster(poster, measure), [measure, poster]);
 
   // A job disables the sample slider and removes Cancel when it ends. If that took keyboard
   // focus away, give it back to where the job was started, or to the strip.
@@ -76,10 +97,59 @@ export function App() {
     }
   };
 
-  const mark = (index: number) => {
-    setPosition((index + 0.5) / total);
+  const pick = (index: number) => {
+    if (isBusy) return;
+    setPosition((Math.max(0, Math.min(total - 1, index)) + 0.5) / total);
+    setPreview(null);
     setIsMarking(true);
   };
+
+  const { restore } = state;
+  const restoreSnapshot = useCallback(
+    ({ film, title, ...look }: Snapshot) => {
+      restore(film, title);
+      setLook(look);
+      setExportStatus(null);
+    },
+    [restore],
+  );
+  const snapshot: Snapshot = { film, title, ...look };
+  const history = useHistory(snapshot, isBusy, CONTINUOUS, restoreSnapshot);
+
+  const onKey = (event: KeyboardEvent) => {
+    const target = event.target as Element;
+    const key = event.key.toLowerCase();
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === 'z' || key === 'y')) {
+      // A text field keeps the browser's own undo.
+      if (target.matches('input:not([type=range])')) return;
+      event.preventDefault();
+      if (key === 'y' || event.shiftKey) history.redo();
+      else history.undo();
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    if (event.defaultPrevented || target.closest(OWNS_KEYS)) return;
+    const next = { arrowleft: picked - 1, arrowright: picked + 1, home: 0, end: total - 1 }[key];
+    if (next === undefined) return;
+    event.preventDefault();
+    pick(next);
+  };
+  const latestOnKey = useRef(onKey);
+  useEffect(() => {
+    latestOnKey.current = onKey;
+  });
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => latestOnKey.current(event);
+    document.addEventListener('keydown', listener);
+    return () => document.removeEventListener('keydown', listener);
+  }, []);
+
+  // A finished export needs no action, so its message leaves by itself.
+  useEffect(() => {
+    if (exportStatus?.tone !== 'info') return;
+    const timer = setTimeout(() => setExportStatus(null), 6000);
+    return () => clearTimeout(timer);
+  }, [exportStatus]);
 
   const changeLook = (change: Partial<Look>) => {
     setLook((current) => ({ ...current, ...change }));
@@ -90,11 +160,12 @@ export function App() {
     if (!file) return;
     setExportStatus(null);
     setIsMarking(false);
+    setPreview(null);
     rememberFocus();
     void state.importFile(file);
   };
 
-  const exportPoster = async (format: 'svg' | 'png') => {
+  const exportPoster = async (format: Format) => {
     if (!scene) return;
     setIsExporting(true);
     setExportStatus(null);
@@ -117,11 +188,14 @@ export function App() {
     }
   };
 
+  const size = posterSize(look.ratio);
+  const message = notice ?? exportStatus;
+
   return (
     // The whole page accepts drops: a miss would make the browser open the file itself.
     // biome-ignore lint/a11y/noStaticElementInteractions: Import video is the keyboard equivalent.
     <div
-      className="booth"
+      className="workspace"
       onDragOver={(event) => {
         if (!hasFiles(event)) return;
         event.preventDefault();
@@ -142,91 +216,117 @@ export function App() {
       <p className="visually-hidden" role="status">
         {state.summary}
       </p>
-      <header className="masthead">
-        <h1>Frameprint</h1>
-        <Button className="button" onClick={() => fileInput.current?.click()}>
-          Import video
-        </Button>
-        <input
-          ref={fileInput}
-          type="file"
-          accept="video/*,.mp4,.webm"
-          hidden
-          data-testid="file-input"
-          onChange={(event) => {
-            importFile(event.currentTarget.files?.[0]);
-            // Clearing the value lets the same file be chosen twice in a row.
-            event.currentTarget.value = '';
+      <input
+        ref={fileInput}
+        type="file"
+        accept="video/*,.mp4,.webm"
+        hidden
+        data-testid="file-input"
+        onChange={(event) => {
+          importFile(event.currentTarget.files?.[0]);
+          // Clearing the value lets the same file be chosen twice in a row.
+          event.currentTarget.value = '';
+        }}
+      />
+      <Tooltip.Provider delay={500}>
+        <Toolbar
+          compact={compact}
+          fileName={job?.file.name ?? film.file?.name ?? null}
+          length={formatTime(duration)}
+          dimensions={`${size.width} × ${size.height} px`}
+          canUndo={history.canUndo}
+          canRedo={history.canRedo}
+          canExport={scene !== null && !isBusy && !isExporting}
+          onUndo={history.undo}
+          onRedo={history.redo}
+          onResetSettings={() => changeLook(DEFAULT_LOOK)}
+          onCloseVideo={() => {
+            state.closeVideo();
+            setIsMarking(false);
+            setExportStatus(null);
           }}
+          onImport={() => fileInput.current?.click()}
+          onExport={exportPoster}
         />
-      </header>
 
-      <main className="stage">
-        <div className="easel">
-          {scene && (
-            <Poster
-              scene={scene}
-              layout={look.layout}
-              label={`${LAYOUT_NAMES[look.layout]} of ${total} samples over ${formatTime(duration)}${title ? `, titled ${title}` : ''}${isDemo ? '. Synthetic demo' : ''}`}
-              marked={isMarking && !isBusy ? marked : null}
-              onMark={mark}
-              onLeave={() => setIsMarking(false)}
-            />
+        <main className="stage">
+          <div className="easel">
+            {scene && (
+              <Poster
+                scene={scene}
+                label={`${LAYOUT_NAMES[look.layout]} of ${total} samples over ${formatTime(duration)}${title ? `, titled ${title}` : ''}${isDemo ? '. Synthetic demo' : ''}`}
+                marked={!isBusy && (isMarking || preview !== null) ? shown : null}
+                onPreview={(index) => setPreview(isBusy ? null : index)}
+                onPick={pick}
+                onEditTitle={() => {
+                  flushSync(() => setPanel('finish'));
+                  titleInput.current?.focus();
+                  titleInput.current?.select();
+                }}
+              />
+            )}
+          </div>
+          {message && (
+            <div className="message" data-tone={message.tone}>
+              <p role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</p>
+              <IconButton
+                label="Dismiss"
+                onClick={() => {
+                  state.dismiss();
+                  setExportStatus(null);
+                  strip.current?.focus({ preventScroll: true });
+                }}
+              >
+                <XIcon size={16} />
+              </IconButton>
+            </div>
           )}
-        </div>
-        <Holder
+          {isDragging && (
+            <div className="drop">
+              <p>Drop a video to sample it. It stays on this device.</p>
+            </div>
+          )}
+        </main>
+
+        <Transport
           frames={frames}
           total={total}
+          duration={duration}
           method={look.method}
-          marked={marked}
+          index={shown}
           job={job}
-          notice={notice}
           stripRef={strip}
-          onMark={mark}
-          onBlur={() => setIsMarking(false)}
+          onPick={pick}
+          onCancel={state.cancel}
           onCancelFocus={() => {
             focusTarget.current = strip.current;
           }}
-          onCancel={state.cancel}
-          onDismiss={() => {
-            state.dismiss();
-            strip.current?.focus({ preventScroll: true });
-          }}
         />
-        {isDragging && (
-          <div className="drop">
-            <p>Drop a video to sample it. It stays on this device.</p>
-          </div>
-        )}
-      </main>
 
-      <Inspector
-        film={film}
-        busy={isBusy}
-        sampleCount={job?.total ?? film.frames.length}
-        title={title}
-        look={look}
-        exporting={isExporting}
-        exportStatus={exportStatus}
-        onTitle={(next) => {
-          state.setTitle(next);
-          setExportStatus(null);
-        }}
-        onLook={changeLook}
-        onSampleCount={(count) => {
-          setExportStatus(null);
-          rememberFocus();
-          state.setCount(count);
-        }}
-        onExport={exportPoster}
-        onReset={() => {
-          state.reset();
-          setLook(DEFAULT_LOOK);
-          setPosition(0.5);
-          setIsMarking(false);
-          setExportStatus(null);
-        }}
-      />
+        {measure && (
+          <Inspector
+            compact={compact}
+            frame={frames[Math.min(shown, frames.length - 1)]}
+            poster={poster}
+            measure={measure}
+            busy={isBusy}
+            sampleCount={job?.total ?? film.frames.length}
+            panel={panel}
+            titleRef={titleInput}
+            onPanel={setPanel}
+            onTitle={(next) => {
+              state.setTitle(next);
+              setExportStatus(null);
+            }}
+            onLook={changeLook}
+            onSampleCount={(count) => {
+              setExportStatus(null);
+              rememberFocus();
+              state.setCount(count);
+            }}
+          />
+        )}
+      </Tooltip.Provider>
     </div>
   );
 }

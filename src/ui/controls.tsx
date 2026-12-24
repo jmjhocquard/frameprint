@@ -12,43 +12,46 @@ const SAMPLE_STEP = 12;
 export interface Option<T extends string> {
   value: T;
   label: string;
-  glyph?: ReactNode;
+  /** Visible content. The label is still read out when it is not part of the content. */
+  content: ReactNode;
+  /** An action that belongs to the option but does not select it. */
+  action?: ReactNode;
 }
 
 interface ChoiceProps<T extends string> {
   legend: string;
   className: string;
-  value: T;
+  value: T | null;
   options: readonly Option<T>[];
   onChange: (value: T) => void;
-  hint?: string;
   children?: ReactNode;
 }
 
 export function Choice<T extends string>(props: ChoiceProps<T>) {
-  const { legend, className, value, options, onChange, hint, children } = props;
+  const { legend, className, value, options, onChange, children } = props;
   return (
     <Field.Root>
       <Fieldset.Root
-        className="field"
-        render={
-          <RadioGroup value={value} onValueChange={(next) => onChange(next as unknown as T)} />
-        }
+        className={`field ${className}`}
+        render={<RadioGroup value={value} onValueChange={(next) => onChange(next as T)} />}
       >
         <Fieldset.Legend className="field-label">{legend}</Fieldset.Legend>
-        <div className={`options ${className}`}>
+        <div className="options">
           {options.map((option) => (
             <Field.Item key={option.value} className="option-item">
-              <Field.Label className="option">
-                <Radio.Root value={option.value} className="option-control" />
-                {option.glyph}
-                <span className="option-label">{option.label}</span>
+              <Field.Label className="option" title={option.label}>
+                <Radio.Root
+                  value={option.value}
+                  className="option-control"
+                  aria-label={option.label}
+                />
+                {option.content}
               </Field.Label>
+              {option.action}
             </Field.Item>
           ))}
           {children}
         </div>
-        {hint && <Field.Description className="hint">{hint}</Field.Description>}
       </Fieldset.Root>
     </Field.Root>
   );
@@ -65,7 +68,7 @@ export function SampleSlider({ value, disabled, onCommit }: SampleSliderProps) {
   const [draft, setDraft] = useState<number | null>(null);
   return (
     <Slider.Root
-      className="field slider"
+      className="field samples"
       min={MIN_SAMPLES}
       max={MAX_SAMPLES}
       step={SAMPLE_STEP}
@@ -80,13 +83,13 @@ export function SampleSlider({ value, disabled, onCommit }: SampleSliderProps) {
       }}
     >
       <Slider.Label className="field-label">Samples</Slider.Label>
-      <Slider.Value className="data" />
       <Slider.Control className="slider-control">
         <Slider.Track className="slider-track">
           <Slider.Indicator className="slider-fill" />
           <Slider.Thumb className="slider-thumb" />
         </Slider.Track>
       </Slider.Control>
+      <Slider.Value className="number slider-value" />
     </Slider.Root>
   );
 }
