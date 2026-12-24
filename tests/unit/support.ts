@@ -1,10 +1,13 @@
 import type { Rgb } from '../../src/core/color.ts';
 import type { Frame } from '../../src/core/film.ts';
-import type { Measure } from '../../src/core/scene.ts';
+import type { FontRole, Measure } from '../../src/core/scene.ts';
 
 /** A fixed-width stand-in for the browser's text measurement. */
-export const measure: Measure = (text, font, size) =>
-  text.length * size * (font === 'credits' ? 0.36 : 0.68);
+export const measure: Measure = Object.assign(
+  (text: string, font: FontRole, size: number) =>
+    text.length * size * (font === 'credits' ? 0.36 : 0.68),
+  { bearing: (text: string, _: FontRole, size: number) => (/^[BDL]/.test(text) ? 0.09 * size : 0) },
+);
 
 export function frame(index: number, over: Partial<Frame> = {}): Frame {
   const rgb: Rgb = [(index * 47) % 256, (index * 91) % 256, index % 256];

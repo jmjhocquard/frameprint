@@ -51,8 +51,31 @@ function wrap(text: string, fits: (line: string) => boolean): string[] {
   return lines;
 }
 
+/** A title may be set this much smaller than it could be if that saves a line. */
+const FEWER_LINES = 0.82;
+/** A word too long for the box may take the title down to this fraction of the usual minimum. */
+const SMALLEST = 0.75;
+
+/** The narrowest setting that keeps the line count, so no line is left with one short word. */
+function balance(title: string, lines: string[], width: (line: string) => number): string[] {
+  let best = lines;
+  for (;;) {
+    const widest = Math.max(...best.map(width));
+    const next = wrap(title, (line) => width(line) < widest);
+    if (next.length > lines.length || next.join(' ') !== title) return best;
+    best = next;
+  }
+}
+
+export interface FittedTitle {
+  lines: string[];
+  size: number;
+  /** False if the title had to be cut short or a word broken. */
+  whole: boolean;
+}
+
 /**
- * Sets the title at the largest size that fits the box, wrapping as needed. The height of the
+ * Sets the title as large as fits the box, in as few lines as that allows. The height of the
  * box runs from the top of the first capitals to the last baseline.
  */
 export function fitTitle(
@@ -61,24 +84,41 @@ export function fitTitle(
   maxSize: number,
   minSize: number,
   measure: Measure,
-): { lines: string[]; size: number } {
+): FittedTitle {
   const at = (size: number) => (line: string) => measure(line, 'title', size) <= box.w;
   const room = (size: number) =>
     Math.max(1, 1 + Math.floor((box.h - size * CAP) / (size * LINE_HEIGHT)));
-  const step = Math.max(1, (maxSize - minSize) / 16);
-  for (let size = maxSize; size >= minSize; size -= step) {
+  const fit = (size: number): FittedTitle | null => {
     const lines = wrap(title, at(size));
-    const breaksWord = lines.join(' ') !== title;
-    if (lines.length <= room(size) && !breaksWord) return { lines, size };
+    const isWhole = lines.length <= room(size) && lines.join(' ') === title;
+    return isWhole ? { lines, size, whole: true } : null;
+  };
+  // The exact size at which the longest word fits, or the loop could step over it.
+  const widestWord = Math.max(...title.split(' ').map((word) => measure(word, 'title', 1)));
+  const wordSize = (box.w / widestWord) * 0.999;
+  const floor = Math.min(minSize, Math.max(minSize * SMALLEST, wordSize));
+
+  const step = Math.max(1, (maxSize - minSize) / 16);
+  const sizes: number[] = [];
+  for (let size = maxSize; size >= minSize; size -= step) sizes.push(size);
+  const fitted = [...sizes, floor].map(fit).filter((f) => f !== null);
+  const largest = fitted[0];
+  if (largest) {
+    const best = fitted
+      .filter(({ size }) => size >= largest.size * FEWER_LINES)
+      .reduce((a, b) => (b.lines.length < a.lines.length ? b : a));
+    const width = (line: string) => measure(line, 'title', best.size);
+    return { ...best, lines: balance(title, best.lines, width) };
   }
-  const lines = wrap(title, at(minSize));
-  const kept = lines.slice(0, room(minSize));
+
+  const lines = wrap(title, at(floor));
+  const kept = lines.slice(0, room(floor));
   if (kept.length < lines.length) {
     let last = kept.pop() as string;
-    while (last && !at(minSize)(`${last}…`)) last = last.slice(0, -1);
+    while (last && !at(floor)(`${last}…`)) last = last.slice(0, -1);
     kept.push(`${last.trimEnd()}…`);
   }
-  return { lines: kept, size: minSize };
+  return { lines: kept, size: floor, whole: false };
 }
 
 /** Sets lines of one size, the first or the last of them on `baseline`. */

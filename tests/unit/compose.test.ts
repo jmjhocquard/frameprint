@@ -128,7 +128,9 @@ describe('composePoster', () => {
           right: t.x + measure(t.text, t.font, t.size),
           bottom: t.y + t.size * 0.2,
         }));
-        const art = scene.shapes.map(bounds);
+        // A title may stand in the corner beside a disc, so discs are tested as circles.
+        const discs = scene.zones.flatMap((z) => (z.kind === 'ring' ? [z] : []));
+        const art = discs.length > 0 ? [] : scene.shapes.map(bounds);
         for (const [i, box] of boxes.entries()) {
           expect(box.x).toBeGreaterThanOrEqual(0);
           expect(box.right).toBeLessThanOrEqual(scene.width);
@@ -136,6 +138,13 @@ describe('composePoster', () => {
           const overlaps = (o: typeof box) =>
             box.x < o.right && o.x < box.right && box.y < o.bottom && o.y < box.bottom;
           expect(art.some(overlaps), scene.texts[i]?.text).toBe(false);
+          for (const { cx, cy, outer } of discs) {
+            const [dx, dy] = [
+              Math.max(box.x - cx, 0, cx - box.right),
+              Math.max(box.y - cy, 0, cy - box.bottom),
+            ];
+            expect(Math.hypot(dx, dy), scene.texts[i]?.text).toBeGreaterThan(outer);
+          }
           expect(boxes.slice(i + 1).some(overlaps), scene.texts[i]?.text).toBe(false);
         }
       }
@@ -172,7 +181,7 @@ describe('composePoster', () => {
       edge += zone.w;
     }
     expect(edge).toBe(barcode.width);
-    const rows = composePoster(input({ layout: 'rows' }), measure);
+    const rows = composePoster(input({ layout: 'rows', ratio: '16:9' }), measure);
     expect(rows.zones.reduce((sum, z) => sum + (z.kind === 'box' ? z.h : 0), 0)).toBe(rows.height);
   });
 
@@ -209,6 +218,127 @@ describe('composePoster', () => {
       const bottom = Math.max(...boxes.map((b) => b.y + b.h));
       expect(Math.min(...boxes.map((b) => b.x + b.y))).toBe(0);
       expect(boxes.reduce((sum, b) => sum + b.w * b.h, 0)).toBe(width * bottom);
+    }
+  });
+
+  it.each([9 / 16, 1, 4 / 3, 16 / 9, 2.39])(
+    'fills all four margins with pictures of %f',
+    (aspect) => {
+      for (const ratio of RATIOS) {
+        for (const n of [24, 36, 60, 72, 96, 120]) {
+          const samples = Array.from({ length: n }, (_, i) => frame(i, { aspect }));
+          const scene = composePoster(input({ layout: 'contact', ratio, samples }), measure);
+          const boxes = scene.shapes.map(bounds);
+          const margin = Math.round(Math.min(scene.width, scene.height) * 0.05);
+          const credits = scene.texts.map((t) => t.y - t.size * 0.69);
+          expect(Math.min(...boxes.map((b) => b.x))).toBe(margin);
+          expect(Math.min(...boxes.map((b) => b.y))).toBe(margin);
+          expect(Math.max(...boxes.map((b) => b.right))).toBe(scene.width - margin);
+          const bottom = Math.max(...boxes.map((b) => b.bottom));
+          expect(Math.min(...credits) - bottom).toBeLessThan(margin);
+          for (const shape of scene.shapes) {
+            if (shape.kind !== 'image') throw new Error('Expected pictures');
+            expect(Math.abs(Math.log(shape.w / shape.h / aspect))).toBeLessThan(Math.log(1.33));
+          }
+          const rows = [...new Set(boxes.map((b) => b.y))].sort((a, b) => a - b);
+          const [{ y, bottom: end }] = boxes as [ReturnType<typeof bounds>];
+          const gap = (rows[1] as number) - (rows[0] as number) - (end - y);
+          expect(gap / (end - y), `${ratio} ${n}`).toBeLessThan(0.8);
+        }
+      }
+    },
+  );
+
+  it('covers the sheet with Strata from edge to edge, with its points on their zones', () => {
+    const scene = composePoster(input({ layout: 'strata', samples: frames(120) }), measure);
+    const paths = scene.shapes.flatMap((s) => (s.kind === 'path' ? [s.d] : []));
+    // One clean edge below, where a strip of paper cuts off all the layers together.
+    const art = Math.max(...scene.zones.map((z) => (z.kind === 'box' ? z.y + z.h : 0)));
+    const strip = scene.shapes.at(-1);
+    expect(strip).toMatchObject({ kind: 'rect', x: 0, y: art, w: scene.width, fill: '#f4f3ee' });
+    for (const shape of scene.shapes.slice(0, -1)) {
+      expect(bounds(shape).bottom).toBeGreaterThan(art);
+      expect(bounds(shape).bottom).toBeLessThan(art + (strip?.kind === 'rect' ? strip.h : 0));
+    }
+    // The top layer is a plain sheet: nothing of the paper can show above it.
+    const [top] = paths as [string, ...string[]];
+    const heights = [...top.matchAll(/C\S+ (\S+) \S+ (\S+) \S+ (\S+?)(?=[CV])/g)];
+    expect(heights).toHaveLength(121);
+    expect(heights.flatMap((m) => m.slice(1)).every((y) => y === '0')).toBe(true);
+    for (const d of paths) {
+      const points = [...d.matchAll(/C\S+ \S+ \S+ \S+ (\S+) /g)].map((m) => Number(m[1]));
+      expect(d.startsWith('M0 ')).toBe(true);
+      expect(points.at(-1)).toBe(scene.width);
+      points.slice(0, -1).forEach((x, i) => {
+        expect(zoneAt(scene, x, 10)?.index).toBe(i);
+      });
+    }
+  });
+
+  it('turns single frames in Strata into slopes', () => {
+    const [red, blue] = [[200, 30, 30] as const, [30, 60, 200] as const];
+    const samples = Array.from({ length: 120 }, (_, i) =>
+      frame(i, { palette: [{ rgb: i === 60 ? red : blue, share: 1 }] }),
+    );
+    const scene = composePoster(input({ layout: 'strata', samples }), measure);
+    const boxes = scene.shapes.slice(0, -1).map(bounds);
+    const layer = Math.max(...boxes.map((b) => b.bottom - b.y));
+    const peak = scene.shapes[1]?.kind === 'path' ? scene.shapes[1].d : '';
+    const ys = [...peak.matchAll(/C\S+ \S+ \S+ \S+ \S+ (\S+?)(?=[CV])/g)].map((m) => Number(m[1]));
+    const lift = Math.max(...ys) - Math.min(...ys);
+    expect(lift).toBeGreaterThan(layer * 0.05);
+    expect(lift).toBeLessThan(layer * 0.25);
+  });
+
+  it('draws no slivers in Scenes: neither short scenes nor stray colors', () => {
+    const palette = (main: Rgb) => [
+      { rgb: main, share: 0.97 },
+      { rgb: [250, 20, 200] as const, share: 0.03 },
+    ];
+    const flat = (rgb: Rgb) => ({ average: rgb, dominant: rgb, palette: palette(rgb) });
+    const cuts: Rgb[] = [
+      [240, 240, 240],
+      [10, 10, 10],
+      [200, 30, 30],
+    ];
+    const samples = Array.from({ length: 72 }, (_, i) => frame(i, flat(cuts[i] ?? [30, 60, 200])));
+    const { shapes, width } = composePoster(input({ layout: 'scenes', samples }), measure);
+    for (const shape of shapes) {
+      if (shape.kind !== 'rect') throw new Error('Expected blocks');
+      expect(shape.w).toBeGreaterThan(width * 0.03);
+      expect(shape.fill).not.toBe('#fa14c8');
+    }
+  });
+
+  it('sets the caption beside the art only where a title has room there', () => {
+    const isBeside = (over: Partial<PosterInput>) => {
+      const scene = composePoster(input(over), measure);
+      const boxes = scene.shapes.map(bounds);
+      const left = Math.min(...boxes.map((b) => b.x));
+      return left > 2 * (scene.width - Math.max(...boxes.map((b) => b.right)));
+    };
+    expect(isBeside({ layout: 'rows', ratio: '16:9' })).toBe(true);
+    expect(isBeside({ layout: 'rows', ratio: '4:3' })).toBe(false);
+    expect(isBeside({ layout: 'rows', ratio: '1:1' })).toBe(false);
+    expect(isBeside({ layout: 'rings', ratio: '4:3' })).toBe(true);
+    for (const layout of ['rows', 'rings'] as const) {
+      expect(isBeside({ layout, ratio: '16:9', title: '' })).toBe(false);
+    }
+    // One word too long for the column at any readable size.
+    const title = 'Supercalifragilisticexpialidocious';
+    expect(isBeside({ layout: 'rows', ratio: '16:9', title })).toBe(false);
+  });
+
+  it('starts the ink of every title line at the margin', () => {
+    const margin = Math.round(2250 * 0.05);
+    for (const layout of ['barcode', 'rings'] as const) {
+      const { texts } = composePoster(input({ layout, title: 'Blue Low Tide' }), measure);
+      const titles = texts.filter((t) => t.font === 'title');
+      expect(titles.length).toBeGreaterThan(0);
+      for (const t of titles) {
+        expect(t.x + measure.bearing(t.text, 'title', t.size)).toBeCloseTo(margin, 5);
+      }
+      expect(titles[0]?.x).toBeLessThan(margin);
     }
   });
 
@@ -321,14 +451,41 @@ describe('paper', () => {
 describe('titles and ink', () => {
   it('shrinks, wraps and finally truncates', () => {
     const box = { w: 400, h: 220 };
-    expect(fitTitle('Dune', box, 100, 40, measure)).toEqual({ lines: ['Dune'], size: 100 });
+    const dune = fitTitle('Dune', box, 100, 40, measure);
+    expect(dune).toEqual({ lines: ['Dune'], size: 100, whole: true });
     expect(fitTitle('Low Light Ferry', box, 100, 40, measure).lines.length).toBeGreaterThan(1);
     const long = fitTitle(LONG_TITLE.repeat(4), box, 100, 40, measure);
-    expect(long.size).toBe(40);
+    // Its longest word is a little too wide at 40, so the size gives way and not the word.
+    expect(long.size).toBeGreaterThan(38);
+    expect(long.size).toBeLessThan(40);
+    expect(long.whole).toBe(false);
     expect(long.lines.at(-1)).toMatch(/…$/);
     for (const line of long.lines) {
-      expect(measure(line, 'title', 40)).toBeLessThanOrEqual(box.w);
+      expect(measure(line, 'title', long.size)).toBeLessThanOrEqual(box.w);
     }
+  });
+
+  it('never breaks a word that fits at three quarters of the smallest size', () => {
+    const word = 'Supercalifragilistic';
+    const box = { w: word.length * 0.68 * 32, h: 220 };
+    const set = fitTitle(word, box, 100, 40, measure);
+    expect(set.lines).toEqual([word]);
+    expect(set.size).toBeCloseTo(32, 0);
+    const narrow = fitTitle(word, { ...box, w: box.w / 2 }, 100, 40, measure);
+    expect(narrow.lines.length).toBeGreaterThan(1);
+    expect(narrow.whole).toBe(false);
+  });
+
+  it('takes fewer lines over a slightly larger size, and evens the lines out', () => {
+    // Two lines fit at 100 and one line at 88.
+    const box = { w: 15 * 0.68 * 88, h: 220 };
+    expect(fitTitle('Low Light Ferry', box, 100, 40, measure).lines).toEqual(['Low Light Ferry']);
+    // The first line has room for "Lawrence of", which would leave "Arabia" alone.
+    const wide = { w: 12 * 0.68 * 100, h: 220 };
+    expect(fitTitle('Lawrence of Arabia', wide, 100, 40, measure).lines).toEqual([
+      'Lawrence',
+      'of Arabia',
+    ]);
   });
 
   it('removes control characters and collapses whitespace', () => {
@@ -362,7 +519,7 @@ describe('sceneToSvg', () => {
     const svg = (layout: Layout) => sceneToSvg(composePoster(input({ layout }), measure), '');
     expect(svg('horizon').match(/<linearGradient /g)).toHaveLength(72);
     expect(svg('horizon').match(/fill="url\(#g\d+\)"/g)).toHaveLength(72);
-    expect(svg('strata')).toMatch(/<path d="M\S+ \S+H\S+C/);
+    expect(svg('strata')).toMatch(/<path d="M\S+ \S+C/);
     expect(svg('contact').match(/<image [^>]*href="data:image\/jpeg/g)).toHaveLength(72);
   });
 

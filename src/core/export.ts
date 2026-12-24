@@ -48,10 +48,17 @@ export function createMeasure(): Measure {
   const context = document.createElement('canvas').getContext('2d');
   if (!context) throw new Error('Canvas 2D is not available in this browser.');
   context.textRendering = 'geometricPrecision';
-  return (text, font, size) => {
+  const metrics = (text: string, font: FontRole) => {
     context.font = fontOf(font);
-    return (context.measureText(text).width * size) / TYPE_SIZE;
+    return context.measureText(text);
   };
+  return Object.assign(
+    (text: string, font: FontRole, size: number) => (metrics(text, font).width * size) / TYPE_SIZE,
+    {
+      bearing: (text: string, font: FontRole, size: number) =>
+        (-metrics(text, font).actualBoundingBoxLeft * size) / TYPE_SIZE,
+    },
+  );
 }
 
 /** Draws RGBA pixels into a JPEG data URL. One canvas serves every call. */

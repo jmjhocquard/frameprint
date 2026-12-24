@@ -1,9 +1,9 @@
-import { findActs } from './acts.ts';
+import { findScenes } from './acts.ts';
 import { clusterColors, fromLab, type Lab, labDistance, mostVivid, toHex, toLab } from './color.ts';
 import type { Frame } from './film.ts';
 import { formatTime } from './sampling.ts';
 import type { Box, Measure, Scene, Shape, TextRun, Zone } from './scene.ts';
-import { CAP, cleanTitle, fitTitle, inkFor, setLines } from './type.ts';
+import { CAP, cleanTitle, type FittedTitle, fitTitle, inkFor, setLines } from './type.ts';
 
 export type Layout =
   | 'barcode'
@@ -65,7 +65,13 @@ export function paperHex(background: string, frames: readonly Frame[]): string {
 }
 
 const SCENE_COUNT = 9;
+/** Scenes shorter than this part of the film would print as slivers. */
+const SHORTEST_SCENE = 0.04;
+/** Colors that fill less of a scene than this would print as stray lines. */
+const LEAST_SHARE = 0.04;
 const STRATA_COLORS = 8;
+/** How far Strata looks to either side of a moment, as a part of the film. */
+const STRATA_BLUR = 0.022;
 const PALETTE_COLORS = 8;
 /** Over a whole film grays outweigh everything, so hue counts for more than lightness. */
 const FILM_HUE = 2.5;
@@ -80,7 +86,7 @@ export function posterFacts(
   const interval = first && second ? second.time - first.time : duration / samples.length;
   const colors: Partial<Record<Layout, string>> = {
     horizon: 'Average colors, top to bottom',
-    strata: 'Main colors by share of each frame',
+    strata: 'Main colors by share over time',
     scenes: 'Main colors by share and running time',
     squares: 'Up to four colors per frame, by area',
     contact: 'Pictures in order, left to right',
@@ -260,21 +266,30 @@ function mainColors(frames: readonly Frame[], size: number) {
   );
 }
 
+/** The index of the color that looks most like `lab`. */
+function nearest(lab: Lab, colors: readonly { lab: Lab }[]): number {
+  const distances = colors.map((c) => labDistance(lab, c.lab, FILM_HUE));
+  return distances.indexOf(Math.min(...distances));
+}
+
 const hexOf = (lab: Lab) => toHex(fromLab(lab));
 
 const n = (v: number) => Number(v.toFixed(1));
 
 /**
- * A smooth line through points in rising `xs`, as SVG curves. The slopes follow Fritsch and
- * Carlson, so the line never overshoots a point and layers cannot cross.
+ * A smooth line through points in rising `xs`, as SVG curves. Each slope is the mean of its two
+ * neighbors, capped at three times the gentler one (Fritsch and Carlson), so the line never
+ * overshoots a point.
  */
 function curve(xs: readonly number[], ys: readonly number[]): string {
   const at = (list: readonly number[], i: number) => list[i] as number;
   const rise = xs.slice(1).map((x, i) => (at(ys, i + 1) - at(ys, i)) / (x - at(xs, i)));
   const slope = ys.map((_, i) => {
-    const [before, after] = [rise[i - 1], rise[i]];
-    if (before === undefined || after === undefined || before * after <= 0) return 0;
-    return (2 * before * after) / (before + after);
+    const before = rise[i - 1] ?? rise[i] ?? 0;
+    const after = rise[i] ?? before;
+    if (before * after <= 0) return 0;
+    const gentler = Math.min(Math.abs(before), Math.abs(after));
+    return Math.sign(before) * Math.min(Math.abs(before + after) / 2, 3 * gentler);
   });
   return rise
     .map((_, i) => {
@@ -286,72 +301,111 @@ function curve(xs: readonly number[], ys: readonly number[]): string {
     .join('');
 }
 
-/** The film's main colors as layers, dark below light, each as thick as its share of the frame. */
-function strata(area: Box, samples: Samples): Art {
+/** Averages every row with its neighbors, weighted by a bell curve `sigma` rows wide. */
+function blur(rows: readonly number[][], sigma: number): number[][] {
+  const reach = Math.ceil(sigma * 3);
+  return rows.map((row, i) => {
+    const near = rows.slice(Math.max(0, i - reach), i + reach + 1);
+    const first = Math.max(0, i - reach);
+    const weights = near.map((_, k) => Math.exp(-((first + k - i) ** 2) / (2 * sigma ** 2)));
+    const total = weights.reduce((sum, w) => sum + w, 0);
+    return row.map(
+      (_, c) =>
+        near.reduce((sum, r, k) => sum + (r[c] as number) * (weights[k] as number), 0) / total,
+    );
+  });
+}
+
+/** Continues the line from `inner` through `edge` for half a step, as shares of a whole. */
+function extend(edge: readonly number[], inner: readonly number[]): number[] {
+  const row = edge.map((v, k) => Math.max(0, v + (v - (inner[k] as number)) / 2));
+  const total = row.reduce((sum, v) => sum + v, 0);
+  return row.map((v) => v / total);
+}
+
+/** The film's main colors as layers, dark below light, each as thick as its share at the time. */
+function strata(area: Box, samples: Samples, paper: string): Art {
   const boxes = stripeBoxes(area, samples.length, 'x');
   const frames = read(samples);
   const colors = mainColors(frames, STRATA_COLORS).sort((p, q) => q.lab[0] - p.lab[0]);
   if (colors.length === 0) return { shapes: [], zones: [] };
-  let shares = frames.map((frame) => {
+  const counted = frames.map((frame) => {
     const row = colors.map(() => 0);
     for (const { rgb, share } of frame.palette) {
-      const lab = toLab(rgb);
-      let home = 0;
-      colors.forEach((c, k) => {
-        const best = labDistance(lab, (colors[home] as typeof c).lab, FILM_HUE);
-        if (labDistance(lab, c.lab, FILM_HUE) < best) home = k;
-      });
+      const home = nearest(toLab(rgb), colors);
       row[home] = (row[home] as number) + share;
     }
     return row;
   });
-  // Two light passes over neighboring frames turn steps into slopes.
-  for (let pass = 0; pass < 2; pass++) {
-    const from = shares;
-    shares = from.map((row, i) =>
-      row.map((v, k) => {
-        const before = (from[i - 1] ?? row)[k] as number;
-        const after = (from[i + 1] ?? row)[k] as number;
-        return (before + 2 * v + after) / 4;
-      }),
-    );
-  }
+  // By the length of the whole film, so the shapes hold still while an import adds frames.
+  const shares = blur(counted, Math.max(1, samples.length * STRATA_BLUR));
+  const [start, end] = [shares[0] as number[], shares.at(-1) as number[]];
   const last = boxes[frames.length - 1] as Box;
-  const xs = boxes.slice(0, frames.length).map((box) => box.x + box.w / 2);
-  const heights = shares.map((row) => {
+  // Points sit in the middle of their stripes. One more at each end carries the line on.
+  const xs = [
+    area.x,
+    ...boxes.slice(0, frames.length).map((box) => box.x + box.w / 2),
+    last.x + last.w,
+  ];
+  const rows = [extend(start, shares[1] ?? start), ...shares, extend(end, shares.at(-2) ?? end)];
+  // Two edges closer than this would leave a hairline of the color between them.
+  const thin = 4;
+  const heights = rows.map((row) => {
     let above = 0;
-    return row.map((share) => {
-      const y = area.y + area.h * above;
+    return row.map((share, k) => {
+      // The top layer always starts at the edge of the sheet, or paper would show above it.
+      if (k === 0) {
+        above += share;
+        return area.y;
+      }
+      const y = area.h * above;
       above += share;
-      // Where a layer thins out, its edge ducks under the next one. Were they to share an
-      // edge, antialiasing would leave a hairline of the hidden color.
-      return Math.min(area.y + area.h, y + Math.max(0, 4 - area.h * share));
+      // Near the top an edge slides out of the sheet. Elsewhere, where a layer thins out, its
+      // edge ducks under the next one.
+      const clear = y < thin ? Math.max(0, 2 * y - thin) : y;
+      return area.y + Math.min(area.h + thin, clear + Math.max(0, thin - area.h * share));
     });
   });
   const top = (k: number) => {
     const ys = heights.map((row) => row[k] as number);
-    return `M${area.x} ${n(ys[0] as number)}H${n(xs[0] as number)}${curve(xs, ys)}H${last.x + last.w}`;
+    return `M${area.x} ${n(ys[0] as number)}${curve(xs, ys)}`;
   };
+  // Every layer runs on below the art and the next one covers it, so no seam can show. A strip
+  // of paper cuts them all off at once: at most sizes the edges of eight stacked layers fall
+  // between two pixels, and the lightest would shine through as a line.
+  const base = area.y + area.h;
+  const under = base + 8;
+  const layers = colors.map(({ lab }, k): Shape => {
+    return { kind: 'path', d: `${top(k)}V${under}H${area.x}Z`, fill: hexOf(lab) };
+  });
+  const cut = { x: area.x, y: base, w: last.x + last.w - area.x, h: 12 };
   return {
     zones: zonesOf(boxes, samples),
-    // Every layer reaches the bottom and the next one covers it, so no seam can show.
-    shapes: colors.map(({ lab }, k) => ({
-      kind: 'path',
-      d: `${top(k)}V${area.y + area.h}H${area.x}Z`,
-      fill: hexOf(lab),
-    })),
+    shapes: [...layers, { kind: 'rect', ...cut, fill: paper }],
   };
+}
+
+/** The colors that fill enough of a scene to be seen. The others count towards the nearest. */
+function visibleColors(frames: readonly Frame[]): { lab: Lab; share: number }[] {
+  const colors = mainColors(frames, 4);
+  const kept = colors.filter(({ share }) => share >= LEAST_SHARE);
+  for (const { lab, share } of colors.filter((c) => c.share < LEAST_SHARE)) {
+    const home = kept[nearest(lab, kept)] as (typeof kept)[number];
+    home.share += share;
+  }
+  return kept.sort((p, q) => q.lab[0] - p.lab[0]);
 }
 
 /** Passages that look alike, as wide as they are long, divided by the area of each color. */
 function scenes(area: Box, samples: Samples): Art {
   const frames = read(samples);
   const boxes = stripeBoxes(area, samples.length, 'x');
-  const shapes = findActs(frames, SCENE_COUNT).flatMap(({ from, to }): Shape[] => {
+  const shortest = Math.max(2, samples.length * SHORTEST_SCENE);
+  const shapes = findScenes(frames, SCENE_COUNT, shortest).flatMap(({ from, to }): Shape[] => {
     const x = (boxes[from] as Box).x;
     const last = boxes[to - 1] as Box;
     const w = last.x + last.w - x;
-    const colors = mainColors(frames.slice(from, to), 4).sort((p, q) => q.lab[0] - p.lab[0]);
+    const colors = visibleColors(frames.slice(from, to));
     const cuts = divide(
       area.y,
       area.h,
@@ -365,26 +419,52 @@ function scenes(area: Box, samples: Samples): Art {
   return { shapes, zones: zonesOf(boxes, samples) };
 }
 
+/** Pictures may lose this much of one side to fill the sheet, or the second if they must. */
+const CROPS = [1.15, 1.3] as const;
+
+/** Of the column counts that leave no empty cell, the one whose pictures fill the height best. */
+function sheetOf(area: Box, count: number, gap: number, aspect: number, crop: number) {
+  let best = { columns: 0, h: 0, spare: Number.POSITIVE_INFINITY };
+  for (let columns = 1; columns <= count; columns++) {
+    if (count % columns !== 0) continue;
+    const rows = count / columns;
+    const w = (area.w - gap * (columns - 1)) / columns;
+    const room = (area.h - gap * (rows - 1)) / rows;
+    if (room < w / aspect / crop) continue;
+    const h = Math.min(room, (w / aspect) * crop);
+    const spare = (room - h) * rows;
+    if (spare < best.spare) best = { columns, h, spare };
+  }
+  return best;
+}
+
+/** Pictures from margin to margin, in rows like strips of film with the spare height between. */
+function pictureBoxes(area: Box, count: number, gap: number, aspect: number) {
+  const [first, second] = CROPS.map((crop) => sheetOf(area, count, gap, aspect, crop)) as [
+    ReturnType<typeof sheetOf>,
+    ReturnType<typeof sheetOf>,
+  ];
+  // Gaps over half a picture high would no longer read as one sheet.
+  const isLoose = first.spare / Math.max(1, count / first.columns - 1) > first.h / 2;
+  const best = isLoose ? second : first;
+  const { columns, h } = best;
+  // Pictures too tall for any of these are cropped to the cells of a plain sheet.
+  if (columns === 0) return cells(area, count, gap, aspect);
+  const rows = count / columns;
+  const xs = edges(area.x, area.w + gap, columns);
+  const height = Math.round(h);
+  return Array.from({ length: count }, (_, index) => {
+    const { from: x, size } = span(xs, index % columns);
+    const row = Math.floor(index / columns);
+    const y = area.y + (rows > 1 ? Math.round(((area.h - height) * row) / (rows - 1)) : 0);
+    return { index, x, y, w: size - gap, h: height };
+  });
+}
+
 /** Every sampled picture, in reading order. */
 function contact(area: Box, samples: Samples, gap: number): Art {
   const aspect = samples.find((frame) => frame !== null)?.aspect ?? 16 / 9;
-  let boxes = cells(area, samples.length, gap, aspect);
-  // Pictures may lose a sliver to fill the sheet, but never more than a tenth.
-  const { w, h } = boxes[0] as Box;
-  const shape = Math.min(aspect * 1.1, Math.max(aspect / 1.1, w / h));
-  if (Math.abs(shape - w / h) > 1e-6) {
-    const columns = gridColumns(area, samples.length, aspect);
-    const width = Math.min(w, Math.floor(h * shape));
-    const height = Math.min(h, Math.floor(w / shape));
-    const left = area.x;
-    boxes = boxes.map(({ index }) => ({
-      index,
-      x: left + (index % columns) * (width + gap),
-      y: area.y + Math.floor(index / columns) * (height + gap),
-      w: width,
-      h: height,
-    }));
-  }
+  const boxes = pictureBoxes(area, samples.length, gap, aspect);
   return {
     zones: zonesOf(boxes, samples),
     shapes: boxes.flatMap(({ index, ...box }): Shape[] => {
@@ -442,9 +522,26 @@ interface Sheet {
   measure: Measure;
 }
 
+const largestTitle = (sheet: Sheet) => sheet.short * 0.088;
+const smallestTitle = (sheet: Sheet) => sheet.short * 0.034;
+
+const sizeTitle = (sheet: Sheet, box: { w: number; h: number }): FittedTitle =>
+  fitTitle(sheet.title, box, largestTitle(sheet), smallestTitle(sheet), sheet.measure);
+
+/** Sets a title so that the ink of every line, not its bearing, starts at the margin. */
+function setTitle(sheet: Sheet, { lines, size }: FittedTitle, from: 'first' | 'last'): TextRun[] {
+  const { height, margin, ink, measure } = sheet;
+  const baseline = from === 'first' ? margin + size * CAP : height - margin;
+  const type = { font: 'title' as const, size, fill: ink };
+  return setLines(lines, { x: margin, baseline, from }, type).map((run) => ({
+    ...run,
+    x: run.x - measure.bearing(run.text, 'title', size),
+  }));
+}
+
 /** The title and the credits share one last baseline and one top edge along the foot. */
 function foot(sheet: Sheet): { top: number; texts: TextRun[] } {
-  const { width, height, short, margin, ink, credits, title, facts, measure } = sheet;
+  const { width, height, margin, ink, credits, title, facts, measure } = sheet;
   const block = credits * (3 * CREDIT_LEADING + CAP);
   const baseline = height - margin;
   const top = Math.round(baseline - block);
@@ -452,33 +549,36 @@ function foot(sheet: Sheet): { top: number; texts: TextRun[] } {
   const x = title ? width - margin - widest : margin;
   const style = { font: 'credits' as const, size: credits, fill: ink };
   const texts = setLines(facts, { x, baseline, from: 'last' }, style, CREDIT_LEADING);
-  if (title) {
-    const box = { w: x - margin * 2, h: block };
-    const { lines, size } = fitTitle(title, box, short * 0.088, short * 0.034, measure);
-    const type = { font: 'title' as const, size, fill: ink };
-    texts.unshift(...setLines(lines, { x: margin, baseline, from: 'last' }, type));
-  }
+  if (title)
+    texts.unshift(...setTitle(sheet, sizeTitle(sheet, { w: x - margin * 2, h: block }), 'last'));
   return { top, texts };
 }
 
-/** A caption column at the left: the title at the top and the credits at the bottom. */
-function side(sheet: Sheet, inner: number): TextRun[] {
-  const { height, short, margin, ink, title, facts, measure } = sheet;
+/**
+ * A caption column at the left: the title at the top and the credits at the bottom. Only for a
+ * title that the column can hold; without one, or with a longer word, the foot reads better.
+ */
+function side(sheet: Sheet, inner: number, beside?: { w: number; h: number }): TextRun[] | null {
+  const { height, margin, ink, title, facts, measure } = sheet;
+  if (!title) return null;
   const base = sheet.credits;
   const widest = Math.max(...facts.map((fact) => measure(fact, 'credits', base)));
   const size = Math.min(base, (base * inner) / widest);
+  const box = { w: inner, h: height - margin * 3 - size * CREDIT_LEADING * facts.length };
+  const fitted = [sizeTitle(sheet, box), ...(beside ? [sizeTitle(sheet, beside)] : [])]
+    .filter(({ whole }) => whole)
+    .sort((a, b) => b.size - a.size)[0];
+  if (!fitted || fitted.size < smallestTitle(sheet)) return null;
   const style = { font: 'credits' as const, size, fill: ink };
-  const baseline = height - margin;
-  const texts = setLines(facts, { x: margin, baseline, from: 'last' }, style, CREDIT_LEADING);
-  if (title) {
-    const box = { w: inner, h: height - margin * 3 - size * CREDIT_LEADING * facts.length };
-    const { lines, size: big } = fitTitle(title, box, short * 0.088, short * 0.034, measure);
-    const type = { font: 'title' as const, size: big, fill: ink };
-    texts.unshift(
-      ...setLines(lines, { x: margin, baseline: margin + big * CAP, from: 'first' }, type),
-    );
-  }
-  return texts;
+  const at = { x: margin, baseline: height - margin, from: 'last' as const };
+  return [...setTitle(sheet, fitted, 'first'), ...setLines(facts, at, style, CREDIT_LEADING)];
+}
+
+/** The box above the shoulder of a disc, wider than the column beside its middle. */
+function shoulder(center: { x: number; y: number; r: number }, short: number, margin: number) {
+  const h = short * 0.17;
+  const arc = center.x - Math.sqrt(center.r ** 2 - (center.y - margin - h) ** 2);
+  return { w: arc - margin * 2, h };
 }
 
 export function composePoster(input: PosterInput, measure: Measure): Scene {
@@ -498,17 +598,20 @@ export function composePoster(input: PosterInput, measure: Measure): Scene {
     ...{ width, height, background, shapes: art.shapes, zones: art.zones },
     texts: [...texts, ...(art.texts ?? [])],
   });
-  const wide = width >= height;
 
-  if (layout === 'rows' && wide) {
+  if (layout === 'rows' && width > height * 1.5) {
     const column = Math.round(width * 0.3);
+    const caption = side(sheet, column - margin * 1.8);
     const area = { x: column, y: 0, w: width - column, h: height };
-    return finish(stripes(area, samples, method, 'y'), side(sheet, column - margin * 1.8));
+    if (caption) return finish(stripes(area, samples, method, 'y'), caption);
   }
   if (layout === 'rings' && width > height) {
     const r = height / 2 - margin;
     const center = { x: width - margin - r, y: height / 2, r };
-    return finish(rings(center, samples, method), side(sheet, width - margin * 3 - r * 2));
+    // On the widest sheets the column is roomy, and a title over the shoulder crowds the disc.
+    const above = width > height * 1.5 ? undefined : shoulder(center, short, margin);
+    const caption = side(sheet, width - margin * 3 - r * 2, above);
+    if (caption) return finish(rings(center, samples, method), caption);
   }
 
   const { top, texts } = foot(sheet);
@@ -523,7 +626,7 @@ export function composePoster(input: PosterInput, measure: Measure): Scene {
     case 'horizon':
       return finish(horizon(inset, samples), texts);
     case 'strata':
-      return finish(strata(bleed, samples), texts);
+      return finish(strata(bleed, samples, background), texts);
     case 'scenes':
       return finish(scenes(inset, samples), texts);
     case 'grid':

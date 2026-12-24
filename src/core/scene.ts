@@ -1,6 +1,11 @@
 export type FontRole = 'title' | 'credits';
-/** Returns the advance width of `text` in the same unit as `size`. */
-export type Measure = (text: string, font: FontRole, size: number) => number;
+/** Text metrics, in the same unit as `size`. */
+export interface Measure {
+  /** The advance width of `text`. */
+  (text: string, font: FontRole, size: number): number;
+  /** The empty space between the start of `text` and the ink of its first letter. */
+  bearing(text: string, font: FontRole, size: number): number;
+}
 
 export interface Box {
   x: number;

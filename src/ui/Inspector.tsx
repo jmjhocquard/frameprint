@@ -5,6 +5,7 @@ import { type ReactNode, type RefObject, useMemo, useState } from 'react';
 import { toHex } from '../core/color.ts';
 import { composePoster, type PosterInput, paperHex, usesMethod } from '../core/compose.ts';
 import { type Frame, frameHex } from '../core/film.ts';
+import type { Measure } from '../core/scene.ts';
 import type { Film } from '../state/useFilm.ts';
 import { Choice, SampleSlider, Toggle } from './controls.tsx';
 import { Icon } from './Icon.tsx';
@@ -111,13 +112,18 @@ function FramePanel({ compact, frame, look, steps, onLook }: InspectorProps) {
 
 /** At this size more samples only blur, and pictures are costly to draw. */
 const MINIATURE_SAMPLES = 24;
+/** Miniatures leave their type out, so it needs no room. */
+const NO_TYPE: Measure = Object.assign(() => 0, { bearing: () => 0 });
 
 /** Every layout, drawn from the film's own colors in the current format. */
-function LayoutPanel({ film, look, onLook }: InspectorProps) {
+function LayoutPanel({ film, look, title, onLook }: InspectorProps) {
   const { ratio, method, background } = look;
+  // Without a title some layouts place their artwork differently.
+  const named = title.trim() !== '';
   const options = useMemo(() => {
     const input: Omit<PosterInput, 'layout'> = {
-      ...{ ratio, method, samples: film.frames, duration: film.duration, title: '' },
+      ...{ ratio, method, samples: film.frames, duration: film.duration },
+      title: named ? 'T' : '',
       synthetic: false,
       background: paperHex(background, film.frames),
     };
@@ -125,7 +131,7 @@ function LayoutPanel({ film, look, onLook }: InspectorProps) {
     const few = film.frames.filter((_, i) => Math.floor(i / step) !== Math.floor((i - 1) / step));
     return LAYOUTS.map(({ value, label, description }) => {
       const samples = ['contact', 'squares', 'grid'].includes(value) ? few : film.frames;
-      const scene = composePoster({ ...input, samples, layout: value }, () => 0);
+      const scene = composePoster({ ...input, samples, layout: value }, NO_TYPE);
       return {
         value,
         label,
@@ -146,7 +152,7 @@ function LayoutPanel({ film, look, onLook }: InspectorProps) {
         ),
       };
     });
-  }, [film, ratio, method, background]);
+  }, [film, ratio, method, background, named]);
   return (
     <Choice
       legend="Layout"
