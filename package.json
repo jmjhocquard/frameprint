@@ -1,7 +1,7 @@
 {
   "name": "frameprint",
-  "version": "1.0.0",
-  "description": "Turn motion into color. A local-first cinematic color-barcode poster generator.",
+  "version": "1.1.0",
+  "description": "Turn motion into color. A local-first generator of posters from the colors of a film.",
   "private": true,
   "license": "MIT",
   "homepage": "https://jmjhocquard.github.io/frameprint/",
