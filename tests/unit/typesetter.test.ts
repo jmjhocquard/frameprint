@@ -119,6 +119,22 @@ describe('the font library', () => {
     expect(new Set(families.map(({ slug }) => slug)).size).toBe(families.length);
   });
 
+  it('is credited in full where the page and its readers find it', async () => {
+    const read = (path: string) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8');
+    // Both are written by scripts/font-credits.mjs, which has to run again when a font changes.
+    const notices = await read('public/third-party-licenses.txt');
+    const page = await read('docs/FONTS.md');
+    for (const { family, copyright, licenseFile, designer, version, sourceUrl } of families) {
+      expect(notices).toContain(`${family}\n  ${copyright}\n  OFL-1.1, fonts/${licenseFile}\n`);
+      expect(page).toContain(`| [${family}](${sourceUrl}) |`);
+      expect(page).toContain(`| ${designer} | ${version} |`);
+    }
+    // The wrapper around HarfBuzz names only its own authors.
+    for (const part of ['HarfBuzz', 'Unicode data in HarfBuzz', 'Brotli decoder']) {
+      expect(notices).toContain(`\n== ${part} ==\n`);
+    }
+  });
+
   it('comes with the license of each family, which allows passing it on', async () => {
     for (const { slug, license, licenseFile, copyright, designer, foundry } of families) {
       const data = await readFile(new URL(licenseFile, root));
