@@ -107,6 +107,8 @@ export interface Shown {
 export interface ScanOptions {
   /** Measure black bars as part of the picture instead of leaving them out. */
   keepBars: boolean;
+  /** What an earlier scan of the film found, so that later readings show the same part of it. */
+  crop?: Region | null;
   onFrame: (frame: Frame, index: number) => void;
 }
 
@@ -124,13 +126,13 @@ export async function scanFrames(
   size: Size,
   times: readonly number[],
   decode: (times: readonly number[]) => AsyncIterable<Shown>,
-  { keepBars, onFrame }: ScanOptions,
+  { keepBars, crop: known, onFrame }: ScanOptions,
 ): Promise<Scanned> {
   const easel = new Easel(size);
   const { width, height } = easel;
   try {
-    let crop: Region | null = null;
-    if (!keepBars) {
+    let crop: Region | null = known ?? null;
+    if (!keepBars && known === undefined) {
       const lit: (Region | null)[] = [];
       const step = Math.max(1, times.length / PROBES);
       const probes = times.filter((_, i) => Math.floor(i / step) !== Math.floor((i - 1) / step));
@@ -148,7 +150,7 @@ export async function scanFrames(
       let isWhole = true;
       for await (const { time, paint } of decode(times)) {
         const data = easel.read(paint);
-        if (crop && !holds(crop, litRegion(data, width, height))) {
+        if (crop && !known && !holds(crop, litRegion(data, width, height))) {
           // Something is shown where the bars were, so they are part of the picture after all.
           isWhole = false;
           break;

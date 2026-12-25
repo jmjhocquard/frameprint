@@ -76,11 +76,13 @@ export interface TypeBook {
 }
 
 /** Tried in this order for letters that the chosen font does not have. */
-export const FALLBACKS = ['archivo', 'ibm-plex-sans', 'cairo'] as const;
+export const FALLBACKS = [
+  ...['archivo', 'ibm-plex-sans', 'cairo', 'frank-ruhl-libre', 'kanit', 'eczar'],
+] as const;
 
 /**
- * The type of one poster. Lines are remembered, because every change of a poster asks for the same
- * ones again. `loaded` counts the fonts, so that nothing stale is kept when another one arrives.
+ * Lines are remembered, because every change of a poster asks for the same ones again. That holds
+ * for the fonts that are there now: once another one has been added, a new book is needed.
  */
 export function typeBook(
   typesetter: Typesetter,

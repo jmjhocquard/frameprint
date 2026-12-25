@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import { defaultDoc, type PosterDoc } from '../../src/doc/document.ts';
+import { elementOf, setField, setIn, setPlaces, setStyle } from '../../src/doc/edit.ts';
+import {
+  applyParts,
+  LOOKS,
+  PAIRINGS,
+  PARTS,
+  type Preset,
+  partsOf,
+  presetFile,
+  readPresetFile,
+} from '../../src/doc/presets.ts';
+import { readDoc } from '../../src/doc/validate.ts';
+import { COMPOSITIONS, compositionOf } from '../../src/poster/compositions/index.ts';
+import { paramOf } from '../../src/poster/compositions/kit.ts';
+import { SCHEMES } from '../../src/poster/schemes.ts';
+import fonts from '../../src/type/fonts.json' with { type: 'json' };
+
+const slugs = new Set(fonts.map(({ slug }) => slug));
+const place = { x: 0.1, y: 0.1, w: 0.5, h: 0.2 };
+const doc: PosterDoc = [
+  setField('director', 'A. Person'),
+  setPlaces([{ id: 'title', place }]),
+  setIn('palette', { fixed: [null, '#ff0000'] }),
+  setIn('format', { width: 210, height: 297 }),
+].reduce((d, change) => change(d), defaultDoc('Night Ferry'));
+
+describe('curated looks', () => {
+  it.each(LOOKS.map((look) => [look.name, look] as const))(
+    '%s uses only what exists',
+    (_, look) => {
+      const { art, type, layout } = look.parts;
+      expect(COMPOSITIONS.map(({ id }) => id)).toContain(art?.composition);
+      const { controls } = compositionOf(art?.composition ?? '');
+      for (const [id, value] of Object.entries(art?.params ?? {})) {
+        const control = controls.find((c) => c.id === id);
+        expect(control, id).toBeDefined();
+        if (control) expect(paramOf(control, { [id]: value })).toBe(value);
+      }
+      expect(SCHEMES.map(({ id }) => id)).toContain(layout?.scheme);
+      expect(slugs).toContain(type?.display.font);
+      expect(slugs).toContain(type?.text.font);
+      const next = applyParts(doc, look.parts);
+      expect(readDoc(JSON.parse(JSON.stringify(next)))).toEqual(next);
+    },
+  );
+
+  it('are different from each other', () => {
+    const of = (pick: (look: Preset) => unknown) => new Set(LOOKS.map(pick)).size;
+    expect(of(({ id }) => id)).toBe(LOOKS.length);
+    expect(of(({ parts }) => parts.art?.composition)).toBe(LOOKS.length);
+    expect(of(({ note }) => note)).toBe(LOOKS.length);
+  });
+  it('have pairings whose fonts are there', () => {
+    expect(PAIRINGS).toHaveLength(19);
+    for (const { type } of PAIRINGS) {
+      expect(slugs).toContain(type.display.font);
+      expect(slugs).toContain(type.text.font);
+    }
+  });
+});
+
+describe('applying a preset', () => {
+  const look = LOOKS[4] as Preset;
+  it('leaves words, format, locked colors and places alone', () => {
+    const next = applyParts(doc, look.parts);
+    expect(next.fields).toBe(doc.fields);
+    expect(next.format).toBe(doc.format);
+    expect(next.selection).toBe(doc.selection);
+    expect(next.palette.fixed).toEqual([null, '#ff0000']);
+    expect(elementOf(next, 'title')?.place).toEqual(place);
+  });
+  it.each(PARTS)('changes only the part %s if that is asked for', (part) => {
+    const next = applyParts(doc, look.parts, [part]);
+    const own = partsOf(next);
+    const before = partsOf(doc);
+    for (const other of PARTS) {
+      expect(own[other]).toEqual(
+        other === part ? partsOf(applyParts(doc, look.parts))[part] : before[other],
+      );
+    }
+  });
+  it('gives the same design again', () => {
+    const styled = setStyle('title', { size: 0.2 })(doc);
+    const saved = partsOf(styled);
+    const back = applyParts(applyParts(styled, look.parts), saved);
+    expect(partsOf(back)).toEqual(saved);
+  });
+});
+
+describe('preset files', () => {
+  it('come back as they were', async () => {
+    const presets = LOOKS.map(({ id, name, parts }) => ({ id, name, parts }));
+    const read = readPresetFile(await presetFile(presets).text());
+    expect(read).toEqual(presets.map(({ name, parts }) => ({ name, parts })));
+  });
+  const wrap = (presets: unknown, over = {}) =>
+    JSON.stringify({ type: 'frameprint-presets', version: 1, presets, ...over });
+  it.each([
+    ['no JSON', 'hello'],
+    ['something else', '{"type":"other"}'],
+    ['a newer version', wrap([], { version: 2 })],
+    ['an empty design', wrap([{ name: 'a', parts: {} }])],
+    ['a wrong value', wrap([{ name: 'a', parts: { layout: { scheme: 'foot', margin: 9 } } }])],
+    [
+      'a name that is a trap',
+      wrap([{ name: 'a', parts: JSON.parse('{"art":{"composition":"__proto__"}}') }]),
+    ],
+    ['too many', wrap(Array.from({ length: 201 }, () => ({})))],
+  ])('are refused with %s', (_, source) => {
+    expect(() => readPresetFile(source)).toThrow();
+  });
+});

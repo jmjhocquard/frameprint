@@ -88,9 +88,32 @@ function spread(pool: readonly number[], count: number, weigh: (i: number) => nu
   return [...taken].map((k) => pool[k] as number);
 }
 
-/** Shares `count` out in proportion to `sizes`, at least one each and never more than there are. */
-export function apportion(sizes: readonly number[], count: number): number[] {
+/**
+ * How much of the film each moment stands for, as a multiple of the usual distance between two.
+ * Moments that were read later, close together, count for less, or they would crowd out the rest.
+ */
+export function timeWeights(frames: readonly Frame[]): number[] {
+  const times = frames.map(({ time }) => time);
+  const gaps = times.slice(1).map((time, i) => time - (times[i] as number));
+  const usual = gaps.toSorted((a, b) => a - b)[gaps.length >> 1];
+  if (!usual) return times.map(() => 1);
+  return times.map((_, i) => {
+    const [before, after] = [gaps[i - 1] ?? gaps[i], gaps[i] ?? gaps[i - 1]] as [number, number];
+    // Rounded, so that an even scan gives exactly even weights.
+    return Math.max(0.001, Math.round(((before + after) / 2 / usual) * 1000) / 1000);
+  });
+}
+
+/**
+ * Shares `count` out in proportion to `weights`, at least one each and never more than there are.
+ */
+export function apportion(
+  sizes: readonly number[],
+  count: number,
+  weights: readonly number[] = sizes,
+): number[] {
   const total = sizes.reduce((sum, size) => sum + size, 0);
+  const weight = weights.reduce((sum, w) => sum + w, 0);
   const wanted = Math.min(count, total);
   const shares = sizes.map((size): number => (size > 0 ? 1 : 0));
   let given = shares.reduce((sum, share) => sum + share, 0);
@@ -99,7 +122,7 @@ export function apportion(sizes: readonly number[], count: number): number[] {
     let most = Number.NEGATIVE_INFINITY;
     sizes.forEach((size, i) => {
       const share = shares[i] as number;
-      const need = (size / total) * wanted - share;
+      const need = ((weights[i] as number) / weight) * wanted - share;
       if (share < size && need > most) [neediest, most] = [i, need];
     });
     shares[neediest] = (shares[neediest] as number) + 1;
@@ -108,8 +131,8 @@ export function apportion(sizes: readonly number[], count: number): number[] {
   // More scenes than samples: the longest ones are kept.
   while (given > wanted) {
     let shortest = -1;
-    sizes.forEach((size, i) => {
-      if (shares[i] && (shortest < 0 || size < (sizes[shortest] as number))) shortest = i;
+    weights.forEach((length, i) => {
+      if (shares[i] && (shortest < 0 || length < (weights[shortest] as number))) shortest = i;
     });
     shares[shortest] = 0;
     given--;
@@ -156,6 +179,8 @@ export interface Scan {
  */
 export function select({ frames, traits, scenes }: Scan, selection: Selection): number[] {
   const { mode, from, to, skipDark, skipFlat, skipRepeats } = selection;
+  const weights = timeWeights(frames);
+  const weightOf = (i: number) => weights[i] as number;
   const indexesOf = (times: readonly number[]) =>
     times.map((time) => indexAt(frames, time)).filter((i) => i >= 0);
   const excluded = new Set(indexesOf(selection.excluded));
@@ -187,7 +212,7 @@ export function select({ frames, traits, scenes }: Scan, selection: Selection): 
     if (count === 0) return [];
     switch (way) {
       case 'even':
-        return spread(pool, count, () => 1);
+        return spread(pool, count, weightOf);
       case 'change': {
         // Without a floor, a film that never cuts would leave its quiet parts out altogether.
         const mean = pool.reduce((sum, i) => sum + (traits[i] as Trait).change, 0) / pool.length;
@@ -200,8 +225,9 @@ export function select({ frames, traits, scenes }: Scan, selection: Selection): 
         const shares = apportion(
           parts.map((part) => part.length),
           count,
+          parts.map((part) => part.reduce((sum, i) => sum + weightOf(i), 0)),
         );
-        return parts.flatMap((part, k) => spread(part, shares[k] as number, () => 1));
+        return parts.flatMap((part, k) => spread(part, shares[k] as number, weightOf));
       }
     }
   }

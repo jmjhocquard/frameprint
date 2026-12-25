@@ -1,6 +1,6 @@
 # Architecture (v2, in development)
 
-Status on 2026-12-25: the engine (`src/engine`), the selection (`src/core/scan.ts`, `selection.ts`), the poster document (`src/doc`), the typesetter with its fonts (`src/type`), the renderer (`src/poster`) and the writers for files (`src/export`) exist. The interface is still that of v1.1; it reads films through the new engine, but does not use the new renderer or writers yet. The editor and the storage are decided but not built. Points marked "gate" have to be proven by a test before anything is built on them.
+Status on 2026-12-25: the engine (`src/engine`), the selection (`src/core/scan.ts`, `selection.ts`), the poster document (`src/doc`), the typesetter with its fonts (`src/type`), the renderer (`src/poster`) and the writers for files (`src/export`) exist. The interface is still that of v1.1; it reads films through the new engine, but does not use the new renderer or writers yet. A store with undo, the storage of projects and the first part of the editor (`src/state`, `src/editor`, `src/app`) are written and partly covered by unit tests. They have not run in a browser, and the app does not start them yet. Points marked "gate" have to be proven by a test before anything is built on them.
 
 ## The path of a film
 
@@ -21,7 +21,7 @@ Pure modules live in `src/core` and know nothing of React or the DOM. State live
 
 ## Scan and selection
 
-- An import makes one scan: up to 240 moments by default, never more than the film has frames. Each has its true time, a small picture, its colors, a 16 by 9 color grid, light and flags (dark, flat, fade, near-duplicate).
+- An import makes one scan: up to 240 moments by default, never more than the film has frames. Moments near a chosen place can be read later, up to 600 in all; an even selection weighs moments by the time they stand for, so these do not crowd out the rest. Each has its true time, a small picture, its colors, a 16 by 9 color grid, light and flags (dark, flat, fade, near-duplicate).
 - Sampling modes (even, scenes, change, color, manual), the count, in and out points, exclusions, replacements and order only select from the scan. They need no decoding, so they are immediate and can be previewed.
 - If samples are more than four seconds apart, a key frame near the moment may stand in for it. The true time is stored either way.
 - Large pictures are read again from the file at full size when a composition needs them; without the file the small picture is used, and the interface says so.

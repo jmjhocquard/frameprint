@@ -16,110 +16,27 @@ import {
   type Voice,
 } from './document.ts';
 import { DPI, formatProblem, MAX_BLEED, type Unit } from './format.ts';
+import {
+  bool,
+  DocError,
+  dictionary,
+  type Fields,
+  list,
+  num,
+  oneOf,
+  orNull,
+  partial,
+  pattern,
+  type Read,
+  record,
+  shape,
+  text,
+} from './read.ts';
+
+export { DocError } from './read.ts';
 
 /** Limits on files that are opened, which may be damaged or made to do harm. */
 export const LIMITS = { elements: 200, text: 4000, times: 1000, fixed: 24, params: 40 } as const;
-
-export class DocError extends Error {
-  /** Where in the document the problem is, such as `elements[3].opacity`. */
-  readonly path: string;
-  constructor(path: string, problem: string) {
-    super(`${path || 'The document'} ${problem}`);
-    this.name = 'DocError';
-    this.path = path;
-  }
-}
-
-type Read<T> = (value: unknown, path: string) => T;
-type Fields = Record<string, unknown>;
-
-const record: Read<Fields> = (value, path) => {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new DocError(path, 'is not an object.');
-  }
-  return value as Fields;
-};
-const num =
-  (min: number, max: number): Read<number> =>
-  (value, path) => {
-    if (typeof value !== 'number' || !Number.isFinite(value)) {
-      throw new DocError(path, 'is not a number.');
-    }
-    if (value < min || value > max) throw new DocError(path, `is not from ${min} to ${max}.`);
-    return value;
-  };
-const bool: Read<boolean> = (value, path) => {
-  if (typeof value !== 'boolean') throw new DocError(path, 'is not true or false.');
-  return value;
-};
-const text =
-  (max: number): Read<string> =>
-  (value, path) => {
-    if (typeof value !== 'string') throw new DocError(path, 'is not text.');
-    if (value.length > max) throw new DocError(path, `is longer than ${max} characters.`);
-    // Control characters are not allowed in the SVG and PDF files that this text ends up in.
-    return value.replace(/[^\P{Cc}\n\t]|\p{Cs}|[\uFFFE\uFFFF]/gu, '');
-  };
-const pattern =
-  (form: RegExp, what: string): Read<string> =>
-  (value, path) => {
-    if (typeof value !== 'string' || !form.test(value)) throw new DocError(path, `is not ${what}.`);
-    return value;
-  };
-const oneOf =
-  <T extends string>(...allowed: readonly T[]): Read<T> =>
-  (value, path) => {
-    if (!allowed.includes(value as T)) {
-      throw new DocError(path, `is not one of ${allowed.join(', ')}.`);
-    }
-    return value as T;
-  };
-const list =
-  <T>(read: Read<T>, max: number): Read<T[]> =>
-  (value, path) => {
-    if (!Array.isArray(value)) throw new DocError(path, 'is not a list.');
-    if (value.length > max) throw new DocError(path, `has more than ${max} entries.`);
-    return value.map((entry, i) => read(entry, `${path}[${i}]`));
-  };
-const orNull =
-  <T>(read: Read<T>): Read<T | null> =>
-  (value, path) =>
-    value === null ? null : read(value, path);
-/** Reads exactly the named fields. Others are left behind, so nothing unknown gets in. */
-const shape =
-  <T extends object>(fields: { [K in keyof T]-?: Read<T[K]> }): Read<T> =>
-  (value, path) => {
-    const source = record(value, path);
-    const entries = Object.entries(fields) as [string, Read<unknown>][];
-    return Object.fromEntries(
-      entries.map(([key, read]) => [key, read(source[key], path ? `${path}.${key}` : key)]),
-    ) as T;
-  };
-/** The same for objects that name only some of their fields. */
-const partial =
-  <T extends object>(fields: { [K in keyof T]-?: Read<T[K]> }): Read<Partial<T>> =>
-  (value, path) => {
-    const source = record(value, path);
-    const entries = Object.entries(fields) as [string, Read<unknown>][];
-    return Object.fromEntries(
-      entries
-        .filter(([key]) => Object.hasOwn(source, key))
-        .map(([key, read]) => [key, read(source[key], `${path}.${key}`)]),
-    ) as Partial<T>;
-  };
-const dictionary =
-  <T>(key: RegExp, read: Read<T>, max: number): Read<Record<string, T>> =>
-  (value, path) => {
-    const entries = Object.entries(record(value, path));
-    if (entries.length > max) throw new DocError(path, `has more than ${max} entries.`);
-    return Object.fromEntries(
-      entries.map(([name, entry]) => {
-        // This also keeps out `__proto__`, which starts with neither a letter nor a digit.
-        if (!key.test(name)) throw new DocError(path, 'has a name that is not allowed.');
-        return [name, read(entry, `${path}.${name}`)];
-      }),
-    );
-  };
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const hex = pattern(HEX, 'a color such as #1b1b1c');
@@ -233,53 +150,64 @@ const param: Read<Param> = (value, path) => {
   return text(64)(value, path);
 };
 
+/** The parts of a document that presets can hold by themselves. */
+export const readFormat: Read<PosterDoc['format']> = (value, path) => {
+  const format = shape<PosterDoc['format']>({
+    width: num(0.01, 1e5),
+    height: num(0.01, 1e5),
+    unit: oneOf<Unit>('px', 'mm', 'in'),
+    dpi: num(DPI.min, DPI.max),
+    bleed: num(0, MAX_BLEED),
+  })(value, path);
+  const problem = formatProblem(format);
+  if (problem) throw new DocError(path, `cannot be used. ${problem}`);
+  return format;
+};
+export const readPaper = pattern(/^(#[0-9a-f]{6}|film-light|film-dark)$/i, 'a paper');
+export const readPalette = shape<PosterDoc['palette']>({
+  size: (value, path) => Math.round(num(2, 16)(value, path)),
+  hueWeight: num(1, 6),
+  lightness: num(-0.5, 0.5),
+  saturation: num(0, 3),
+  contrast: num(0.2, 3),
+  merge: num(0, 0.3),
+  skipDark: bool,
+  skipLight: bool,
+  order: oneOf('light', 'hue', 'share', 'time', 'custom'),
+  fixed: list(orNull(hex), LIMITS.fixed),
+  snap: bool,
+  variant: (value, path) => Math.round(num(0, 999)(value, path)),
+});
+export const readParams = dictionary(/^[a-z]\w*$/i, param, LIMITS.params);
+export const readName = name;
+export const readMethod = oneOf(...METHODS);
+export const readLayout = shape<PosterDoc['layout']>({
+  scheme: name,
+  margin: num(0, 0.3),
+  gap: num(0, 0.3),
+  artShare: num(0.1, 1),
+  fullBleed: bool,
+  labels: bool,
+});
+export const readType = shape<PosterDoc['type']>({ display: voice, text: voice });
+export const readStyle = partial<TextStyle>(styleFields);
+
 const current: Read<PosterDoc> = shape<PosterDoc>({
   version: (value, path) => {
     if (value !== DOC_VERSION) throw new DocError(path, 'is not a version this app knows.');
     return DOC_VERSION;
   },
-  format: (value, path) => {
-    const format = shape<PosterDoc['format']>({
-      width: num(0.01, 1e5),
-      height: num(0.01, 1e5),
-      unit: oneOf<Unit>('px', 'mm', 'in'),
-      dpi: num(DPI.min, DPI.max),
-      bleed: num(0, MAX_BLEED),
-    })(value, path);
-    const problem = formatProblem(format);
-    if (problem) throw new DocError(path, `cannot be used. ${problem}`);
-    return format;
-  },
-  paper: pattern(/^(#[0-9a-f]{6}|film-light|film-dark)$/i, 'a paper'),
+  format: readFormat,
+  paper: readPaper,
   selection,
-  palette: shape<PosterDoc['palette']>({
-    size: (value, path) => Math.round(num(2, 16)(value, path)),
-    hueWeight: num(1, 6),
-    lightness: num(-0.5, 0.5),
-    saturation: num(0, 3),
-    contrast: num(0.2, 3),
-    merge: num(0, 0.3),
-    skipDark: bool,
-    skipLight: bool,
-    order: oneOf('light', 'hue', 'share', 'time', 'custom'),
-    fixed: list(orNull(hex), LIMITS.fixed),
-    snap: bool,
-    variant: (value, path) => Math.round(num(0, 999)(value, path)),
-  }),
+  palette: readPalette,
   art: shape<Art>({
     composition: name,
-    method: oneOf(...METHODS),
-    params: dictionary(/^[a-z][a-z0-9-]*$/i, dictionary(/^[a-z]\w*$/i, param, LIMITS.params), 100),
+    method: readMethod,
+    params: dictionary(/^[a-z][a-z0-9-]*$/i, readParams, 100),
   }),
-  layout: shape<PosterDoc['layout']>({
-    scheme: name,
-    margin: num(0, 0.3),
-    gap: num(0, 0.3),
-    artShare: num(0.1, 1),
-    fullBleed: bool,
-    labels: bool,
-  }),
-  type: shape<PosterDoc['type']>({ display: voice, text: voice }),
+  layout: readLayout,
+  type: readType,
   fields: shape<FilmFields>(
     Object.fromEntries(FIELDS.map((field) => [field, text(LIMITS.text)])) as Record<
       (typeof FIELDS)[number],
@@ -316,6 +244,7 @@ function fromVersion1(source: Fields): PosterDoc {
   const [width, height] = V1_RATIOS[
     oneOf(...Object.keys(V1_RATIOS))(source.ratio, 'ratio')
   ] as readonly [number, number];
+  const layout = oneOf(...V1_LAYOUTS)(source.layout, 'layout');
   return {
     ...doc,
     format: { width, height, unit: 'px', dpi: 300, bleed: 0 },
@@ -324,8 +253,10 @@ function fromVersion1(source: Fields): PosterDoc {
     palette: DEFAULT_PALETTE,
     art: {
       ...doc.art,
-      composition: oneOf(...V1_LAYOUTS)(source.layout, 'layout'),
+      // Rows were barcodes lying down, and are now a setting of them.
+      composition: layout === 'rows' ? 'barcode' : layout,
       method: source.method as Method,
+      params: layout === 'rows' ? { barcode: { axis: 'y' } } : {},
     },
     fields: { ...emptyFields(), title: doc.fields.title },
   };

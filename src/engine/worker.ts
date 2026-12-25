@@ -174,9 +174,10 @@ async function answer(request: Request): Promise<unknown> {
     case 'at':
       return Promise.all(request.args.times.map(momentAt));
     case 'scan': {
-      const { times, keepBars } = request.args;
+      const { times, keepBars, crop: known } = request.args;
       const { crop } = await scanFrames(opened().info, times, decode, {
         keepBars,
+        ...(known !== undefined && { crop: known }),
         onFrame: (frame, index) => post({ id: request.id, kind: 'frame', frame, index }),
       });
       return { crop };

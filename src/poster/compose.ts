@@ -382,6 +382,7 @@ export function compose(doc: PosterDoc, film: Film, book: TypeBook): Composed {
       ...frameOf(element, box),
       size: block.size / short,
       overflows: block.overflows,
+      ...{ align, turn },
     };
     if (turn === 'none') return { ...layer, nodes: paintBlock(block, box, align, color, quiet) };
     // Set lying down around the origin, then stood up into the box.

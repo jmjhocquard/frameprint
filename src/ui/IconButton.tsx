@@ -8,7 +8,7 @@ interface IconButtonProps extends Omit<ComponentProps<typeof Button>, 'aria-labe
   /** Shown after the label, for example "Ctrl+Z". */
   shortcut?: string;
   /** Where the tooltip opens if there is room. */
-  side?: 'bottom' | 'left';
+  side?: 'bottom' | 'left' | 'top';
   children: ReactNode;
 }
 

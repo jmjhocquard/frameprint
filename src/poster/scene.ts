@@ -40,6 +40,9 @@ export interface Layer {
   nodes: readonly Node[];
   /** Type size as a part of the short side, for a layer of text. */
   size?: number;
+  /** How the layout has set the text, so that it can stay that way when it is moved by hand. */
+  align?: 'left' | 'center' | 'right';
+  turn?: 'none' | 'up' | 'down';
   /** Set if the text is larger than the place it was given. */
   overflows?: boolean;
 }

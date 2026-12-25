@@ -1,0 +1,65 @@
+import { useSyncExternalStore } from 'react';
+
+/** A value outside of React that components can follow. It is about the view, never the poster. */
+export interface Atom<T> {
+  get(): T;
+  set(value: T): void;
+  subscribe(listener: () => void): () => void;
+}
+export function atom<T>(value: T): Atom<T> {
+  let current = value;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => current,
+    set(next) {
+      if (Object.is(next, current)) return;
+      current = next;
+      for (const listener of listeners) listener();
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
+export const useAtom = <T>(source: Atom<T>): T =>
+  useSyncExternalStore(source.subscribe, source.get);
+
+export const PANELS = ['looks', 'artwork', 'color', 'type', 'layout', 'words', 'layers'] as const;
+export type PanelId = (typeof PANELS)[number];
+/** On phones the timeline and the selected element are panels too. */
+export type ViewId = PanelId | 'film' | 'selected';
+
+/** The open panel, or `null` if the poster has all the room. */
+export const openPanel = atom<ViewId | null>('looks');
+/** The poster alone, without any tools. */
+export const isPreview = atom(false);
+/** The time of the moment under the pointer, on the poster or in the timeline. */
+export const hoverTime = atom<number | null>(null);
+export const dialog = atom<'export' | 'projects' | 'shortcuts' | null>(null);
+
+export interface Guides {
+  margins: boolean;
+  thirds: boolean;
+  columns: boolean;
+  snap: boolean;
+}
+export const guides = atom<Guides>({ margins: false, thirds: false, columns: false, snap: true });
+
+/** What the stage can be asked for from anywhere, such as the keyboard. */
+export const zoomRequest = atom<{ to: 'fit' | 'in' | 'out' | 'actual'; id: number }>({
+  ...{ to: 'fit', id: 0 },
+});
+export const askZoom = (to: 'fit' | 'in' | 'out' | 'actual') =>
+  zoomRequest.set({ to, id: zoomRequest.get().id + 1 });
+
+/** Puts the cursor into the field for a text of the film, once its panel is there. */
+export function editField(field: string) {
+  openPanel.set('words');
+  isPreview.set(false);
+  requestAnimationFrame(() => {
+    const input = document.querySelector<HTMLInputElement>(`[data-field="${CSS.escape(field)}"]`);
+    input?.focus();
+    input?.select();
+  });
+}

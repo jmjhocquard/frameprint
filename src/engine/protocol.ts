@@ -37,7 +37,7 @@ export interface Requests {
   /** The frames on screen at the given times. */
   at: { args: { times: number[] }; result: Moment[] };
   scan: {
-    args: { times: number[]; keepBars: boolean };
+    args: { times: number[]; keepBars: boolean; crop?: Region | null };
     result: { crop: Region | null };
   };
   still: { args: { time: number; crop: Region | null; side: number }; result: string };

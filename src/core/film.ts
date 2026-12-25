@@ -13,7 +13,8 @@ export interface Frame extends FrameColor {
 /** Turns RGBA pixels into a picture URL. Only a browser can do this, so tests pass their own. */
 export type Encode = (data: Uint8ClampedArray, width: number, height: number) => string;
 
-function drawSample(time: number, encode: Encode): Frame {
+/** One moment of the demo, drawn and measured like a frame of a video. */
+export function drawSample(time: number, encode: Encode): Frame {
   const data = drawDemoFrame(time, DEMO_WIDTH, DEMO_HEIGHT);
   const picture = encode(data, DEMO_WIDTH, DEMO_HEIGHT);
   const aspect = DEMO_WIDTH / DEMO_HEIGHT;

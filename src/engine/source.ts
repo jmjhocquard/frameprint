@@ -170,7 +170,8 @@ export class FilmSource {
     moments: readonly Moment[],
     options: ScanOptions & { signal: AbortSignal },
   ): Promise<Scanned> {
-    const { signal, keepBars, onFrame } = options;
+    const { signal, keepBars, onFrame, crop: known } = options;
+    const own = known !== undefined && { crop: known };
     if (!this.reader) {
       const frames: Frame[] = [];
       const times = moments.map(({ start }) => start);
@@ -182,7 +183,7 @@ export class FilmSource {
           onFrame(frame, index);
         };
         const client = this.client as WorkerClient;
-        const { crop } = await client.call('scan', { times, keepBars }, signal, collect);
+        const { crop } = await client.call('scan', { times, keepBars, ...own }, signal, collect);
         return { frames, crop };
       } catch (error) {
         signal.throwIfAborted();
@@ -205,7 +206,7 @@ export class FilmSource {
           times.map((time) => byTime.get(time) as Moment),
           signal,
         ),
-      { keepBars, onFrame },
+      { keepBars, onFrame, ...own },
     );
   }
 
