@@ -27,6 +27,8 @@
   "dependencies": {
     "@base-ui/react": "1.10.0",
     "@fontsource-variable/archivo": "5.3.1",
+    "brotli": "2.2.0",
+    "harfbuzzjs": "1.6.4",
     "mediabunny": "1.66.8",
     "react": "19.3.1",
     "react-dom": "19.3.1"
