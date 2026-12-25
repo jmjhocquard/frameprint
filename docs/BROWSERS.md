@@ -2,16 +2,16 @@
 
 What has been tested, and how the browsers differ. The automated tests run the production build in Chromium, Firefox and WebKit for Linux, in the versions that come with Playwright 1.66.
 
-| What                              | Chromium | Firefox | WebKit for Linux                                    |
-| --------------------------------- | -------- | ------- | --------------------------------------------------- |
-| Importing, designing, projects    | passes   | passes  | passes                                              |
-| Frames of VP9 and VP8 in WebM     | exact    | exact   | exact                                               |
-| Frames of H.264 in MP4            | exact    | exact   | up to two frames off, and marked as not checked     |
-| Films whose picture starts late   | passes   | passes  | not tested: it draws nothing before the first frame |
-| PNG, JPEG, SVG and PDF            | passes   | passes  | passes                                              |
-| WebP                              | passes   | passes  | cannot be written; the app says so                  |
-| Copying colors                    | passes   | not run | not run                                             |
-| Phone layout and touch, emulated  | passes   | not run | not run                                             |
+| What                             | Chromium | Firefox | WebKit for Linux                                    |
+| -------------------------------- | -------- | ------- | --------------------------------------------------- |
+| Importing, designing, projects   | passes   | passes  | passes                                              |
+| Frames of VP9 in WebM            | exact    | exact   | exact                                               |
+| Frames of H.264 in MP4           | exact    | exact   | up to two frames off, and marked as not checked     |
+| Films whose picture starts late  | passes   | passes  | not tested: it draws nothing before the first frame |
+| PNG, JPEG, SVG and PDF           | passes   | passes  | passes                                              |
+| WebP                             | passes   | passes  | cannot be written; the app says so                  |
+| Copying colors                   | passes   | not run | not run                                             |
+| Phone layout and touch, emulated | passes   | not run | not run                                             |
 
 "Not run" means that these tests exist for Chromium only, not that something fails. The phone tests use a small screen and touch.
 
@@ -19,7 +19,7 @@ What has been tested, and how the browsers differ. The automated tests run the p
 
 ## Films
 
-- A film opens if your browser can decode it. H.264 in MP4, and VP8 or VP9 in WebM work in most. AV1 has not been tested. HEVC and ProRes often do not, and Frameprint then says that the picture cannot be decoded.
+- A film opens if your browser can decode it. H.264 in MP4 and VP9 in WebM work in most, and are what the tests use. VP8 and AV1 are read if the browser can, but have not been tested. HEVC and ProRes often do not, and Frameprint then says that the picture cannot be decoded.
 - The inspector shows how the frames of a film were found: by the times in the file (exact), by a video player whose answers agree with the file (checked), or by one that gives no reliable answer (not checked).
 - Video that does not name its color matrix is read the way common players do, alike in all browsers. See [color](COLOR.md).
 - Recordings made in a browser often have no length and no index. They are read to the end first, and then like any other film.

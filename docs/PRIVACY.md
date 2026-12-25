@@ -12,12 +12,12 @@ Nothing. Frameprint is a set of static files. It has no server, no account, no a
 
 IndexedDB, in the browser you use and for this site only:
 
-| Kept               | Contents                                                                                      |
-| ------------------ | --------------------------------------------------------------------------------------------- |
-| Projects           | The design, and the words typed into it                                                       |
+| Kept               | Contents                                                                                        |
+| ------------------ | ----------------------------------------------------------------------------------------------- |
+| Projects           | The design, and the words typed into it                                                         |
 | What was read      | Times, colors and small pictures (512 pixels or less) of up to 600 moments, and the file's name |
-| Imported fonts     | The font files                                                                                |
-| Looks and settings | Your own looks, export presets, favorite fonts, and choices of the interface                  |
+| Imported fonts     | The font files                                                                                  |
+| Looks and settings | Your own looks, export presets, favorite fonts, and choices of the interface                    |
 
 The video is not among them. What was read of a film goes when the last project that uses it is deleted. Clearing the data of the site removes everything.
 

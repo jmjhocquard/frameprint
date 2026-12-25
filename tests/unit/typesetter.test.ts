@@ -139,6 +139,9 @@ describe('the font library', () => {
     for (const part of ['HarfBuzz', 'Unicode data in HarfBuzz', 'Brotli decoder']) {
       expect(notices).toContain(`\n== ${part} ==\n`);
     }
+    // Its license asks to say where the source is. The build lists no libraries of the worker.
+    const { dependencies } = JSON.parse(await read('package.json'));
+    expect(notices).toContain(`npmjs.com/package/mediabunny/v/${dependencies.mediabunny}.`);
   });
 
   it('comes with the license of each family, which allows passing it on', async () => {

@@ -45,13 +45,13 @@ Nine layouts arrange the sheet. From there, every element can be moved, resized,
 
 ### Print it
 
-| Format       | Good for                                                                                    |
-| ------------ | ------------------------------------------------------------------------------------------- |
-| **PDF**      | Print. Shapes and letters stay sharp at any size; bleed up to 10 mm and crop marks if needed |
-| **PNG**      | Every pixel as it is, up to 20,000 a side, with its resolution written in                    |
-| **SVG**      | Illustrator, Inkscape or Figma. Letters are outlines, so no fonts are needed                 |
-| **JPEG**     | Photo labs and sharing                                                                      |
-| **WebP**     | The web                                                                                     |
+| Format   | Good for                                                                                     |
+| -------- | -------------------------------------------------------------------------------------------- |
+| **PDF**  | Print. Shapes and letters stay sharp at any size; bleed up to 10 mm and crop marks if needed |
+| **PNG**  | Every pixel as it is, up to 20,000 a side, with its resolution written in                    |
+| **SVG**  | Illustrator, Inkscape or Figma. Letters are outlines, so no fonts are needed                 |
+| **JPEG** | Photo labs and sharing                                                                       |
+| **WebP** | The web                                                                                      |
 
 There are 18 sheet sizes, from A5 to A1 and from 8 × 10 inches to the 27 × 40 inches of a one sheet, along with your own in millimeters, inches or pixels, at 72 to 600 dpi. The screen and every file are drawn from the same description of the poster.
 
@@ -66,14 +66,14 @@ Projects save themselves in your browser and are there on your next visit. Save 
 
 ## Keyboard
 
-| Keys                              | What they do                                          |
-| --------------------------------- | ----------------------------------------------------- |
-| Ctrl/⌘ + O, S, E                  | Import a film, save the project, export               |
-| Ctrl/⌘ + Z, with Shift            | Undo, redo                                            |
-| ← →, with Shift                   | Mark another frame, ten further                       |
-| Arrow keys on a selected element  | Move it, with Shift ten times as far                  |
-| Ctrl/⌘ + D, Delete, Ctrl/⌘ + \[ \] | Duplicate, remove, change the layer                   |
-| P, +, −, 0, 1                     | Poster alone, zoom, whole poster, real size           |
+| Keys                               | What they do                                |
+| ---------------------------------- | ------------------------------------------- |
+| Ctrl/⌘ + O, S, E                   | Import a film, save the project, export     |
+| Ctrl/⌘ + Z, with Shift             | Undo, redo                                  |
+| ← →, with Shift                    | Mark another frame, ten further             |
+| Arrow keys on a selected element   | Move it, with Shift ten times as far        |
+| Ctrl/⌘ + D, Delete, Ctrl/⌘ + \[ \] | Duplicate, remove, change the layer         |
+| P, +, −, 0, 1                      | Poster alone, zoom, whole poster, real size |
 
 The full list is in the app, where the shortcuts of a single key can be turned off. Every control works by keyboard and names itself to screen readers. [Accessibility](docs/ACCESSIBILITY.md)
 
@@ -85,12 +85,12 @@ Projects, imported fonts and your own looks are kept in this browser's storage u
 
 ## Browsers
 
-| Browser                          | State                                                                             |
-| -------------------------------- | --------------------------------------------------------------------------------- |
-| Chrome, Edge and other Chromium  | Tested in Chromium. Decodes frames exactly                                        |
-| Firefox                          | Tested. Decodes frames exactly                                                    |
-| Safari                           | **Not tested.** WebKit for Linux, which shares its engine, passes with exceptions |
-| Phones and tablets               | Tested as emulated screens and touch in Chromium, not on real devices             |
+| Browser                         | State                                                                             |
+| ------------------------------- | --------------------------------------------------------------------------------- |
+| Chrome, Edge and other Chromium | Tested in Chromium. Decodes frames exactly                                        |
+| Firefox                         | Tested. Decodes frames exactly                                                    |
+| Safari                          | **Not tested.** WebKit for Linux, which shares its engine, passes with exceptions |
+| Phones and tablets              | Tested as emulated screens and touch in Chromium, not on real devices             |
 
 Which films open depends on the codecs of your browser. H.264 in MP4 and VP9 in WebM are the safest choices. [Details and exceptions](docs/BROWSERS.md)
 
@@ -121,18 +121,18 @@ pnpm exec playwright install chromium firefox   # once, for the browser tests
 pnpm dev                                        # http://localhost:4331/frameprint/
 ```
 
-| Script                      | What it does                                                          |
-| --------------------------- | --------------------------------------------------------------------- |
-| `pnpm dev`                  | Starts the development server                                         |
-| `pnpm build`                | Type-checks and builds to `dist/`                                     |
-| `pnpm preview`              | Serves the build under `/frameprint/`                                 |
-| `pnpm lint` / `pnpm format` | Checks or fixes style with Biome                                      |
-| `pnpm typecheck`            | Runs TypeScript                                                       |
-| `pnpm test`                 | Runs the unit tests                                                   |
-| `pnpm test:e2e`             | Runs the browser tests against the last build                         |
-| `pnpm check`                | Runs all of the checks above, in order                                |
+| Script                      | What it does                                                           |
+| --------------------------- | ---------------------------------------------------------------------- |
+| `pnpm dev`                  | Starts the development server                                          |
+| `pnpm build`                | Type-checks and builds to `dist/`                                      |
+| `pnpm preview`              | Serves the build under `/frameprint/`                                  |
+| `pnpm lint` / `pnpm format` | Checks or fixes style with Biome                                       |
+| `pnpm typecheck`            | Runs TypeScript                                                        |
+| `pnpm test`                 | Runs the unit tests                                                    |
+| `pnpm test:e2e`             | Runs the browser tests against the last build                          |
+| `pnpm check`                | Runs all of the checks above, in order                                 |
 | `pnpm screenshots <folder>` | Retakes the pictures on this page from a running preview and the films |
-| `pnpm fixtures [names]`     | Rebuilds the test clips (needs FFmpeg)                                |
+| `pnpm fixtures [names]`     | Rebuilds the test clips (needs FFmpeg)                                 |
 
 To test in WebKit too, install it with `pnpm exec playwright install --with-deps webkit` and set `WEBKIT=1`.
 

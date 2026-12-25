@@ -10,15 +10,15 @@ How Frameprint is put together, and why. Related pages: [color](COLOR.md), [the 
 
 | Folder       | Holds                                                                                            |
 | ------------ | ------------------------------------------------------------------------------------------------ |
-| `src/core`   | Color, black bars, scenes, selection: pure functions that know nothing of React or the page        |
-| `src/engine` | Opens, decodes and measures a film, in a worker or with a `<video>` element                       |
-| `src/doc`    | The poster document: its form, edits, formats, looks, and the reading of files                    |
-| `src/type`   | The font library, and the typesetter on top of HarfBuzz                                           |
-| `src/poster` | The 33 artworks and nine layouts, composed into a scene, and the SVG writer                       |
-| `src/export` | PNG, JPEG, WebP, PDF and palette files                                                            |
-| `src/state`  | The studio store with undo, projects in the browser's storage, fonts, exports                     |
+| `src/core`   | Color, black bars, scenes, selection: pure functions that know nothing of React or the page      |
+| `src/engine` | Opens, decodes and measures a film, in a worker or with a `<video>` element                      |
+| `src/doc`    | The poster document: its form, edits, formats, looks, and the reading of files                   |
+| `src/type`   | The font library, and the typesetter on top of HarfBuzz                                          |
+| `src/poster` | The 33 artworks and nine layouts, composed into a scene, and the SVG writer                      |
+| `src/export` | PNG, JPEG, WebP, PDF and palette files                                                           |
+| `src/state`  | The studio store with undo, projects in the browser's storage, fonts, exports                    |
 | `src/editor` | Geometry of selecting, moving, turning and snapping; the ruler and the moments of the film strip |
-| `src/app`    | The interface (React, Base UI and custom CSS in `src/styles`)                                     |
+| `src/app`    | The interface (React, Base UI and custom CSS in `src/styles`)                                    |
 | `src/ui`     | Icons and small helpers of the interface                                                         |
 
 ## Engine
