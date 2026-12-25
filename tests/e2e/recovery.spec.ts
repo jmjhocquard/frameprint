@@ -130,15 +130,16 @@ test('never drops the keyboard focus with the button that had it', async ({ page
   test.slow();
   allow(problems, /Media resource blob:\S+ could not/);
   await page.clock.install();
+  // Or so short a film would be read before anybody could cancel.
+  await slowSeeks(page, 20);
   await open(page);
-  await importFilm(page, 'six-colors.webm');
+  await importFilm(page, 'six-colors.webm', 60_000);
   await menu(page, 'Go back to the demo film');
   await expect(projectName(page)).toContainText('Low Light Ferry');
   await idle(page);
   await expect(page.getByRole('button', { name: 'Frameprint menu' })).toBeFocused();
 
   // News stay for as long as their button has the focus, and leave after that.
-  await slowSeeks(page, 0);
   await importFile(page, 'six-colors.webm');
   await cancel(page).click();
   const news = page.getByText('Import canceled. Your previous poster is back.');
