@@ -74,15 +74,17 @@ function NoticeBar() {
 
 /** Fonts that did not arrive. The poster shows stand-ins for them until they do. */
 function FontBar() {
-  const { failed } = useFonts();
+  const { failed, book } = useFonts();
   const doc = useDoc();
   if (failed.size === 0) return null;
+  const count = failed.size === 1 ? 'A font' : `${failed.size} fonts`;
   return (
     <div className="message" data-tone="error" role="alert">
       <Icon name="WarningCircle" size={16} />
       <span className="message-text">
-        {failed.size === 1 ? 'A font' : `${failed.size} fonts`} could not be loaded, so another one
-        stands in. Check your connection.
+        {book
+          ? `${count} could not be loaded, so another one stands in. Check your connection.`
+          : 'The type could not be loaded, and without it no poster can be drawn. Check your connection.'}
       </span>
       <Button className="button" onClick={() => void fonts.retry(doc)}>
         Try again

@@ -151,14 +151,15 @@ export function App() {
 }
 
 /** One word for what the app is doing, for the page and for tests that wait for it. */
-function useActivity(): 'starting' | 'reading' | 'drawing' | 'idle' {
+function useActivity(): 'starting' | 'reading' | 'drawing' | 'stopped' | 'idle' {
   const isEarly = useAtom(isStarting);
   const isReading = useStudio((state) => state.job !== null || filmOf(state).expected !== null);
   const poster = usePoster();
   const doc = useDoc();
-  const { loading } = useFonts();
+  const { loading, failed } = useFonts();
   if (isEarly) return 'starting';
   if (isReading) return 'reading';
+  if (!poster && loading.size === 0 && failed.size > 0) return 'stopped';
   return poster && (loading.size === 0 || fonts.isReady(doc)) ? 'idle' : 'drawing';
 }
 
