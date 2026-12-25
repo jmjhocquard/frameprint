@@ -50,4 +50,6 @@ PNG files are encoded by the app in strips, so the size of a canvas does not lim
 
 ## Files on the device
 
-Projects, scans, own presets and imported fonts are kept in IndexedDB. Films are not. Nothing is sent anywhere: the content security policy allows no other origin.
+Projects, scans, own presets and imported fonts are kept in IndexedDB. Films are not. What was read of a film is stored under a key made from its moments, so a stored film never changes: undo, another tab or another project cannot write over it, and it goes with the last project that uses it.
+
+A project is saved shortly after every change, and at once when the page is hidden or closed. If it could not be kept, another project takes its place only after asking. Nothing is sent anywhere: the content security policy allows no other origin.

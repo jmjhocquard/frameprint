@@ -17,8 +17,15 @@ export function chooseFile(accept: string): Promise<File | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     Object.assign(input, { type: 'file', accept });
-    input.addEventListener('change', () => resolve(input.files?.[0] ?? null));
-    input.addEventListener('cancel', () => resolve(null));
+    const end = () => {
+      input.remove();
+      resolve(input.files?.[0] ?? null);
+    };
+    input.addEventListener('change', end);
+    input.addEventListener('cancel', end);
+    // Outside of the page, a browser may forget it before a file has been chosen.
+    input.hidden = true;
+    document.body.append(input);
     input.click();
   });
 }

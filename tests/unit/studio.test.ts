@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Frame } from '../../src/core/film.ts';
 import { DEFAULT_SELECTION } from '../../src/core/selection.ts';
 import { addElement, elementOf, setField, setIn } from '../../src/doc/edit.ts';
@@ -261,6 +261,43 @@ describe('moments', () => {
     expect(selection()).toMatchObject({ included: [], excluded: [5] });
     studio.setMoment(5, 'auto');
     expect(selection()).toMatchObject({ included: [], excluded: [] });
+  });
+
+  it('stay out of another poster that undo went back to while they were read', async () => {
+    await importAll(file('ferry.mp4'));
+    let arrive: (found: Frame[]) => void = () => undefined;
+    reader.more = () =>
+      new Promise((resolve) => {
+        arrive = resolve;
+      });
+    const reading = studio.addMoment(33.38);
+    studio.undo();
+    arrive([frame(1, { time: 33.4 })]);
+    await reading;
+    expect(filmOf(studio.getState()).name).toBeNull();
+    expect(selection().included).toEqual([]);
+    studio.redo();
+    expect(filmOf(studio.getState()).frames).toHaveLength(101);
+  });
+
+  it('do not keep the demo from being drawn to its end', async () => {
+    studio = new Studio(reader, () => clock);
+    void studio.start();
+    await importAll(file('ferry.mp4'));
+    let arrive: (found: Frame[]) => void = () => undefined;
+    reader.more = () =>
+      new Promise((resolve) => {
+        arrive = resolve;
+      });
+    const reading = studio.addMoment(33.38);
+    studio.undo();
+    expect(filmOf(studio.getState())).toMatchObject({ name: null, expected: 120 });
+    const calls = reader.calls.length;
+    arrive([frame(1, { time: 33.4 })]);
+    await reading;
+    expect(reader.calls).toHaveLength(calls + 1);
+    reader.last.end();
+    await vi.waitFor(() => expect(filmOf(studio.getState()).expected).toBeNull());
   });
 
   it('are left out together with the frame that they were swapped for', () => {

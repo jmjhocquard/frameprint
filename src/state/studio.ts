@@ -383,9 +383,9 @@ export class Studio {
     label: string,
     then: (doc: PosterDoc, times: number[]) => PosterDoc = (doc) => doc,
   ): Promise<void> => {
-    if (this.state.job) return;
     const film = filmOf(this.state);
     const file = fileOf(this.state);
+    if (this.state.job || film.expected !== null) return;
     if (!canRead(this.state)) {
       this.notify('info', 'Choose the video again to read more of it.');
       return;
@@ -403,13 +403,16 @@ export class Studio {
       if (this.running !== run) return;
       this.running = null;
       const known = this.state.films[film.id];
-      if (!known) return this.set({ job: null });
+      if (!known) {
+        this.set({ job: null });
+        return this.resume();
+      }
       const frames = mergeFrames(known.frames, found);
       const added = frames.length - known.frames.length;
       if (frames.length > MAX_FRAMES) {
         this.set({ job: null });
         this.notify('info', `A film can have at most ${MAX_FRAMES} moments. None were added.`);
-        return;
+        return this.resume();
       }
       this.set({
         job: null,
@@ -420,6 +423,8 @@ export class Studio {
       if (added === 0 && !('times' in wanted)) {
         this.notify('info', 'Every frame in this part has been read already.');
       }
+      // Undo can have gone back to another film, whose poster has no use for these times.
+      if (filmOf(this.state).id !== film.id) return this.resume();
       this.edit(label, (doc) =>
         then(
           doc,
@@ -431,6 +436,7 @@ export class Studio {
       this.running = null;
       this.set({ job: null });
       this.notify('error', messageOf(error, true));
+      this.resume();
     }
   };
 

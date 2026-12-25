@@ -18,6 +18,7 @@ import {
   text,
 } from '../doc/read.ts';
 import type { Accuracy } from '../engine/source.ts';
+import { bytesOf, jpegInfo } from '../export/bytes.ts';
 
 /** Moments that an import reads, spread evenly over the film. Posters choose from these. */
 export const SCAN_SIZE = 240;
@@ -115,6 +116,20 @@ const lightness = num(-0.01, 1.01);
 /** Room for a small picture of 512 pixels with a lot of detail. */
 const MAX_PICTURE = 1_500_000;
 const JPEG = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/;
+/** Pixels on the longest side of a small picture, with room to spare. */
+const MAX_SIDE = 1024;
+/** Letters of a data URL that are read for the size of a picture: its beginning and 24 kB. */
+const HEAD = 'data:image/jpeg;base64,'.length + 32_768;
+
+/** A few bytes can claim a picture that fills the memory, so its size is read before it is drawn. */
+function isSmall(href: string): boolean {
+  try {
+    const { width, height } = jpegInfo(bytesOf(href.slice(0, HEAD)));
+    return Math.min(width, height) > 0 && Math.max(width, height) <= MAX_SIDE;
+  } catch {
+    return false;
+  }
+}
 
 const frame = shape<Frame>({
   time: num(0, MAX_DURATION),
@@ -122,7 +137,10 @@ const frame = shape<Frame>({
     if (typeof value === 'string' && value.length > MAX_PICTURE) {
       throw new DocError(path, 'is too large.');
     }
-    return value === '' ? '' : pattern(JPEG, 'a JPEG picture')(value, path);
+    if (value === '') return '';
+    const href = pattern(JPEG, 'a JPEG picture')(value, path);
+    if (!isSmall(href)) throw new DocError(path, 'is not a small picture.');
+    return href;
   },
   aspect: num(0.02, 50),
   ...{ average: rgb, dominant: rgb, vivid: rgb, muted: rgb, typical: rgb },

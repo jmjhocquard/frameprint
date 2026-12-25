@@ -12,11 +12,17 @@ import {
   samplesOf,
   storedFilm,
 } from '../../src/state/film.ts';
-import { frame, frames } from './support.ts';
+import { frame, frames, JPEG } from './support.ts';
 
 const facts: FilmFacts = { ...DEMO_FACTS, name: 'ferry.mp4', size: 1234, duration: 100 };
-const JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
 const real = (count: number) => frames(count).map((f) => ({ ...f, picture: JPEG }));
+/** A JPEG header that gives another size, which stands in its bytes 25 to 28. */
+const claiming = (width: number, height: number) => {
+  const bytes = Buffer.from(JPEG.slice(JPEG.indexOf(',') + 1), 'base64');
+  bytes.writeUInt16BE(height, 25);
+  bytes.writeUInt16BE(width, 27);
+  return `data:image/jpeg;base64,${bytes.toString('base64')}`;
+};
 const stored = (change: object = {}) =>
   JSON.parse(JSON.stringify({ ...storedFilm(completeFilm('a', facts, real(12))), ...change }));
 
@@ -42,6 +48,9 @@ describe('stored films', () => {
     ['a picture from another place', change('picture', 'https://example.com/a.jpg')],
     ['a picture that is a document', change('picture', 'data:image/svg+xml;base64,/9j/AAAA')],
     ['a picture with markup in it', change('picture', `${JPEG}"/><script>`)],
+    ['a picture without a size', change('picture', 'data:image/jpeg;base64,/9j/4AAQSkZJRg==')],
+    ['a small file of a huge picture', change('picture', claiming(65_535, 65_535))],
+    ['a picture of no pixels', change('picture', claiming(0, 288))],
     ['a picture that is too large', change('picture', `${JPEG}${'A'.repeat(1_500_000)}`)],
     ['a grid that is too short', change('grid', [1, 2, 3])],
     ['a color out of range', change('average', [1, 2, 300])],

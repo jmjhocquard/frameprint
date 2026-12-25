@@ -13,10 +13,9 @@ import {
 } from '../../src/state/exports.ts';
 import { completeFilm, DEMO_FACTS } from '../../src/state/film.ts';
 import { projectFile, readProject } from '../../src/state/projects.ts';
-import { frame } from './support.ts';
+import { frame, JPEG } from './support.ts';
 
 const doc = defaultDoc('Night Ferry');
-const JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
 const film = completeFilm(
   'a',
   { ...DEMO_FACTS, name: 'ferry.mp4' },
