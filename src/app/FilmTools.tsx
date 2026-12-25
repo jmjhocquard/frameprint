@@ -176,7 +176,7 @@ export function AddByTime() {
   };
   return (
     <form
-      className="time-field"
+      className="time-field push"
       onSubmit={(event) => {
         event.preventDefault();
         if (isUsable && !isBusy) void add(time);

@@ -77,6 +77,9 @@ export function Timeline() {
     ...(trait?.fade ? ['fade'] : trait?.flat ? ['one even tone'] : []),
     ...(trait?.repeat ? ['like the one before'] : []),
   ];
+  const words = frame
+    ? wordsFor(frame, used.has(frame.time), flags, frameHex(frame, doc.art.method))
+    : '';
   const [zoom, setZoom] = useState(1);
   return (
     <>
@@ -108,7 +111,8 @@ export function Timeline() {
         <LeaveOut used={used} />
         <OrderMenu samples={samples} />
         <Span />
-        <div className="toolbar-group push">
+        <AddByTime />
+        <div className="toolbar-group">
           <IconButton
             label="Show more of the film"
             side="top"
@@ -131,8 +135,8 @@ export function Timeline() {
       {frame && (
         <MomentBar {...{ frame, samples, isReading }} isUsed={used.has(frame.time)}>
           <span className="chip" style={{ background: frameHex(frame, doc.art.method) }} />
-          <span className="number moment-words">
-            {wordsFor(frame, used.has(frame.time), flags, frameHex(frame, doc.art.method))}
+          <span className="number moment-words" title={words}>
+            {words}
           </span>
         </MomentBar>
       )}
@@ -610,12 +614,9 @@ function MomentBar(props: {
             <Icon name="ArrowDown" size={14} />
           </IconButton>
         </div>
-        <div className="toolbar-group push">
-          <AddByTime />
-        </div>
         {canReadMore && (
           <Button
-            className="button quiet"
+            className="button quiet push"
             focusableWhenDisabled
             disabled={isBusy || film.frames.length + CLOSER > MAX_FRAMES}
             onClick={() => void readCloser()}

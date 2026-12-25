@@ -243,7 +243,6 @@ function Workspace() {
         if (file) void openFile(file);
       }}
     >
-      <h1 className="visually-hidden">Frameprint</h1>
       <p className="visually-hidden" role="status">
         {summary}
       </p>
@@ -261,6 +260,7 @@ function Workspace() {
       />
       {isAlone ? (
         <header className="alone-bar">
+          <h1 className="visually-hidden">Frameprint</h1>
           <IconButton ref={exit} label="Back to editing" onClick={() => isPreview.set(false)}>
             <Icon name="CornersIn" size={18} />
           </IconButton>

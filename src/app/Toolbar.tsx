@@ -118,6 +118,7 @@ export function Toolbar() {
   const redone = redoLabel(history);
   return (
     <header className="toolbar">
+      <h1 className="visually-hidden">Frameprint</h1>
       <Menu.Root>
         <Menu.Trigger className="brand" aria-label="Frameprint menu">
           <Icon name="FilmSlate" size={20} />

@@ -1853,7 +1853,7 @@ progress::-moz-progress-bar {
 
 .moment-words {
   /* As wide for every frame, whatever is said about it, so that the rows below do not jump. */
-  flex: 0 1 19rem;
+  flex: 0 1 13rem;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1866,7 +1866,7 @@ progress::-moz-progress-bar {
 }
 
 .moment-actions {
-  flex: 1 1 30rem;
+  flex: 1 1 auto;
 }
 
 .moment-actions > .button:first-child {
@@ -2077,8 +2077,8 @@ progress::-moz-progress-bar {
 }
 
 @media (max-width: 1099px) {
+  /* Still read out: whether the poster is saved, and which field is which. */
   .project-status,
-  /* The two fields keep their names for those who cannot see where they are. */
   .film-span .secondary {
     position: absolute;
     width: 1px;
@@ -2155,6 +2155,10 @@ progress::-moz-progress-bar {
     display: none;
   }
 
+  .moment-words {
+    flex: 1 1 0;
+  }
+
   .strip {
     flex: none;
     height: 6.375rem;
@@ -2172,6 +2176,18 @@ progress::-moz-progress-bar {
   .notices {
     bottom: 3.5rem;
     width: calc(100% - 1rem);
+  }
+}
+
+@media (max-width: 359px) {
+  /* A letter or two of it would say nothing. The menu leads to the list of projects. */
+  .project,
+  .demo-note span {
+    display: none;
+  }
+
+  .toolbar .actions {
+    margin-left: auto;
   }
 }
 
