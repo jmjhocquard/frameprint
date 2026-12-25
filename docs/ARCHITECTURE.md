@@ -1,6 +1,6 @@
 # Architecture (v2, in development)
 
-Status: decided on 2026-12-25 and not built yet, except where it says "v1.1". Points marked "gate" have to be proven by a test before anything is built on them.
+Status on 2026-12-25: the engine (`src/engine`), the selection (`src/core/scan.ts`, `selection.ts`), the poster document (`src/doc`) and the typesetter (`src/type`) exist. The interface is still that of v1.1; it reads films through the new engine. The scene of version 2, the exports to PDF, the editor and the storage are decided but not built. Points marked "gate" have to be proven by a test before anything is built on them.
 
 ## The path of a film
 
@@ -14,15 +14,15 @@ Pure modules live in `src/core` and know nothing of React or the DOM. State live
 
 - The container is read with Mediabunny (MPL-2.0, loaded with the first import). Its packet timestamps are the reference: the frame on screen at time `t` is the one with the latest timestamp not after `t`.
 - Frames are decoded with WebCodecs in a worker, where they are also measured and shrunk. Every decoded frame carries its timestamp.
-- If the browser cannot decode the codec that way, a `<video>` element is sent to the middle of the wanted frame. The `mediaTime` it presents is compared with the packet table, in both directions: v1.1 refused later frames only.
-- Without a readable packet table the `<video>` path still runs, and the film is marked as unverified. The interface says which of the three applied.
-- Gate: whichever decoder is used has to match FFmpeg on numbered clips and on real films, in Chromium, Firefox and WebKit. A browser that says it supports a codec has not proven it.
+- If the browser cannot decode the codec that way, a `<video>` element is sent to the middle of the wanted frame. The `mediaTime` it presents is compared with the time from the container, in both directions: v1.1 refused later frames only.
+- Firefox and WebKit answer with the time that was asked for instead of the time of the frame. That proves nothing, so there, and without a readable container, the film counts as unverified. The interface is to say which applied: exact, checked or unverified.
+- Gate: whichever decoder is used has to match FFmpeg on numbered clips and on real films, in Chromium, Firefox and WebKit. A browser that says it supports a codec has not proven it. `tests/accuracy/run.mjs` makes the comparison; the gate is still open.
 
 ## Scan and selection
 
 - An import makes one scan: up to 240 moments by default, never more than the film has frames. Each has its true time, a small picture, its colors, a 16 by 9 color grid, light and flags (dark, flat, fade, near-duplicate).
 - Sampling modes (even, scenes, change, color, manual), the count, in and out points, exclusions, replacements and order only select from the scan. They need no decoding, so they are immediate and can be previewed.
-- Long films may use a key frame near each moment. The true time is stored either way.
+- If samples are more than four seconds apart, a key frame near the moment may stand in for it. The true time is stored either way.
 - Large pictures are read again from the file at full size when a composition needs them; without the file the small picture is used, and the interface says so.
 
 ## Poster document
@@ -42,7 +42,8 @@ Pure modules live in `src/core` and know nothing of React or the DOM. State live
 - HarfBuzz (MIT) shapes text and returns outlines, with any variable axis applied. Preview and all exports therefore share the same geometry, and exports need no fonts.
 - Letters that the chosen font lacks come from a bundled fallback, then from the fonts of the system. Those cannot be outlined: they stay live text, and are placed in a PDF as a picture. The interface says so.
 - Bundled fonts are WOFF2 files on the same origin, loaded when they are used. Only fonts whose license allows redistribution are bundled. A font that reserves its name is not modified.
-- Gate: production build in three engines. WebAssembly needs `'wasm-unsafe-eval'` in the content security policy; nothing else in it is relaxed for this.
+- The app unpacks its own WOFF2 files, which are packed without table transforms (`scripts/pack-fonts.py`).
+- Gate: production build in three engines. So far the typesetter has only run in Node. WebAssembly needs `'wasm-unsafe-eval'` in the content security policy; nothing else in it is relaxed for this.
 
 ## Files on the device
 
