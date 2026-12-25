@@ -104,14 +104,20 @@ export interface Composition {
 
 export type ParamValues = Readonly<Record<string, Param>>;
 
+/** Whether a control counts something, such as columns, so that parts make no sense. */
+export const isCounted = (control: Control): boolean =>
+  control.kind === 'range' && !control.unit && Number.isInteger(control.step);
+
 /** The value of a control, or its default if there is none that it accepts. */
 export function paramOf(control: Control, values: ParamValues | undefined): Param {
   const value = values?.[control.id];
   switch (control.kind) {
     case 'range':
-      return typeof value === 'number'
-        ? Math.min(control.max, Math.max(control.min, value))
-        : control.value;
+      if (typeof value !== 'number') return control.value;
+      return Math.min(
+        control.max,
+        Math.max(control.min, isCounted(control) ? Math.round(value) : value),
+      );
     case 'choice':
       return control.options.some(([id]) => id === value) ? (value as string) : control.value;
     case 'switch':

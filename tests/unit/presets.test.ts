@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { defaultDoc, type PosterDoc } from '../../src/doc/document.ts';
-import { elementOf, setField, setIn, setPlaces, setStyle } from '../../src/doc/edit.ts';
+import {
+  duplicate,
+  elementOf,
+  setField,
+  setIn,
+  setPlaces,
+  setStyle,
+  setVoice,
+} from '../../src/doc/edit.ts';
 import {
   applyParts,
   LOOKS,
@@ -10,6 +18,7 @@ import {
   partsOf,
   presetFile,
   readPresetFile,
+  usualVoice,
 } from '../../src/doc/presets.ts';
 import { readDoc } from '../../src/doc/validate.ts';
 import { COMPOSITIONS, compositionOf } from '../../src/poster/compositions/index.ts';
@@ -61,6 +70,30 @@ describe('curated looks', () => {
   });
 });
 
+describe('what resetting type goes back to', () => {
+  it('is what an untouched poster has', () => {
+    const { type } = defaultDoc();
+    expect(usualVoice(type, 'display')).toEqual(type.display);
+    expect(usualVoice(type, 'text')).toEqual(type.text);
+  });
+  it('is the pairing whose fonts are in use', () => {
+    for (const { type } of PAIRINGS) {
+      const changed = setVoice('display', { tracking: 77, weight: 555 })({ ...doc, type });
+      expect(usualVoice(changed.type, 'display').font).toBe(type.display.font);
+      expect(usualVoice(changed.type, 'display').tracking).not.toBe(77);
+    }
+  });
+});
+
+describe('settings that count something', () => {
+  it('have no parts', () => {
+    const columns = compositionOf('contact').controls.find(({ id }) => id === 'columns');
+    if (!columns) throw new Error('There is no such control.');
+    expect(paramOf(columns, { columns: 4.5 })).toBe(5);
+    expect(paramOf(columns, { columns: 4 })).toBe(4);
+  });
+});
+
 describe('applying a preset', () => {
   const look = LOOKS[4] as Preset;
   it('leaves words, format, locked colors and places alone', () => {
@@ -80,6 +113,22 @@ describe('applying a preset', () => {
         other === part ? partsOf(applyParts(doc, look.parts))[part] : before[other],
       );
     }
+  });
+  it('neither takes the style of a copy nor changes it', () => {
+    const copied = duplicate(setStyle('title', { size: 0.2 })(doc), ['title'], () => place);
+    const [copy] = copied.ids as [string];
+    const styled = setStyle(copy, { size: 0.05 })(copied.doc);
+    expect(partsOf(styled).type?.styles.title).toMatchObject({ size: 0.2 });
+    const next = applyParts(styled, look.parts);
+    expect(elementOf(next, copy)).toEqual(elementOf(styled, copy));
+  });
+  it('ends an order of one’s own, but not colors set by hand', () => {
+    const palette = { fixed: ['#111111', '#ff0000'], arranged: [0], order: 'custom' } as const;
+    const own = setIn('palette', palette)(doc);
+    const next = applyParts(own, look.parts).palette;
+    expect(next).toMatchObject({ fixed: [null, '#ff0000'], arranged: [] });
+    expect(next.order).not.toBe('custom');
+    expect(partsOf(own).color?.palette).toMatchObject({ fixed: [], arranged: [], order: 'light' });
   });
   it('gives the same design again', () => {
     const styled = setStyle('title', { size: 0.2 })(doc);

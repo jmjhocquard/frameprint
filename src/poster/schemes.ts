@@ -62,8 +62,15 @@ export interface Scheme {
   id: string;
   label: string;
   note: string;
+  /** The parts of the sheet that the picture can be given, `null` if this has no say in it. */
+  artShares: readonly [min: number, max: number] | null;
+  /** Whether the space between parts is seen. */
+  usesGap: boolean;
+  /** Why the picture cannot be let to the edges, or kept from them, by choice. */
+  edges?: string;
   arrange(plan: Plan): Arrangement;
 }
+const FREE = { artShares: [0.3, 0.95], usesGap: true } as const;
 
 const put = (
   item: Item,
@@ -94,6 +101,7 @@ const foot: Scheme = {
   id: 'foot',
   label: 'Foot',
   note: 'Title and facts in one line below the picture',
+  ...FREE,
   arrange(plan) {
     const { width, height, margin, gap, short, title, heads, details } = plan;
     const inner = width - margin * 2;
@@ -137,6 +145,7 @@ const headline: Scheme = {
   id: 'headline',
   label: 'Headline',
   note: 'The title across the full width, above the picture',
+  ...FREE,
   arrange(plan) {
     const { width, height, margin, gap, short, title, heads, details } = plan;
     const inner = width - margin * 2;
@@ -174,6 +183,7 @@ const side: Scheme = {
   id: 'side',
   label: 'Column',
   note: 'A column of text beside the picture',
+  ...{ ...FREE, artShares: [0.5, 0.76] },
   arrange(plan) {
     const { width, height, margin, gap, short, title, heads, details, bleeds } = plan;
     const share = Math.min(0.5, Math.max(0.24, 1 - plan.artShare));
@@ -202,6 +212,7 @@ const plate: Scheme = {
   id: 'plate',
   label: 'Label',
   note: 'The picture fills the sheet, the text stands on a paper label',
+  ...{ artShares: null, usesGap: false, edges: 'This layout always fills the sheet.' },
   arrange(plan) {
     const { width, height, margin, short, title, heads, details } = plan;
     const pad = short * 0.032;
@@ -240,6 +251,7 @@ const centered: Scheme = {
   id: 'centered',
   label: 'Centered',
   note: 'The picture like a print in its mount, the text on the middle axis',
+  ...{ ...FREE, edges: 'This layout always keeps its margin.' },
   arrange(plan) {
     const { width, height, margin, short, title, heads, details } = plan;
     const border = Math.max(margin, short * (0.05 + (1 - plan.artShare) * 0.45));
@@ -275,6 +287,7 @@ const spine: Scheme = {
   id: 'spine',
   label: 'Spine',
   note: 'The title reads upwards along the edge',
+  ...FREE,
   arrange(plan) {
     const { width, height, margin, gap, short, title, heads, details, bleeds } = plan;
     const room = Math.max(short * 0.08, width * (1 - plan.artShare) * 0.8);
@@ -309,6 +322,7 @@ const split: Scheme = {
   id: 'split',
   label: 'Halves',
   note: 'Half picture and half paper',
+  ...{ ...FREE, artShares: [0.49, 0.95] },
   arrange(plan) {
     const { width, height, margin, gap, short, title, heads, details, bleeds } = plan;
     const share = Math.min(0.75, Math.max(0.35, plan.artShare * 0.72));
@@ -354,6 +368,7 @@ const corner: Scheme = {
   id: 'corner',
   label: 'Corner',
   note: 'The picture in one corner, the text around it',
+  ...FREE,
   arrange(plan) {
     const { width, height, margin, gap, short, title, heads, details, bleeds } = plan;
     const free = 1 - plan.artShare;
@@ -388,6 +403,7 @@ const bare: Scheme = {
   id: 'bare',
   label: 'Picture only',
   note: 'No text at all',
+  ...{ artShares: null, usesGap: false },
   arrange: (plan) => ({ art: whole(plan), texts: [] }),
 };
 

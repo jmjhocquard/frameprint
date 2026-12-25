@@ -65,6 +65,23 @@ export const askZoom = (to: 'fit' | 'in' | 'out' | 'actual') =>
 /** For controls that go away when they are used: the keyboard goes on at the poster. */
 export const focusStage = () => document.querySelector<HTMLElement>('.stage')?.focus();
 
+/**
+ * For buttons that go away once they are used: whoever works with the keyboard goes on at what comes
+ * next to them, instead of at the top of the page.
+ */
+export function focusBeside(button: HTMLElement) {
+  if (!button.matches(':focus-visible')) return;
+  const area = button.closest('.panel, .inspector, .popover, .dialog');
+  const all = [
+    ...(area?.querySelectorAll<HTMLElement>('button, input, textarea, [tabindex]') ?? []),
+  ];
+  const usable = all.filter((e) => e === button || (e.tabIndex >= 0 && !e.matches(':disabled')));
+  const at = usable.indexOf(button);
+  const next = usable[at + 1] ?? usable[at - 1];
+  if (next) next.focus();
+  else focusStage();
+}
+
 /** The same for controls of the timeline, whose keyboard is the film. */
 export const focusFilm = () =>
   document.querySelector<HTMLElement>('.film-input')?.focus({ preventScroll: true });

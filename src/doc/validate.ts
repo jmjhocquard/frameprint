@@ -177,6 +177,10 @@ export const readPalette = shape<PosterDoc['palette']>({
   skipLight: bool,
   order: oneOf('light', 'hue', 'share', 'time', 'custom'),
   fixed: list(orNull(hex), LIMITS.fixed),
+  arranged: orUsual(
+    list((value, path) => Math.round(num(0, LIMITS.fixed - 1)(value, path)), LIMITS.fixed),
+    [],
+  ),
   snap: bool,
   variant: (value, path) => Math.round(num(0, 999)(value, path)),
 });

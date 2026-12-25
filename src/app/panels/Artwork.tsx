@@ -10,12 +10,14 @@ import {
   type Composition,
   type Control,
   type Group,
+  isCounted,
   type ParamValues,
   paramOf,
 } from '../../poster/compositions/kit.ts';
 import { studio, useDoc } from '../context.ts';
 import { Choose, Picker, Range, Section, Toggle } from '../fields.tsx';
 import { Thumb } from '../Thumb.tsx';
+import { focusBeside } from '../ui.ts';
 
 const GROUPS: readonly { id: Group; title: string }[] = [
   { id: 'Color', title: 'Color fields' },
@@ -67,6 +69,7 @@ function ParamField({ control, values }: { control: Control; values: ParamValues
       return (
         <Range
           {...{ label, min, max, step, unit, least }}
+          isWhole={isCounted(control)}
           value={value as number}
           usual={control.value}
           onChange={change}
@@ -89,21 +92,28 @@ function ParamField({ control, values }: { control: Control; values: ParamValues
 
 export function ArtworkPanel() {
   const doc = useDoc();
-  const { art, palette, paper, selection } = doc;
+  const { art, palette, paper, selection, type, fields, layout } = doc;
   const chosen = compositionOf(art.composition);
   const values = art.params[chosen.id];
+  const isChanged = chosen.controls.some((control) => paramOf(control, values) !== control.value);
   // Only what the small pictures show. Moving a text does not draw them again.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
-  const base = useMemo(() => doc, [art.method, art.params, palette, paper, selection]);
+  const base = useMemo(
+    () => doc,
+    [art.method, art.params, palette, paper, selection, type, fields, layout],
+  );
   return (
     <>
       <Section
         title={chosen.label}
         action={
-          values && (
+          isChanged && (
             <Button
               className="button quiet"
-              onClick={() => studio.edit('Reset artwork', resetParams(chosen.id))}
+              onClick={(event) => {
+                focusBeside(event.currentTarget);
+                studio.edit('Reset artwork', resetParams(chosen.id));
+              }}
             >
               Reset
             </Button>

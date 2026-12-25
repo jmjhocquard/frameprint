@@ -1,10 +1,11 @@
 import { Button } from '@base-ui/react/button';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isDemo } from '../state/film.ts';
 import { filmOf } from '../state/studio.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { fonts, studio, useDoc, useFonts, useStudio } from './context.ts';
+import { focusStage } from './ui.ts';
 
 /** News that need no answer leave by themselves, errors stay until they are closed. */
 const STAY = 9000;
@@ -30,7 +31,13 @@ function JobBar() {
         max={total ?? 1}
         {...(isOpen && { value: done })}
       />
-      <Button className="button" onClick={studio.cancel}>
+      <Button
+        className="button"
+        onClick={() => {
+          focusStage();
+          studio.cancel();
+        }}
+      >
         Cancel
       </Button>
     </div>
@@ -39,16 +46,34 @@ function JobBar() {
 
 function NoticeBar() {
   const notice = useStudio((state) => state.notice);
+  const place = useRef<HTMLDivElement>(null);
+  // Nobody has to hurry while they read it with the pointer or the keyboard on it.
+  const [isHeld, setHeld] = useState(false);
+  const close = () => {
+    focusStage();
+    setHeld(false);
+    studio.dismiss();
+  };
   useEffect(() => {
-    if (!notice || notice.tone === 'error' || notice.action) return;
+    if (isHeld || !notice || notice.tone === 'error' || notice.action) return;
     const timer = setTimeout(studio.dismiss, STAY);
     return () => clearTimeout(timer);
-  }, [notice]);
+  }, [notice, isHeld]);
   return (
     // Always in the page, because a region that arrives with its text is not read out everywhere.
     <div className="notice-place" role={notice?.tone === 'error' ? 'alert' : 'status'}>
       {notice && (
-        <div className="message" data-tone={notice.tone} key={notice.id}>
+        // biome-ignore lint/a11y/noStaticElementInteractions: this only waits while it is in use
+        <div
+          className="message"
+          data-tone={notice.tone}
+          key={notice.id}
+          ref={place}
+          onPointerEnter={() => setHeld(true)}
+          onPointerLeave={() => setHeld(place.current?.contains(document.activeElement) ?? false)}
+          onFocus={() => setHeld(true)}
+          onBlur={() => setHeld(false)}
+        >
           {notice.tone === 'error' && <Icon name="WarningCircle" size={16} />}
           <span className="message-text">{notice.text}</span>
           {notice.action && (
@@ -56,14 +81,14 @@ function NoticeBar() {
               className="button"
               onClick={() => {
                 const { run } = notice.action as NonNullable<typeof notice.action>;
-                studio.dismiss();
+                close();
                 run();
               }}
             >
               {notice.action.label}
             </Button>
           )}
-          <IconButton label="Dismiss" side="top" onClick={studio.dismiss}>
+          <IconButton label="Dismiss" side="top" onClick={close}>
             <Icon name="X" size={16} />
           </IconButton>
         </div>
@@ -76,8 +101,11 @@ function NoticeBar() {
 function FontBar() {
   const { failed, book } = useFonts();
   const doc = useDoc();
-  if (failed.size === 0) return null;
-  const count = failed.size === 1 ? 'A font' : `${failed.size} fonts`;
+  const [closed, setClosed] = useState<ReadonlySet<string> | null>(null);
+  // Without a book not even the first font is there, whichever that was.
+  const missing = book ? fonts.failuresOf(doc) : failed.size;
+  if (missing === 0 || closed === failed) return null;
+  const count = missing === 1 ? 'A font' : `${missing} fonts`;
   return (
     <div className="message" data-tone="error" role="alert">
       <Icon name="WarningCircle" size={16} />
@@ -86,9 +114,27 @@ function FontBar() {
           ? `${count} could not be loaded, so another one stands in. Check your connection.`
           : 'The type could not be loaded, and without it no poster can be drawn. Check your connection.'}
       </span>
-      <Button className="button" onClick={() => void fonts.retry(doc)}>
+      <Button
+        className="button"
+        onClick={() => {
+          focusStage();
+          void fonts.retry(doc);
+        }}
+      >
         Try again
       </Button>
+      {book && (
+        <IconButton
+          label="Dismiss"
+          side="top"
+          onClick={() => {
+            focusStage();
+            setClosed(failed);
+          }}
+        >
+          <Icon name="X" size={16} />
+        </IconButton>
+      )}
     </div>
   );
 }

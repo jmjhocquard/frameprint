@@ -32,27 +32,47 @@ export const withFavorite = (marks: FontMarks, slug: string, isOne: boolean): Fo
 };
 
 export interface FontFilter {
-  /** `null` for all of them. */
+  /** `null` for all of them, as with the foundry. */
+  kind: string | null;
   foundry: string | null;
   isVariable: boolean;
   isFavorite: boolean;
 }
-export const NO_FILTER: FontFilter = { foundry: null, isVariable: false, isFavorite: false };
+export const NO_FILTER: FontFilter = {
+  ...{ kind: null, foundry: null, isVariable: false, isFavorite: false },
+};
 
 export const isVariable = (family: FontFamily): boolean =>
   family.files.some(({ axes }) => axes.length > 0);
 
 export function filterFonts(
   families: readonly FontFamily[],
-  { foundry, isVariable: onlyVariable, isFavorite }: FontFilter,
+  { kind, foundry, isVariable: onlyVariable, isFavorite }: FontFilter,
   marks: FontMarks,
 ): FontFamily[] {
   return families.filter(
     (family) =>
+      (kind === null || family.class === kind) &&
       (foundry === null || family.foundry === foundry) &&
       (!onlyVariable || isVariable(family)) &&
       (!isFavorite || marks.favorites.includes(family.slug)),
   );
+}
+
+const plain = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    // One word, or every font without serifs would be found by `serif`.
+    .replace(/sans[\s-]+serif/g, 'sansserif');
+
+/** Whether each word of a search begins a word of the text, in whatever order. */
+export function matchesWords(text: string, search: string): boolean {
+  const words = plain(text).split(/[\s-]+/);
+  return plain(search)
+    .split(/[\s-]+/)
+    .every((wanted) => words.some((word) => word.startsWith(wanted)));
 }
 
 /** Foundries by name, with the number of their fonts. */

@@ -116,6 +116,8 @@ export interface PaletteSettings {
   order: 'light' | 'hue' | 'share' | 'time' | 'custom';
   /** Colors set by hand. `null` in a place means that the film decides. */
   fixed: readonly (string | null)[];
+  /** Places in `fixed` that only keep an order of one's own. Their colors still follow the tone. */
+  arranged: readonly number[];
   /** Whether single-color compositions use the nearest palette color instead of the measured one. */
   snap: boolean;
   /** Another number gives another, equally fair choice of colors from the same film. */
@@ -187,6 +189,7 @@ export const DEFAULT_PALETTE: PaletteSettings = {
   skipLight: false,
   order: 'light',
   fixed: [],
+  arranged: [],
   snap: false,
   variant: 0,
 };

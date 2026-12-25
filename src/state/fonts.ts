@@ -42,6 +42,8 @@ export interface FontState {
   /** Keys of files that are on their way, and of those that could not be loaded. */
   loading: ReadonlySet<string>;
   failed: ReadonlySet<string>;
+  /** How often those that failed were asked for again. */
+  retries: number;
 }
 
 const AXIS_NAMES: Record<string, string> = {
@@ -77,7 +79,7 @@ export class FontLibrary {
   constructor(tools: FontTools) {
     this.tools = tools;
     const families = new Map(BUNDLED.map((family) => [family.slug, family]));
-    this.state = { book: null, families, loading: new Set(), failed: new Set() };
+    this.state = { book: null, families, loading: new Set(), failed: new Set(), retries: 0 };
   }
 
   getState = (): FontState => this.state;
@@ -182,9 +184,14 @@ export class FontLibrary {
     }
   }
 
+  /** How many files of a document could not be loaded. Small pictures may need other ones. */
+  failuresOf = (doc: PosterDoc): number =>
+    this.wanted(doc).filter(({ family, file }) => this.state.failed.has(faceKey(family, file)))
+      .length;
+
   /** Tries files again that could not be loaded. */
   retry(doc: PosterDoc): Promise<void> {
-    this.set({ failed: new Set() });
+    this.set({ failed: new Set(), retries: this.state.retries + 1 });
     return this.prepare(doc);
   }
 
@@ -260,20 +267,41 @@ export class FontLibrary {
     }
   }
 
-  async removeLocal(slug: string): Promise<void> {
+  /** Deletes a font of the user. Returns what brings it back, and texts that use it with it. */
+  async removeLocal(slug: string): Promise<() => Promise<void>> {
     const families = new Map(this.state.families);
+    const family = families.get(slug);
+    const data = this.localData.get(slug);
+    const { typesetter } = this;
+    if (!family || !data || !typesetter) return async () => undefined;
     families.delete(slug);
     this.localData.delete(slug);
-    this.set({ families });
-    await erase('fonts', slug.slice('local:'.length)).catch(() => undefined);
+    this.set({ families, book: typeBook(typesetter, families) });
+    const id = slug.slice('local:'.length);
+    await erase('fonts', id).catch(() => undefined);
+    return async () => {
+      const font = { id, name: family.family, data };
+      this.addLocal(font, typesetter);
+      await write('fonts', font).catch(() => undefined);
+    };
+  }
+
+  /** How many texts, or kinds of text, of a document are set in a font. */
+  usesOf(doc: PosterDoc, slug: string): number {
+    const own = doc.elements.filter((e) => e.kind === 'text' && e.style.font === slug);
+    return own.length + [doc.type.display, doc.type.text].filter((v) => v.font === slug).length;
   }
 
   /* Type samples */
 
   /** Makes a family usable in the interface itself, for the picker. Returns its CSS name. */
-  async showFace(family: FontFamily, urlOf: (file: string) => string): Promise<string> {
-    const name = `fp-${family.slug.replace(':', '-')}`;
-    const file = pickFile(family, { font: family.slug, weight: 400, italic: false, axes: {} });
+  async showFace(
+    family: FontFamily,
+    urlOf: (file: string) => string,
+    { weight, italic }: Pick<FaceStyle, 'weight' | 'italic'> = { weight: 400, italic: false },
+  ): Promise<string> {
+    const file = pickFile(family, { font: family.slug, weight, italic, axes: {} });
+    const name = `fp-${family.slug}-${file.style}`.replace(/[^\w-]+/g, '-');
     const local = this.localData.get(family.slug);
     if (!this.faces.has(name)) {
       const face = new FontFace(

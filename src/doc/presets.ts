@@ -1,4 +1,5 @@
 import pairings from '../type/pairings.json';
+import { releaseOrder } from './colors.ts';
 import {
   type Art,
   DEFAULT_PALETTE,
@@ -48,7 +49,11 @@ export interface Preset {
 }
 
 const isField = (element: PosterDoc['elements'][number]): element is TextElement =>
-  element.kind === 'text' && element.source !== 'free';
+  // Copies of a text have its source as well, but a style of their own.
+  element.kind === 'text' && element.source !== 'free' && element.id === element.source;
+
+/** An order of one's own belongs to the colors of one film. */
+const orderOf = ({ order }: PaletteSettings) => (order === 'custom' ? 'light' : order);
 
 /** The design of a document as a preset, or only some parts of it. */
 export function partsOf(doc: PosterDoc, parts: readonly Part[] = PARTS): PresetParts {
@@ -62,7 +67,7 @@ export function partsOf(doc: PosterDoc, parts: readonly Part[] = PARTS): PresetP
   );
   const all: Required<PresetParts> = {
     art: { composition, method, params: art.params[composition] ?? {} },
-    color: { paper, palette: { ...palette, fixed: [] } },
+    color: { paper, palette: { ...palette, fixed: [], arranged: [], order: orderOf(palette) } },
     type: { ...type, styles },
     layout,
   };
@@ -87,7 +92,9 @@ export function applyParts(
   }
   if (preset.color && has('color')) {
     const { paper, palette } = preset.color;
-    next = patch(next, { paper, palette: { ...palette, fixed: doc.palette.fixed } });
+    // Colors that were set by hand stay. An order of one's own gives way to the one of the preset.
+    const kept = { ...releaseOrder(doc.palette), order: orderOf(palette) };
+    next = patch(next, { paper, palette: { ...palette, ...kept } });
   }
   if (preset.type && has('type')) {
     const { display, text: small, styles } = preset.type;
@@ -212,6 +219,15 @@ export const PAIRINGS: readonly Pairing[] = [
 ];
 const pairing = (id: string) =>
   (PAIRINGS.find((p) => p.id === id) ?? (PAIRINGS[0] as Pairing)).type;
+
+/** The usual settings for the font that a voice has now: those of its pairing if there is one. */
+export function usualVoice(type: PosterDoc['type'], role: 'display' | 'text'): Voice {
+  const { font } = type[role];
+  const known = PAIRINGS.filter((pairing) => pairing.type[role].font === font);
+  const other = role === 'display' ? 'text' : 'display';
+  const same = known.find((pairing) => pairing.type[other].font === type[other].font);
+  return (same ?? known[0])?.type[role] ?? DEFAULT_TYPE[role];
+}
 
 /* Curated looks */
 

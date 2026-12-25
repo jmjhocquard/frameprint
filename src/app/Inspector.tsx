@@ -261,7 +261,11 @@ function TextSettings({ element }: { element: TextElement }) {
         )}
       </Section>
       <Section title="Letters" isFolded>
-        <TypeControls style={full} onChange={change} />
+        <TypeControls
+          style={full}
+          usual={styleOf({ ...element, style: {} }, type)}
+          onChange={change}
+        />
       </Section>
     </>
   );

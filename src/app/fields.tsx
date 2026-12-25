@@ -29,6 +29,12 @@ function formatOf(step: number, unit?: Unit): Intl.NumberFormatOptions {
   return { maximumFractionDigits: decimalsOf(step), useGrouping: false };
 }
 
+const SPOKEN: Partial<Record<Unit, string>> = {
+  ...{ '°': 'degrees', mm: 'millimeters', px: 'pixels', in: 'inches', s: 'seconds' },
+};
+const spokenOf = (text: string, unit?: Unit) =>
+  unit && unit !== '%' ? `${text} ${SPOKEN[unit] ?? unit}` : text;
+
 interface NumberInputProps {
   label: string;
   value: number;
@@ -36,6 +42,8 @@ interface NumberInputProps {
   max: number;
   step: number;
   unit?: Unit | undefined;
+  /** For things that are counted, of which there are no parts. */
+  isWhole?: boolean;
   /** Hides the label, which is still read out, when something next to it says the same. */
   isBare?: boolean;
   disabled?: boolean;
@@ -44,18 +52,24 @@ interface NumberInputProps {
 
 /** A number to type. The arrow keys change it by a step, with Shift by ten, with Alt by a tenth. */
 export function NumberInput(props: NumberInputProps) {
-  const { label, value, min, max, step, unit, isBare = false, disabled = false, onChange } = props;
+  const { label, value, min, max, step, unit, onChange } = props;
+  const { isWhole = false, isBare = false, disabled = false } = props;
   const id = useId();
-  const written = asWritten(value, step / 10);
+  const finest = isWhole ? 1 : step / 10;
+  const written = asWritten(value, finest);
+  const change = (next: number) => {
+    const taken = isWhole ? Math.round(next) : next;
+    if (taken !== written) onChange(taken);
+  };
   return (
     <NumberField.Root
       className={isBare ? 'number-field' : 'number-field labeled'}
       {...{ id, value: written, min, max, step, disabled }}
-      smallStep={step / 10}
+      smallStep={finest}
       largeStep={step * 10}
       locale="en-US"
-      format={formatOf(step / 10, unit)}
-      onValueChange={(next) => next !== null && next !== written && onChange(next)}
+      format={formatOf(finest, unit)}
+      onValueChange={(next) => next !== null && change(next)}
       // Key presses in quick succession stay one step for undo.
       onValueCommitted={(_, { reason }) => reason !== 'keyboard' && studio.settle()}
     >
@@ -79,13 +93,15 @@ interface RangeProps {
   unit?: Unit | undefined;
   /** Shown in the place of the lowest value, such as `Auto`. */
   least?: string | undefined;
+  isWhole?: boolean;
   disabled?: boolean;
   onChange: (value: number) => void;
 }
 
 /** A slider with its value beside it, which can be typed as well. */
 export function Range(props: RangeProps) {
-  const { label, value, min, max, step, usual, unit, least, disabled = false, onChange } = props;
+  const { label, value, min, max, step, usual, unit, least, onChange } = props;
+  const { isWhole = false, disabled = false } = props;
   const id = useId();
   const isUsual = Math.abs(value - usual) < step / 1000;
   const isLeast = least !== undefined && value <= min;
@@ -111,7 +127,10 @@ export function Range(props: RangeProps) {
         </Button>
       )}
       <span className="range-value" data-least={isLeast || undefined}>
-        <NumberInput isBare {...{ label, value, min, max, step, unit, disabled, onChange }} />
+        <NumberInput
+          isBare
+          {...{ label, value, min, max, step, unit, isWhole, disabled, onChange }}
+        />
         {/* Lies over the number until that is typed in. */}
         {isLeast && (
           <span className="number least" aria-hidden="true">
@@ -122,6 +141,8 @@ export function Range(props: RangeProps) {
       <Slider.Root
         className="range-slider"
         {...{ min, max, step, value, disabled }}
+        locale="en-US"
+        format={formatOf(step, unit)}
         largeStep={Math.max(step, step * Math.round((max - min) / step / 10))}
         thumbAlignment="edge"
         aria-labelledby={id}
@@ -133,7 +154,7 @@ export function Range(props: RangeProps) {
             <Slider.Thumb
               className="slider-thumb"
               aria-labelledby={id}
-              getAriaValueText={(text) => (isLeast ? (least as string) : text)}
+              getAriaValueText={(text) => (isLeast ? (least as string) : spokenOf(text, unit))}
             />
           </Slider.Track>
         </Slider.Control>
@@ -146,6 +167,8 @@ export interface Option<T extends string> {
   value: T;
   label: string;
   icon?: IconName;
+  /** What is read out where the label only shows what it means. */
+  spoken?: string;
 }
 
 interface ChoiceProps<T extends string> {
@@ -179,6 +202,7 @@ export function Segments<T extends string>(props: ChoiceProps<T>) {
             value={option.value}
             className="segment"
             {...(option.icon && { 'aria-label': option.label, title: option.label })}
+            {...(option.spoken && { 'aria-label': option.spoken })}
           >
             {option.icon ? <Icon name={option.icon} size={16} /> : option.label}
           </Radio.Root>
@@ -346,7 +370,9 @@ export function readColor(text: string): string | null {
   const parts = plain.replace(/^rgb\(|\)$/g, '').split(/[\s,]+/);
   const numbers = parts.map(Number);
   const isRgb =
-    parts.length === 3 && numbers.every((n) => n >= 0 && n <= 255 && Number.isInteger(n));
+    parts.length === 3 &&
+    parts.every((part) => part !== '') &&
+    numbers.every((n) => n >= 0 && n <= 255 && Number.isInteger(n));
   return isRgb ? toHex(numbers as unknown as [number, number, number]) : null;
 }
 

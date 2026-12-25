@@ -3,13 +3,13 @@ import { axesOf, hasItalic, weightsOf } from '../state/fonts.ts';
 import type { FontFamily } from '../type/library.ts';
 import { useFonts } from './context.ts';
 import { FontPicker } from './FontPicker.tsx';
-import { Range, Segments, Toggle } from './fields.tsx';
+import { type Option, Range, Segments, Toggle } from './fields.tsx';
 
-const CASES: readonly { value: Case; label: string }[] = [
+const CASES: readonly Option<Case>[] = [
   { value: 'as-typed', label: 'As typed' },
-  { value: 'upper', label: 'ABC' },
-  { value: 'lower', label: 'abc' },
-  { value: 'title', label: 'Abc' },
+  { value: 'upper', label: 'ABC', spoken: 'ABC, all capitals' },
+  { value: 'lower', label: 'abc', spoken: 'abc, all small' },
+  { value: 'title', label: 'Abc', spoken: 'Abc, capital for each word' },
 ];
 const WEIGHT_NAMES: Record<number, string> = {
   ...{ 100: 'Thin', 200: 'Extra light', 300: 'Light', 400: 'Regular', 500: 'Medium' },
@@ -23,8 +23,12 @@ const stepOf = (min: number, max: number) => {
 
 type Change = (label: string, change: Partial<Voice>, key: string) => void;
 
-/** What the letters look like. The same controls set a whole voice and a single element. */
-export function TypeControls({ style, onChange }: { style: Voice; onChange: Change }) {
+/**
+ * What the letters look like. The same controls set a whole voice and a single element. Resetting
+ * one of them goes back to `usual`.
+ */
+export function TypeControls(props: { style: Voice; usual: Voice; onChange: Change }) {
+  const { style, usual, onChange } = props;
   const { families } = useFonts();
   const family = families.get(style.font);
   return (
@@ -33,19 +37,19 @@ export function TypeControls({ style, onChange }: { style: Voice; onChange: Chan
         label="Font"
         value={style.font}
         // Another font has other axes. The weight goes along as far as it can.
-        onChange={(font) => onChange('Font', { font, axes: {} }, 'font')}
+        onChange={(font) => font !== style.font && onChange('Font', { font, axes: {} }, 'font')}
       />
-      {family && <FaceControls {...{ family, style, onChange }} />}
+      {family && <FaceControls {...{ family, style, usual, onChange }} />}
       <Range
         label="Letter spacing"
         value={style.tracking}
-        {...{ min: -100, max: 400, step: 1, usual: 0 }}
+        {...{ min: -100, max: 400, step: 1, usual: usual.tracking }}
         onChange={(tracking) => onChange('Letter spacing', { tracking }, 'tracking')}
       />
       <Range
         label="Line spacing"
         value={style.leading}
-        {...{ min: 0.6, max: 2.4, step: 0.01, usual: 1.2 }}
+        {...{ min: 0.6, max: 2.4, step: 0.01, usual: usual.leading }}
         onChange={(leading) => onChange('Line spacing', { leading }, 'leading')}
       />
       <Segments
@@ -58,8 +62,10 @@ export function TypeControls({ style, onChange }: { style: Voice; onChange: Chan
   );
 }
 
-function FaceControls(props: { family: FontFamily; style: Voice; onChange: Change }) {
-  const { family, style, onChange } = props;
+function FaceControls(props: { family: FontFamily; style: Voice; usual: Voice; onChange: Change }) {
+  const { family, style, usual, onChange } = props;
+  // Weights and axes that suit one font say nothing about another.
+  const known = style.font === usual.font ? usual : null;
   const weights = weightsOf(family, style.italic);
   const others = axesOf(family, style).filter(({ axis }) => axis.tag !== 'wght');
   return (
@@ -68,7 +74,11 @@ function FaceControls(props: { family: FontFamily; style: Voice; onChange: Chang
         <Range
           label="Weight"
           value={Math.min(weights.axis.max, Math.max(weights.axis.min, style.weight))}
-          {...{ min: weights.axis.min, max: weights.axis.max, usual: weights.axis.default }}
+          {...{
+            min: weights.axis.min,
+            max: weights.axis.max,
+            usual: known?.weight ?? weights.axis.default,
+          }}
           step={stepOf(weights.axis.min, weights.axis.max)}
           onChange={(weight) => onChange('Weight', { weight }, 'weight')}
         />
@@ -101,7 +111,7 @@ function FaceControls(props: { family: FontFamily; style: Voice; onChange: Chang
           key={axis.tag}
           label={axis.name || axis.tag}
           value={value}
-          {...{ min: axis.min, max: axis.max, usual: axis.default }}
+          {...{ min: axis.min, max: axis.max, usual: known?.axes[axis.tag] ?? axis.default }}
           step={stepOf(axis.min, axis.max)}
           onChange={(next) =>
             onChange(

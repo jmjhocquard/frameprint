@@ -2,18 +2,20 @@ import { Button } from '@base-ui/react/button';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { useEffect, useRef, useState } from 'react';
-import type { Voice } from '../../doc/document.ts';
+import type { Element, TextElement, Voice } from '../../doc/document.ts';
 import { patch, setVoice } from '../../doc/edit.ts';
-import { PAIRINGS, type Pairing } from '../../doc/presets.ts';
+import { PAIRINGS, type Pairing, usualVoice } from '../../doc/presets.ts';
 import { fontUrl } from '../../state/fonts.ts';
 import { fonts, studio, useDoc, useFonts } from '../context.ts';
 import { Section } from '../fields.tsx';
 import { TypeControls } from '../TypeControls.tsx';
+import { focusBeside } from '../ui.ts';
 
 /** One line in the letters of a voice, with its weight and its axes. */
 function Line({ voice, children }: { voice: Voice; children: string }) {
   const { families } = useFonts();
   const family = families.get(voice.font);
+  const { weight, italic } = voice;
   const place = useRef<HTMLSpanElement>(null);
   const [face, setFace] = useState<string | null>(null);
   useEffect(() => {
@@ -24,7 +26,7 @@ function Line({ voice, children }: { voice: Voice; children: string }) {
       if (!entry?.isIntersecting) return;
       observer.disconnect();
       fonts
-        .showFace(family, fontUrl)
+        .showFace(family, fontUrl, { weight, italic })
         .then((name) => !isGone && setFace(name))
         .catch(() => undefined);
     });
@@ -33,7 +35,7 @@ function Line({ voice, children }: { voice: Voice; children: string }) {
       isGone = true;
       observer.disconnect();
     };
-  }, [family]);
+  }, [family, weight, italic]);
   const axes = Object.entries({ ...voice.axes, wght: voice.weight });
   return (
     <span
@@ -51,6 +53,9 @@ function Line({ voice, children }: { voice: Voice; children: string }) {
   );
 }
 
+const hasOwnFont = (e: Element): e is TextElement =>
+  e.kind === 'text' && e.source !== 'free' && e.style.font !== undefined;
+
 const isSameVoice = (a: Voice, b: Voice) => patch(a, b) === a;
 
 export function TypePanel() {
@@ -61,9 +66,7 @@ export function TypePanel() {
   );
   const use = (pairing: Pairing) =>
     studio.edit(`Type ${pairing.name}`, (doc) => patch(doc, { type: pairing.type }));
-  const own = elements.filter(
-    (e) => e.kind === 'text' && e.source !== 'free' && e.style.font !== undefined,
-  ).length;
+  const own = elements.filter(hasOwnFont).length;
   return (
     <>
       <Section title="Pairings">
@@ -95,17 +98,19 @@ export function TypePanel() {
           own and will not change with these.{' '}
           <Button
             className="link"
-            onClick={() =>
+            onClick={(event) => {
+              focusBeside(event.currentTarget);
               studio.edit('One type for all', (doc) =>
                 patch(doc, {
                   elements: doc.elements.map((e) => {
-                    if (e.kind !== 'text' || e.source === 'free') return e;
+                    if (!hasOwnFont(e)) return e;
+                    // Weight and axes were chosen for the font that goes away with them.
                     const { font: _, weight: _w, italic: _i, axes: _a, ...style } = e.style;
                     return patch(e, { style });
                   }),
                 }),
-              )
-            }
+              );
+            }}
           >
             Use these for all
           </Button>
@@ -114,6 +119,7 @@ export function TypePanel() {
       <Section title="Title" isFolded={false}>
         <TypeControls
           style={type.display}
+          usual={usualVoice(type, 'display')}
           onChange={(label, change, key) =>
             studio.edit(label, setVoice('display', change), `display-${key}`)
           }
@@ -122,6 +128,7 @@ export function TypePanel() {
       <Section title="Small text" isFolded>
         <TypeControls
           style={type.text}
+          usual={usualVoice(type, 'text')}
           onChange={(label, change, key) =>
             studio.edit(label, setVoice('text', change), `text-${key}`)
           }

@@ -25,7 +25,6 @@ import {
   stillsFor,
   withStills,
 } from '../state/exports.ts';
-import { readSetting, writeSetting } from '../state/storage.ts';
 import { canRead, docOf } from '../state/studio.ts';
 import { Icon } from '../ui/Icon.tsx';
 import {
@@ -39,6 +38,7 @@ import {
 } from './context.ts';
 import { NumberInput, Picker, Range, Section, Segments, TextInput, Toggle } from './fields.tsx';
 import { chooseFile, VIDEO_TYPES } from './files.ts';
+import { kept } from './kept.ts';
 import { Modal } from './Modal.tsx';
 import { drawThumb } from './thumbs.ts';
 import { atom, useAtom } from './ui.ts';
@@ -107,40 +107,28 @@ function Preview(props: { scene: Scene; isTransparent: boolean; withBleed: boole
   );
 }
 
-const OWN = 'export-presets';
 /** The user's own ways of exporting, kept in this browser. */
-const ownPresets = atom<readonly ExportPreset[]>([]);
-let hasAsked = false;
-async function loadPresets() {
-  if (hasAsked) return;
-  hasAsked = true;
-  const stored = readExportPresets(await readSetting(OWN));
-  if (ownPresets.get().length === 0) ownPresets.set(stored);
-}
-function keepPresets(presets: readonly ExportPreset[]) {
-  ownPresets.set(presets);
-  void writeSetting(OWN, presets);
-}
+const ownPresets = kept<readonly ExportPreset[]>('export-presets', [], readExportPresets);
 
 /** Choosing, keeping and deleting ways of exporting. */
 function Presets(props: { chosen: ExportSettings; onUse: (preset: ExportPreset) => void }) {
   const { chosen, onUse } = props;
   const { format } = useDoc();
-  const own = useAtom(ownPresets);
+  const own = useAtom(ownPresets.value);
   const [name, setName] = useState<string | null>(null);
-  useEffect(() => void loadPresets(), []);
+  useEffect(() => void ownPresets.load(), []);
   const all = [...EXPORT_PRESETS, ...own];
   const current = matching(all, chosen, format);
   if (name !== null) {
     const keep = () => {
       const given = name.trim() || 'My export';
       const { dpi, unit, bleed } = format;
-      const kept = {
+      const next = {
         ...{ name: given, settings: chosen, dpi: unit === 'px' ? null : dpi },
         bleed: chosen.withBleed ? bleed : 0,
       };
       // The same name again means the same preset, changed.
-      keepPresets([...own.filter((known) => known.name !== given), kept]);
+      void ownPresets.change((now) => [...now.filter((known) => known.name !== given), next]);
       setName(null);
     };
     return (
@@ -178,7 +166,9 @@ function Presets(props: { chosen: ExportSettings; onUse: (preset: ExportPreset) 
       {current && own.includes(current) ? (
         <Button
           className="button quiet"
-          onClick={() => keepPresets(own.filter((known) => known !== current))}
+          onClick={() =>
+            void ownPresets.change((now) => now.filter(({ name: known }) => known !== current.name))
+          }
         >
           Delete preset
         </Button>

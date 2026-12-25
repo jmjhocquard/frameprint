@@ -303,7 +303,8 @@ describe('sceneToPdf', () => {
 
 describe('paletteFile', () => {
   const colors = ['#c81e1e', '#000000'].map((hex, i) => ({
-    ...{ hex, lab: toLab(parseHex(hex) as Rgb), share: 0.75 - i / 2, isFixed: false },
+    ...{ hex, raw: hex, at: i, lab: toLab(parseHex(hex) as Rgb), share: 0.75 - i / 2 },
+    isFixed: false,
   }));
   const text = (kind: 'css' | 'json' | 'gpl', title = 'Heat') =>
     paletteFile(kind, colors, title).text();

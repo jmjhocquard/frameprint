@@ -163,7 +163,7 @@ export function duplicate(
 }
 
 /** Parts that belong to every poster are hidden instead, so they can be brought back. */
-const isBuiltIn = (element: Element): boolean =>
+export const isBuiltIn = (element: Element): boolean =>
   element.kind === 'art' || (element.kind === 'text' && element.id === element.source);
 
 export const removeElements =

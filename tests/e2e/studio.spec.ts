@@ -242,6 +242,43 @@ test.describe('working on a poster', () => {
     await expect(layer(page, 'title')).toHaveCount(1);
   });
 
+  test('moves a color as far as wanted, and lets go of the order again', async ({ page }) => {
+    await openStudio(page);
+    await page.getByRole('tab', { name: 'Color', exact: true }).click();
+    const colors = page.locator('.color-trigger');
+    const before = await colors.allTextContents();
+    await colors.nth(2).click();
+    const up = page.getByRole('button', { name: 'Move up' });
+    await up.click();
+    await expect(colors.nth(1)).toHaveText(before[2] as string);
+    await up.click();
+    await expect(colors.nth(0)).toHaveText(before[2] as string);
+    await expect(up).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(up).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Other colors' })).toBeDisabled();
+    await page.getByRole('combobox', { name: 'Order' }).click();
+    await page.getByRole('option', { name: 'Light to dark' }).click();
+    await expect.poll(() => colors.allTextContents()).toEqual(before);
+    await expect(page.getByRole('button', { name: /^Leave color/ })).toHaveCount(0);
+  });
+
+  test('filters fonts by kind, and says so if none is left', async ({ page }) => {
+    await openStudio(page);
+    await page.getByRole('tab', { name: 'Type', exact: true }).click();
+    // An untouched poster has nothing to reset.
+    await expect(page.getByRole('button', { name: /^Reset/ })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Filter fonts' }).first().click();
+    const filters = page.getByRole('dialog', { name: 'Filter fonts' });
+    await filters.getByRole('combobox', { name: 'Kind' }).click();
+    await page.getByRole('option', { name: 'Blackletter' }).click();
+    await expect(filters).toBeVisible();
+    await filters.getByRole('switch', { name: 'Favorites only' }).click();
+    await page.keyboard.press('Escape');
+    await page.getByRole('combobox', { name: 'Font', exact: true }).first().click();
+    await expect(page.getByText('No font fits these words and filters.')).toBeVisible();
+  });
+
   test('exports by presets, and keeps one of its own', async ({ page }) => {
     await openStudio(page);
     await page.getByRole('button', { name: 'Export', exact: true }).click();

@@ -18,6 +18,10 @@ import type { PaletteSettings } from '../doc/document.ts';
 
 export interface PaletteColor {
   hex: string;
+  /** The same as measured or as set by hand, without the tone of the palette. */
+  raw: string;
+  /** Its place in `fixed` of the settings. Places without a color are not in the palette. */
+  at: number;
   lab: Lab;
   /** How much of the film looks like it, 0 to 1. */
   share: number;
@@ -27,6 +31,8 @@ export interface PaletteColor {
 
 const DARK = 0.24;
 const LIGHT = 0.9;
+/** Colors that differ by no more than what writing them as hex values changes. */
+const ROUNDED = 0.01;
 /** The lightness that contrast leaves alone. */
 const MIDDLE = 0.58;
 
@@ -140,28 +146,40 @@ function sort(
 /** The palette of a film, as the settings ask for it. Empty only if there are no frames. */
 export function filmPalette(frames: readonly Frame[], settings: PaletteSettings): PaletteColor[] {
   const { size, fixed, skipDark, skipLight, hueWeight, lightWeight } = settings;
-  const { merge, variant, order } = settings;
+  const { merge, variant, order, arranged } = settings;
   const all = colorsOf(frames, lightWeight);
   const isWanted = ({ lab }: WeightedColor) =>
     !(skipDark && lab[0] < DARK) && !(skipLight && lab[0] > LIGHT);
   const wanted = all.filter(isWanted);
-  const set = fixed.slice(0, size).map((hex) => (hex ? parseHex(hex) : null));
-  const locked = set.filter((rgb) => rgb !== null).map(toLab);
+  const set = fixed.slice(0, size).map((value, i) => {
+    const rgb = value ? parseHex(value) : null;
+    if (!rgb) return null;
+    const raw = toLab(rgb);
+    // Colors that only have their place by hand are still those of the film.
+    const isFixed = !arranged.includes(i);
+    const lab = isFixed ? raw : adjustLab(raw, settings);
+    return { hex: toHex(isFixed ? rgb : fromLab(lab)), raw: toHex(rgb), lab, isFixed };
+  });
+  const locked = set.filter((color) => color !== null).map(({ lab }) => lab);
   let film = clusterColors(wanted.length > 0 ? wanted : all, size, hueWeight, merge, variant);
   // A locked color stands for the colors that look like it, so the film does not repeat it.
   for (const lab of locked) {
-    if (film.length > size - locked.length) film.splice(nearest(lab, film, hueWeight), 1);
+    const shown = film.map((color) => ({ lab: adjustLab(color.lab, settings) }));
+    const twin = nearest(lab, shown, hueWeight);
+    const isTwin = shown[twin] && labDistance(lab, shown[twin].lab) <= Math.max(merge, ROUNDED);
+    if (isTwin || film.length > size - locked.length) film.splice(twin, 1);
   }
   film = sort(film.slice(0, size - locked.length), order, frames);
   const found: PaletteColor[] = [];
   for (let i = 0; i < size; i++) {
     const own = set[i];
-    if (own) found.push({ hex: toHex(own), lab: toLab(own), share: 0, isFixed: true });
+    if (own) found.push({ ...own, at: i, share: 0 });
     else {
       const next = film.shift();
       if (!next) continue;
       const lab = adjustLab(next.lab, settings);
-      found.push({ hex: toHex(fromLab(lab)), lab, share: next.share, isFixed: false });
+      const [hex, raw] = [toHex(fromLab(lab)), toHex(fromLab(next.lab))];
+      found.push({ hex, raw, at: i, lab, share: next.share, isFixed: false });
     }
   }
   if (locked.length === 0 && lightWeight === 0) return found;

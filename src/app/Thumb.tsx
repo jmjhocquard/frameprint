@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { PosterDoc } from '../doc/document.ts';
 import { compose } from '../poster/compose.ts';
 import { isDemo, samplesOf } from '../state/film.ts';
@@ -17,6 +17,8 @@ export function Thumb({ doc, side = 132 }: { doc: PosterDoc; side?: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const key = useRef({});
   const film = useFilm();
+  // Fonts that are there after a second try are not in the pictures from before it.
+  const retries = useSyncExternalStore(fonts.subscribe, () => fonts.getState().retries);
   const [isSeen, setSeen] = useState(false);
   const [isDrawn, setDrawn] = useState(false);
 
@@ -30,6 +32,7 @@ export function Thumb({ doc, side = 132 }: { doc: PosterDoc; side?: number }) {
     return () => observer.disconnect();
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: drawn again after a retry
   useEffect(() => {
     if (!isSeen || film.expected !== null) return;
     let drop: () => void = () => undefined;
@@ -58,7 +61,7 @@ export function Thumb({ doc, side = 132 }: { doc: PosterDoc; side?: number }) {
       clearTimeout(timer);
       drop();
     };
-  }, [doc, film, isSeen, side]);
+  }, [doc, film, isSeen, side, retries]);
 
   const { width, height } = doc.format;
   return (

@@ -83,6 +83,20 @@ describe('the font library', () => {
     expect(families()).toContain('anton');
   });
 
+  it('counts only the missing fonts of the poster itself', async () => {
+    await library.prepare(doc);
+    const other = setVoice('display', { font: 'anton', weight: 400, axes: {} })(doc);
+    broken.add('anton');
+    await library.prepare(other);
+    expect(library.getState().failed.size).toBe(1);
+    expect(library.failuresOf(doc)).toBe(0);
+    expect(library.failuresOf(other)).toBe(1);
+    broken.clear();
+    await library.retry(other);
+    expect(library.failuresOf(other)).toBe(0);
+    expect(library.getState().retries).toBe(1);
+  });
+
   it('takes a font of the user, and refuses other files', async () => {
     const data = await readFile(new URL(family('anton').files[0]?.file as string, root));
     const mine = await library.importFont(new File([data], 'My Anton.woff2'));
@@ -92,8 +106,14 @@ describe('the font library', () => {
     await library.prepare(own);
     expect(library.isReady(own)).toBe(true);
     expect(library.missingFamilies(own)).toEqual([]);
-    await library.removeLocal(mine.slug);
+    expect(library.usesOf(own, mine.slug)).toBe(1);
+    const before = library.getState().book;
+    const bringBack = await library.removeLocal(mine.slug);
     expect(library.missingFamilies(own)).toEqual([mine.slug]);
+    expect(library.getState().book).not.toBe(before);
+    await bringBack();
+    expect(library.missingFamilies(own)).toEqual([]);
+    expect(library.getState().families.get(mine.slug)?.family).toBe('My Anton');
     for (const content of ['hello', 'wOF2'.padEnd(200, 'x'), 'OTTO'.padEnd(200, 'x')]) {
       await expect(library.importFont(new File([content], 'a.ttf'))).rejects.toThrow(/font|TTF/i);
     }

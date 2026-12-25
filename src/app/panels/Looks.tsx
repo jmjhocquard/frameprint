@@ -20,15 +20,20 @@ import { studio, useDoc } from '../context.ts';
 import { Section, TextInput } from '../fields.tsx';
 import { chooseFile, openFile, storePresets } from '../files.ts';
 import { Thumb } from '../Thumb.tsx';
-import { atom, presetsChanged, useAtom } from '../ui.ts';
+import { atom, focusStage, presetsChanged, useAtom } from '../ui.ts';
 
 /** Which parts of a look are taken over. The choice stays while other panels are open. */
 const chosenParts = atom<readonly Part[]>(PARTS);
 
+type Own = Preset & { createdAt: number };
+/** Writes a preset of the user back to its place in the list. */
+const store = ({ id, name, createdAt, parts }: Own) =>
+  write('presets', { id, name, createdAt, preset: { name, parts } });
+
 /** The presets of the user. One that cannot be read any more is left out. */
-function useOwnPresets(): readonly Preset[] {
+function useOwnPresets(): readonly Own[] {
   const changes = useAtom(presetsChanged);
-  const [own, setOwn] = useState<readonly Preset[]>([]);
+  const [own, setOwn] = useState<readonly Own[]>([]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: read again after every change
   useEffect(() => {
     let isGone = false;
@@ -39,9 +44,9 @@ function useOwnPresets(): readonly Preset[] {
         setOwn(
           stored
             .toSorted((a, b) => b.createdAt - a.createdAt)
-            .flatMap(({ id, preset }) => {
+            .flatMap(({ id, createdAt, preset }) => {
               try {
-                return [{ id, ...readPresetContent(preset, 'preset') }];
+                return [{ id, createdAt, ...readPresetContent(preset, 'preset') }];
               } catch {
                 return [];
               }
@@ -55,18 +60,27 @@ function useOwnPresets(): readonly Preset[] {
   return own;
 }
 
-/** The parts of a document that a look does not change, so small pictures are drawn once. */
+/** The document for the small pictures. It changes only with what a look leaves as it is. */
 function useBase(): PosterDoc {
   const doc = useDoc();
-  const { fields, format, selection, elements, palette } = doc;
-  const { fixed } = palette;
+  const parts = useAtom(chosenParts);
+  const { fields, format, selection, elements, palette, paper, art, type, layout } = doc;
+  const { fixed, arranged } = palette;
+  const left = (part: Part, value: unknown) => (parts.includes(part) ? null : value);
   // biome-ignore lint/correctness/useExhaustiveDependencies: only these parts are still seen
-  return useMemo(() => doc, [fields, format, selection, elements, fixed]);
+  return useMemo(
+    () => doc,
+    [
+      ...[fields, format, selection, elements, fixed, arranged],
+      ...[left('art', art), left('color', palette), left('color', paper)],
+      ...[left('type', type), left('layout', layout)],
+    ],
+  );
 }
 
 function LookButton({ preset, base }: { preset: Preset; base: PosterDoc }) {
   const parts = useAtom(chosenParts);
-  const shown = useMemo(() => applyParts(base, preset.parts), [base, preset]);
+  const shown = useMemo(() => applyParts(base, preset.parts, parts), [base, preset, parts]);
   return (
     <Button
       className="look"
@@ -108,7 +122,7 @@ function PartSwitches() {
   );
 }
 
-function OwnPreset({ preset, base }: { preset: Preset; base: PosterDoc }) {
+function OwnPreset({ preset, base }: { preset: Own; base: PosterDoc }) {
   const [name, setName] = useState<string | null>(null);
   const place = useRef<HTMLDivElement>(null);
   const isRenaming = name !== null;
@@ -128,17 +142,17 @@ function OwnPreset({ preset, base }: { preset: Preset; base: PosterDoc }) {
     try {
       await work;
       presetsChanged.set(presetsChanged.get() + 1);
+      return true;
     } catch (error) {
       studio.notify('error', error instanceof Error ? error.message : 'That did not work.');
+      return false;
     }
   };
   const rename = () => {
     const next = name?.trim().slice(0, 100);
     setName(null);
     if (!next || next === preset.name) return;
-    const { id, parts } = preset;
-    const createdAt = Date.now();
-    void change(write('presets', { id, name: next, createdAt, preset: { name: next, parts } }));
+    void change(store({ ...preset, name: next }));
   };
   return (
     <div className="own-look" ref={place}>
@@ -172,12 +186,13 @@ function OwnPreset({ preset, base }: { preset: Preset; base: PosterDoc }) {
                 <Menu.Item
                   className="menu-item"
                   onClick={() =>
-                    void change(erase('presets', preset.id)).then(() =>
+                    void change(erase('presets', preset.id)).then((isDone) => {
+                      if (!isDone) return;
                       studio.notify('info', `Deleted the preset ${preset.name}.`, {
                         label: 'Bring back',
-                        run: () => void storePresets([preset]),
-                      }),
-                    )
+                        run: () => void change(store(preset)),
+                      });
+                    })
                   }
                 >
                   Delete
@@ -189,6 +204,11 @@ function OwnPreset({ preset, base }: { preset: Preset; base: PosterDoc }) {
       ) : (
         <form
           className="rename"
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return;
+            event.stopPropagation();
+            setName(null);
+          }}
           onSubmit={(event) => {
             event.preventDefault();
             rename();
@@ -209,7 +229,7 @@ function SavePreset() {
   const parts = useAtom(chosenParts);
   const save = async () => {
     const { doc } = studio.getState().history.present.state;
-    const given = name.trim() || doc.fields.title.trim() || 'My look';
+    const given = (name.trim() || doc.fields.title.trim() || 'My look').slice(0, 100);
     if (await storePresets([{ name: given, parts: partsOf(doc, parts) }])) {
       studio.announce(`Saved the preset ${given}`);
       setName('');
@@ -240,6 +260,17 @@ function SavePreset() {
 export function LooksPanel() {
   const own = useOwnPresets();
   const base = useBase();
+  const count = useRef(own.length);
+  useEffect(() => {
+    const isFewer = own.length < count.current;
+    count.current = own.length;
+    if (!isFewer) return;
+    // The menu that deleted a preset is gone with it, and gives the focus to nothing.
+    const timer = setTimeout(() => {
+      if (document.activeElement === document.body) focusStage();
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [own]);
   return (
     <>
       <PartSwitches />

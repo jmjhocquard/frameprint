@@ -8,6 +8,7 @@ import {
   filterFonts,
   foundriesOf,
   groupFonts,
+  matchesWords,
   NO_FILTER,
   NO_MARKS,
   readMarks,
@@ -15,14 +16,15 @@ import {
   withRecent,
 } from '../state/fontmarks.ts';
 import { fontUrl, isLocal } from '../state/fonts.ts';
-import { readSetting, writeSetting } from '../state/storage.ts';
+import { docOf } from '../state/studio.ts';
 import type { FontFamily } from '../type/library.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
-import { fonts, useDoc, useFonts } from './context.ts';
+import { fonts, studio, useDoc, useFonts } from './context.ts';
 import { Picker, Toggle } from './fields.tsx';
 import { chooseFile, FONT_TYPES, openFont } from './files.ts';
-import { atom, useAtom } from './ui.ts';
+import { kept } from './kept.ts';
+import { atom, focusBeside, useAtom } from './ui.ts';
 
 const CLASSES: readonly (readonly [id: string, title: string])[] = [
   ['local', 'Your fonts'],
@@ -38,21 +40,8 @@ const CLASSES: readonly (readonly [id: string, title: string])[] = [
 
 /* What was marked is the same in every picker, and is kept in this browser. */
 
-const marks = atom<FontMarks>(NO_MARKS);
+const marks = kept<FontMarks>('font-marks', NO_MARKS, readMarks);
 const filter = atom<FontFilter>(NO_FILTER);
-const MARKS = 'font-marks';
-let hasAsked = false;
-async function loadMarks() {
-  if (hasAsked) return;
-  hasAsked = true;
-  const stored = readMarks(await readSetting(MARKS));
-  // Something may have been marked in the meantime.
-  if (marks.get() === NO_MARKS) marks.set(stored);
-}
-function mark(next: FontMarks) {
-  marks.set(next);
-  void writeSetting(MARKS, next);
-}
 
 /** A few words in the letters of a family, once they are in view and the font has arrived. */
 function Sample({ family, text }: { family: FontFamily; text: string }) {
@@ -91,8 +80,8 @@ function Sample({ family, text }: { family: FontFamily; text: string }) {
 
 /** Beside the list and not in it, where the arrow keys belong to the fonts. */
 function FontFilters({ all }: { all: readonly FontFamily[] }) {
-  const { foundry, isVariable, isFavorite } = useAtom(filter);
-  const count = [foundry !== null, isVariable, isFavorite].filter(Boolean).length;
+  const { kind, foundry, isVariable, isFavorite } = useAtom(filter);
+  const count = [kind !== null, foundry !== null, isVariable, isFavorite].filter(Boolean).length;
   const change = (next: Partial<FontFilter>) => filter.set({ ...filter.get(), ...next });
   return (
     <Popover.Root>
@@ -106,6 +95,17 @@ function FontFilters({ all }: { all: readonly FontFamily[] }) {
       <Popover.Portal>
         <Popover.Positioner className="positioner" sideOffset={6} collisionPadding={8}>
           <Popover.Popup className="popover" aria-label="Filter fonts">
+            <Picker
+              label="Kind"
+              value={kind ?? ''}
+              options={[
+                { value: '', label: 'All kinds' },
+                ...CLASSES.filter(([id]) => all.some((family) => family.class === id)).map(
+                  ([value, title]) => ({ value, label: title }),
+                ),
+              ]}
+              onChange={(id) => change({ kind: id || null })}
+            />
             <Picker
               label="Foundry"
               value={foundry ?? ''}
@@ -130,7 +130,13 @@ function FontFilters({ all }: { all: readonly FontFamily[] }) {
               onChange={(on) => change({ isFavorite: on })}
             />
             {count > 0 && (
-              <Button className="button" onClick={() => filter.set(NO_FILTER)}>
+              <Button
+                className="button"
+                onClick={(event) => {
+                  focusBeside(event.currentTarget);
+                  filter.set(NO_FILTER);
+                }}
+              >
                 Show all fonts
               </Button>
             )}
@@ -138,6 +144,17 @@ function FontFilters({ all }: { all: readonly FontFamily[] }) {
         </Popover.Positioner>
       </Popover.Portal>
     </Popover.Root>
+  );
+}
+
+/** The poster keeps the name of a deleted font, so bringing it back brings everything back. */
+async function deleteFont({ slug, family }: FontFamily) {
+  const uses = fonts.usesOf(docOf(studio.getState()), slug);
+  const bringBack = await fonts.removeLocal(slug);
+  studio.notify(
+    'info',
+    uses > 0 ? `Deleted ${family}. Archivo stands in for it on this poster.` : `Deleted ${family}.`,
+    { label: 'Bring back', run: () => void bringBack() },
   );
 }
 
@@ -154,9 +171,9 @@ export function FontPicker(props: {
   const id = useId();
   const { families } = useFonts();
   const { title } = useDoc().fields;
-  const marked = useAtom(marks);
+  const marked = useAtom(marks.value);
   const wanted = useAtom(filter);
-  useEffect(() => void loadMarks(), []);
+  useEffect(() => void marks.load(), []);
   const all = [...families.values()];
   const groups = groupFonts(filterFonts(all, wanted, marked), marked, CLASSES);
   const chosen = families.get(value);
@@ -164,7 +181,8 @@ export function FontPicker(props: {
   // Long titles would only show their beginning anyway.
   const sample = title.trim().replace(/\s+/g, ' ').slice(0, 40);
   const onChange = (slug: string) => {
-    mark(withRecent(marks.get(), slug));
+    if (slug === value) return;
+    void marks.change((now) => withRecent(now, slug));
     props.onChange(slug);
   };
   return (
@@ -173,7 +191,7 @@ export function FontPicker(props: {
         {label}
       </span>
       <div className="font-row">
-        <Select.FilterProvider>
+        <Select.FilterProvider filter={matchesWords}>
           <Select.Root
             items={all.map(({ slug, family }) => ({ value: slug, label: family }))}
             value={value}
@@ -230,7 +248,7 @@ export function FontPicker(props: {
         {chosen && (
           <IconButton
             label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
-            onClick={() => mark(withFavorite(marks.get(), value, !isFavorite))}
+            onClick={() => void marks.change((now) => withFavorite(now, value, !isFavorite))}
           >
             <Icon name={isFavorite ? 'StarFill' : 'Star'} size={16} />
           </IconButton>
@@ -242,28 +260,27 @@ export function FontPicker(props: {
           {chosen && !isLocal(chosen.slug) && `By ${chosen.foundry || chosen.designer}`}
           {chosen && isLocal(chosen.slug) && 'Imported, only in this browser'}
         </span>
-        {chosen && isLocal(chosen.slug) ? (
+        {chosen && isLocal(chosen.slug) && (
           <Button
             className="button quiet"
-            onClick={() => {
-              props.onChange('archivo');
-              void fonts.removeLocal(chosen.slug);
+            onClick={(event) => {
+              focusBeside(event.currentTarget);
+              void deleteFont(chosen);
             }}
           >
             Delete font
           </Button>
-        ) : (
-          <Button
-            className="button quiet"
-            onClick={async () => {
-              const file = await chooseFile(FONT_TYPES);
-              const slug = file && (await openFont(file));
-              if (slug) onChange(slug);
-            }}
-          >
-            Import font
-          </Button>
         )}
+        <Button
+          className="button quiet"
+          onClick={async () => {
+            const file = await chooseFile(FONT_TYPES);
+            const slug = file && (await openFont(file));
+            if (slug) onChange(slug);
+          }}
+        >
+          Import font
+        </Button>
       </div>
     </div>
   );

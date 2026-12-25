@@ -100,6 +100,7 @@ export function Timeline() {
             <NumberInput
               label="Frames"
               value={selection.count}
+              isWhole
               {...{ min: 1, max: 240, step: 1 }}
               onChange={(count) => editSelection('Number of frames', { count }, 'count')}
             />
