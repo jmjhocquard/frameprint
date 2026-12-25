@@ -41,10 +41,11 @@ import { TypePanel } from './panels/Type.tsx';
 import { WordsPanel } from './panels/Words.tsx';
 import { Stage } from './Stage.tsx';
 import { shortcutFor } from './shortcuts.ts';
-import { Timeline } from './Timeline.tsx';
+import { heightWithin, Timeline } from './Timeline.tsx';
 import { saveProjectFile, Toolbar } from './Toolbar.tsx';
 import {
   dialog,
+  filmHeight,
   isPreview,
   isStarting,
   openPanel,
@@ -140,6 +141,8 @@ async function begin() {
   hasBegun = true;
   try {
     singleKeys.set((await readSetting('single-keys')) !== false);
+    const height = await readSetting('film-height');
+    if (typeof height === 'number') filmHeight.set(heightWithin(height));
     // The project opens without its imported fonts too, and says which ones are missing.
     await fonts.restoreLocal().catch(() => undefined);
     await keeper.resume();

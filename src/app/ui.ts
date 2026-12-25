@@ -40,6 +40,9 @@ export const dialog = atom<'export' | 'projects' | 'shortcuts' | 'leave' | null>
 /** What was asked for while the poster on screen was not kept, to do it after all. */
 export const leaving = atom<{ go: () => Promise<void> } | null>(null);
 
+/** The height of the film strip in pixels, or `null` for the usual one. */
+export const filmHeight = atom<number | null>(null);
+
 /** Rises whenever the presets of the user have changed. */
 export const presetsChanged = atom(0);
 /** Shortcuts of a single key can be in the way of speech input, so they can be turned off. */

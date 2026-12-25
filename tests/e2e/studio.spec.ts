@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, fixture, REEL, TOLERANCE, test } from './support.ts';
+import { allow, expect, fixture, REEL, TOLERANCE, test } from './support.ts';
 
 /** The new studio beside the old workspace. Every test waits for the page to say it is idle. */
 const idle = (page: Page) =>
@@ -29,8 +29,32 @@ async function importFilm(page: Page, name: string) {
   await idle(page);
 }
 
+test('shows a film that was shot upright the right way up', async ({ page }) => {
+  await openStudio(page);
+  await importFilm(page, 'upright.mp4');
+  const seen = await page
+    .locator('.film-slot img')
+    .first()
+    .evaluate(async (image: HTMLImageElement) => {
+      await image.decode();
+      const { naturalWidth: width, naturalHeight: height } = image;
+      const canvas = Object.assign(document.createElement('canvas'), { width, height });
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      if (!context) throw new Error('No canvas');
+      context.drawImage(image, 0, 0);
+      const at = (y: number) => [...context.getImageData(width / 2, height * y, 1, 1).data];
+      return { aspect: width / height, top: at(0.2), bottom: at(0.8) };
+    });
+  expect(seen.aspect).toBeCloseTo(9 / 16, 1);
+  // Red above, blue below. The stored pictures lie on their side.
+  expect(seen.top[0]).toBeGreaterThan((seen.top[2] ?? 0) + 100);
+  expect(seen.bottom[2]).toBeGreaterThan((seen.bottom[0] ?? 0) + 100);
+});
+
 test.describe('type in the production build', () => {
-  test('sets the title as outlines, in fonts of every kind', async ({ page }) => {
+  test('sets the title as outlines, in fonts of every kind', async ({ page, problems }) => {
+    // Firefox remarks on how the library keeps an open list at its button. That is no fault.
+    allow(problems, /^\[JavaScript Warning: "This site appears to use a scroll-linked positioning/);
     const files: string[] = [];
     page.on('response', (response) => {
       if (/\.(wasm|woff2)$/.test(response.url())) files.push(response.url());
@@ -240,6 +264,28 @@ test.describe('working on a poster', () => {
     await expect(layer(page, 'title')).toHaveCount(0);
     await page.keyboard.press('Control+z');
     await expect(layer(page, 'title')).toHaveCount(1);
+  });
+
+  test('makes the film higher, and keeps it so', async ({ page }) => {
+    await openStudio(page);
+    const strip = page.locator('.strip');
+    const height = async () => (await strip.boundingBox())?.height ?? 0;
+    const usual = await height();
+    const edge = page.getByRole('separator', { name: 'Height of the film' });
+    const box = await edge.boundingBox();
+    if (!box) throw new Error('The film has no edge.');
+    await page.mouse.move(box.x + 300, box.y + 5);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 300, box.y - 75, { steps: 4 });
+    await page.mouse.up();
+    await expect.poll(height).toBeCloseTo(usual + 80, 0);
+    await edge.press('ArrowUp');
+    await expect.poll(height).toBeCloseTo(usual + 88, 0);
+    await page.reload();
+    await idle(page);
+    await expect.poll(height).toBeCloseTo(usual + 88, 0);
+    await edge.dblclick();
+    await expect.poll(height).toBeCloseTo(usual, 0);
   });
 
   test('moves a color as far as wanted, and lets go of the order again', async ({ page }) => {

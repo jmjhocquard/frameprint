@@ -98,7 +98,7 @@ const TYPING =
   'textarea, select, [contenteditable], input:not([type=range], [type=checkbox], [type=radio])';
 /** Controls that need the arrow keys for themselves. */
 const ARROWS =
-  'input, [role=slider], [role=radio], [role=tab], [role=menu], [role=menuitem], [role=listbox], [role=combobox], [role=toolbar], .strip';
+  'input, [role=slider], [role=radio], [role=tab], [role=menu], [role=menuitem], [role=listbox], [role=combobox], [role=toolbar], [role=separator], .strip';
 
 /** The shortcut for a key press, or `null`. What it returns is run instead of the usual action. */
 export function shortcutFor(event: KeyboardEvent): (() => void) | null {

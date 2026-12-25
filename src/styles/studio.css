@@ -1625,12 +1625,49 @@ progress::-moz-progress-bar {
 /* The film: pictures, and beside them the color track where a print carries its sound */
 
 .timeline {
+  position: relative;
   grid-area: timeline;
   display: grid;
   gap: 0.375rem;
   min-width: 0;
   padding: 0.5rem 0.75rem 0.625rem;
   border-top: 1px solid var(--line);
+}
+
+/* Lies over the line above the film. In a panel the film has a height of its own. */
+.film-size {
+  display: none;
+}
+
+.timeline > .film-size {
+  position: absolute;
+  z-index: 4;
+  top: -0.3125rem;
+  right: 0;
+  left: 0;
+  display: block;
+  height: 0.625rem;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.film-size::after {
+  position: absolute;
+  top: 0.25rem;
+  right: 0;
+  left: 0;
+  height: 2px;
+  content: "";
+}
+
+.film-size:hover::after,
+.film-size:active::after,
+.film-size:focus-visible::after {
+  background: var(--lamp);
+}
+
+.film-size:focus-visible {
+  outline: none;
 }
 
 .film-bar,
@@ -1671,7 +1708,9 @@ progress::-moz-progress-bar {
 .strip {
   /* The row for the times along the film. */
   --times: 0.875rem;
-  height: 5.875rem;
+  height: var(--film-height, 5.875rem);
+  /* The poster comes first where a window is low. */
+  max-height: 34dvh;
   overflow: hidden;
   background: var(--base);
 }
@@ -2146,7 +2185,8 @@ progress::-moz-progress-bar {
 @media (max-height: 719px) and (min-width: 600px) {
   .strip {
     --times: 0px;
-    height: 3.5rem;
+    height: var(--film-height, 3.5rem);
+    max-height: 22dvh;
   }
 
   .timeline {
@@ -2249,6 +2289,7 @@ progress::-moz-progress-bar {
   .strip {
     flex: none;
     height: 6.375rem;
+    max-height: none;
   }
 
   .film-bar .select {
@@ -2278,6 +2319,7 @@ progress::-moz-progress-bar {
   .strip {
     flex: none;
     height: 5rem;
+    max-height: none;
   }
 }
 
@@ -2288,10 +2330,17 @@ progress::-moz-progress-bar {
   }
 }
 
+@media (max-width: 599px) {
+  /* Beside the zoom there is room for two short lines. */
+  .demo-extra {
+    display: none;
+  }
+}
+
 @media (max-width: 359px) {
   /* A letter or two of it would say nothing. The menu leads to the list of projects. */
   .project,
-  .demo-extra {
+  .demo-note {
     display: none;
   }
 

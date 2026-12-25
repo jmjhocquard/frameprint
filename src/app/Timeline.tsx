@@ -1,7 +1,15 @@
 import { Button } from '@base-ui/react/button';
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
-import { type PointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type PointerEvent,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { type Frame, frameHex } from '../core/film.ts';
 import { formatTime, parseTime } from '../core/sampling.ts';
 import { indexAt, nearestIndex } from '../core/selection.ts';
@@ -17,6 +25,7 @@ import {
 } from '../editor/moments.ts';
 import { timeMarks } from '../editor/ruler.ts';
 import { MAX_FRAMES } from '../state/film.ts';
+import { writeSetting } from '../state/storage.ts';
 import { canRead, docOf } from '../state/studio.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
@@ -31,11 +40,65 @@ import {
 } from './context.ts';
 import { AddByTime, editSelection, ModePicker, SceneSteps } from './FilmTools.tsx';
 import { NumberInput, Toggle } from './fields.tsx';
-import { focusFilm, hoverTime, useAtom } from './ui.ts';
+import { filmHeight, focusFilm, hoverTime, useAtom } from './ui.ts';
 
 const MAX_ZOOM = 16;
 /** Moments that one press reads around the marked frame. */
 const CLOSER = 24;
+
+const HEIGHTS = { least: 64, most: 320, usual: 94, step: 8 } as const;
+export const heightWithin = (height: number) =>
+  Math.round(Math.min(HEIGHTS.most, Math.max(HEIGHTS.least, height)));
+
+/** The upper edge of the film. Dragging it, or the arrow keys, makes the pictures larger. */
+function FilmSize() {
+  const height = useAtom(filmHeight) ?? HEIGHTS.usual;
+  const from = useRef<{ y: number; height: number } | null>(null);
+  const keep = () => void writeSetting('film-height', filmHeight.get());
+  const change = (next: number | null) => {
+    filmHeight.set(next === null ? null : heightWithin(next));
+    if (!from.current) keep();
+  };
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a rule cannot be moved
+    <div
+      className="film-size"
+      role="separator"
+      tabIndex={0}
+      aria-label="Height of the film"
+      aria-orientation="horizontal"
+      aria-valuemin={HEIGHTS.least}
+      aria-valuemax={HEIGHTS.most}
+      aria-valuenow={height}
+      title="Drag to make the film higher, double-click to reset"
+      onDoubleClick={() => change(null)}
+      onKeyDown={(event) => {
+        const { key } = event;
+        if (key === 'ArrowUp') change(height + HEIGHTS.step);
+        else if (key === 'ArrowDown') change(height - HEIGHTS.step);
+        else if (key === 'Home') change(HEIGHTS.least);
+        else if (key === 'End') change(HEIGHTS.most);
+        else return;
+        event.preventDefault();
+      }}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        // What is on screen counts, which low windows limit.
+        const strip = event.currentTarget.parentElement?.querySelector('.strip');
+        from.current = { y: event.clientY, height: strip?.clientHeight ?? height };
+      }}
+      onPointerMove={(event) => {
+        const start = from.current;
+        if (start) change(start.height + start.y - event.clientY);
+      }}
+      onLostPointerCapture={() => {
+        from.current = null;
+        keep();
+      }}
+    />
+  );
+}
 
 /** Where a moment is on the film, for CSS. */
 const at = (time: number, duration: number) => `${((time / duration) * 100).toFixed(3)}%`;
@@ -83,6 +146,7 @@ export function Timeline() {
   const [zoom, setZoom] = useState(1);
   return (
     <>
+      <FilmSize />
       <div className="film-bar">
         <ModePicker
           samples={samples}
@@ -158,6 +222,7 @@ function Strip({ zoom, used, index, isReading, frame }: StripProps) {
   const film = useFilm();
   const { selection, art } = useDoc();
   const hovered = useAtom(hoverTime);
+  const height = useAtom(filmHeight);
   const { frames, scenes, duration } = film;
   const view = useRef<HTMLDivElement>(null);
   /** The width of the strip, and the height of the pictures in it. */
@@ -212,7 +277,12 @@ function Strip({ zoom, used, index, isReading, frame }: StripProps) {
   const { from, to } = selection;
 
   return (
-    <div ref={view} className="strip" data-zoomed={zoom > 1 || undefined}>
+    <div
+      ref={view}
+      className="strip"
+      data-zoomed={zoom > 1 || undefined}
+      style={height === null ? {} : ({ '--film-height': `${height}px` } as CSSProperties)}
+    >
       <div
         className="film"
         style={{ width: `${zoom * 100}%` }}
