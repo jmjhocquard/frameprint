@@ -23,6 +23,8 @@ import {
 /** The colors of a film on their way to print: what each step of the work changes. */
 test.describe('from film to print', () => {
   test('chooses frames in every way, and goes through the film by scene', async ({ page }) => {
+    // Six files are read back, which takes WebKit half a minute on a busy computer.
+    test.slow();
     await openBarcode(page);
     await importFilm(page, 'six-colors.mp4');
     const mode = page.getByRole('combobox', { name: 'How frames are chosen' });

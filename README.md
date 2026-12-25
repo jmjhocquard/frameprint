@@ -96,7 +96,7 @@ Which films open depends on the codecs of your browser. H.264 in MP4 and VP9 in 
 
 ## Speed
 
-@@PERF@@
+Reading a film took 6 to 12 seconds in Chromium and 11 to 18 in Firefox on a busy computer, for four films between one and twelve minutes; one of two hours took 6 in both. Another look or another choice of frames then shows within a tenth of a second. An A1 poster takes half a second as PDF, and 7 to 8 seconds as a PNG at 300 dpi.
 
 [How this was measured](docs/PERFORMANCE.md)
 
