@@ -1,0 +1,3671 @@
+[
+  {
+    "slug": "abordage",
+    "family": "Abordage",
+    "foundry": "Velvetyne",
+    "designer": "Ange Degheest, Eugénie Bidaut",
+    "sourceUrl": "https://gitlab.com/Eugenie-B/degheest-types",
+    "version": "1.000",
+    "license": "OFL-1.1",
+    "licenseFile": "abordage/LICENSE.txt",
+    "copyright": "Copyright (c) <03/05/2021>, <Eugénie Bidaut> (<www.eugéniebidaut.eu|eugenie.bidaut@protonmail.com>), with Reserved Font Name <Latitude>, with Reserved Font Name <Équateur>, with Reserved Font Name <Abordage>.",
+    "reservedNames": ["Abordage"],
+    "class": "display",
+    "tags": ["heavy", "signage"],
+    "scripts": ["latin"],
+    "glyphs": 273,
+    "files": [
+      {
+        "file": "abordage/Abordage-Regular.woff2",
+        "style": "Regular",
+        "bytes": 16588,
+        "sha256": "8282d267a89671a0ab23ee6a524fb15ce9827dd751cc9ddb4bdee86873fb3398",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "absans",
+    "family": "Absans",
+    "foundry": "Collletttivo",
+    "designer": "Valerio Monopoli",
+    "sourceUrl": "https://github.com/collletttivo/absans",
+    "version": "1.200",
+    "license": "OFL-1.1",
+    "licenseFile": "absans/LICENSE.txt",
+    "copyright": "Copyright © 2023, Collletttivo (https://www.collletttivo.it/ | collletttivo@gmail.com)",
+    "reservedNames": [],
+    "class": "sans",
+    "tags": ["grotesque", "neutral"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 701,
+    "files": [
+      {
+        "file": "absans/Absans-Regular.woff2",
+        "style": "Regular",
+        "bytes": 55752,
+        "sha256": "d06ffd98b8589388113f58b8f9393e6267e367c6006bbecbe4cc139613ca6c39",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "anthony",
+    "family": "Anthony",
+    "foundry": "Velvetyne",
+    "designer": "Sun Young Oh",
+    "sourceUrl": "https://gitlab.com/velvetyne/anthony",
+    "version": "1.000",
+    "license": "OFL-1.1",
+    "licenseFile": "anthony/LICENSE.txt",
+    "copyright": "Copyright (c) 2021 Sun Young Oh (hello@sunyoungoh.com) with Reserved Font Name Anthony.",
+    "reservedNames": ["Anthony"],
+    "class": "display",
+    "tags": ["calligraphic", "angular"],
+    "scripts": ["latin"],
+    "glyphs": 294,
+    "files": [
+      {
+        "file": "anthony/Anthony.woff2",
+        "style": "Regular",
+        "bytes": 22236,
+        "sha256": "d29302cb209313a1278e595494e02be2e87c34bbaf8b48bce203c759ce090b13",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "anton",
+    "family": "Anton",
+    "foundry": "Vernon Adams",
+    "designer": "Vernon Adams",
+    "sourceUrl": "https://github.com/googlefonts/AntonFont",
+    "version": "2.116",
+    "license": "OFL-1.1",
+    "licenseFile": "anton/LICENSE.txt",
+    "copyright": "Copyright 2020 The Anton Project Authors (https://github.com/googlefonts/AntonFont.git)",
+    "reservedNames": [],
+    "class": "display",
+    "tags": ["condensed", "heavy", "poster"],
+    "scripts": ["latin", "latin-ext", "vietnamese"],
+    "glyphs": 1373,
+    "files": [
+      {
+        "file": "anton/Anton-Regular.woff2",
+        "style": "Regular",
+        "bytes": 65132,
+        "sha256": "4153c2be0f7e2d372ef66f96cc3e6f23a0b914dcea0b4910bf1dc643e43ad8a9",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "anybody",
+    "family": "Anybody",
+    "foundry": "Etcetera Type Company",
+    "designer": "Tyler Finck",
+    "sourceUrl": "https://github.com/Etcetera-Type-Co/Anybody",
+    "version": "1.114",
+    "license": "OFL-1.1",
+    "licenseFile": "anybody/LICENSE.txt",
+    "copyright": "Copyright 2020 The Anybody Project Authors (https://github.com/Etcetera-Type-Co/Anybody)",
+    "reservedNames": [],
+    "class": "display",
+    "tags": ["width axis", "square", "retro"],
+    "scripts": ["latin", "latin-ext", "vietnamese"],
+    "glyphs": 785,
+    "files": [
+      {
+        "file": "anybody/Anybody-Variable.woff2",
+        "style": "Variable",
+        "bytes": 95960,
+        "sha256": "05db38bbaeb9834f43f70e4455a9a4570235d60f2b5a5256fed1c0c79fef6293",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wdth",
+            "name": "Width",
+            "min": 50,
+            "default": 100,
+            "max": 150
+          },
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 100,
+            "default": 100,
+            "max": 900
+          }
+        ]
+      },
+      {
+        "file": "anybody/Anybody-Italic-Variable.woff2",
+        "style": "Variable Italic",
+        "bytes": 105004,
+        "sha256": "fff161a75e7371b53060b5357c2dd9efe1d3f7195bf1661f554b1b5dfa02bf57",
+        "weight": null,
+        "width": 100,
+        "italic": true,
+        "axes": [
+          {
+            "tag": "wdth",
+            "name": "Width",
+            "min": 50,
+            "default": 100,
+            "max": 150
+          },
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 100,
+            "default": 100,
+            "max": 900
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "apfel-grotezk",
+    "family": "Apfel Grotezk",
+    "foundry": "Collletttivo",
+    "designer": "Luigi Gorlero",
+    "sourceUrl": "https://github.com/collletttivo/apfel-grotezk",
+    "version": "2.000",
+    "license": "OFL-1.1",
+    "licenseFile": "apfel-grotezk/LICENSE.txt",
+    "copyright": "Copyright © 2023, Collletttivo (https://www.collletttivo.it/ | collletttivo@gmail.com)",
+    "reservedNames": [],
+    "class": "sans",
+    "tags": ["grotesque", "compact", "cut"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 346,
+    "files": [
+      {
+        "file": "apfel-grotezk/ApfelGrotezk-Regular.woff2",
+        "style": "Regular",
+        "bytes": 19576,
+        "sha256": "b1ff1af663c9df5988811c053e0523fc46400c7188418aa879a747f25560a505",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "apfel-grotezk/ApfelGrotezk-Fett.woff2",
+        "style": "Fett",
+        "bytes": 19876,
+        "sha256": "1a2d4d5fede6715796d62bb8bae03317c305703b33116d247041d8848884f916",
+        "weight": 700,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "apfel-grotezk/ApfelGrotezk-Satt.woff2",
+        "style": "Satt",
+        "bytes": 19392,
+        "sha256": "3dd7e31cd90beb0ae55f1fc342b8763f95202897f5089187cfc23ed48592d24d",
+        "weight": 900,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "apfel-grotezk/ApfelGrotezk-Brukt.woff2",
+        "style": "Brukt",
+        "bytes": 35188,
+        "sha256": "36a426db3363ba97f786aaa92272346610f798238d26614d14fa98eaaeb96c69",
+        "weight": 300,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "archivo",
+    "family": "Archivo",
+    "foundry": "Omnibus-Type",
+    "designer": "Héctor Gatti",
+    "sourceUrl": "https://github.com/Omnibus-Type/Archivo",
+    "version": "2.001",
+    "license": "OFL-1.1",
+    "licenseFile": "archivo/LICENSE.txt",
+    "copyright": "Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)",
+    "reservedNames": [],
+    "class": "sans",
+    "tags": ["grotesque", "width axis", "condensed"],
+    "scripts": ["latin", "latin-ext", "vietnamese"],
+    "glyphs": 832,
+    "files": [
+      {
+        "file": "archivo/Archivo-Variable.woff2",
+        "style": "Variable",
+        "bytes": 196472,
+        "sha256": "c27f52423141acbc78163fe387916673417ee657917ab1c3d5293da3022aa470",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 100,
+            "default": 600,
+            "max": 900
+          },
+          {
+            "tag": "wdth",
+            "name": "Width",
+            "min": 62,
+            "default": 100,
+            "max": 125
+          }
+        ]
+      },
+      {
+        "file": "archivo/Archivo-Italic-Variable.woff2",
+        "style": "Variable Italic",
+        "bytes": 221336,
+        "sha256": "0b8fcf5223f77e4bbcf938af2120367dbd387f3a5712bec274a8e965e9bc04e3",
+        "weight": null,
+        "width": 100,
+        "italic": true,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 100,
+            "default": 600,
+            "max": 900
+          },
+          {
+            "tag": "wdth",
+            "name": "Width",
+            "min": 62,
+            "default": 100,
+            "max": 125
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "aujournuit",
+    "family": "Aujournuit",
+    "foundry": "Collletttivo",
+    "designer": "Teo Gaudet",
+    "sourceUrl": "https://github.com/collletttivo/aujournuit",
+    "version": "1.006",
+    "license": "OFL-1.1",
+    "licenseFile": "aujournuit/LICENSE.txt",
+    "copyright": "Copyright © 2023, Collletttivo (https://www.collletttivo.it/ | collletttivo@gmail.com)",
+    "reservedNames": [],
+    "class": "display",
+    "tags": ["width axis", "contrast"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 418,
+    "files": [
+      {
+        "file": "aujournuit/Aujournuit-VariableVF.woff2",
+        "style": "Variable",
+        "bytes": 53656,
+        "sha256": "1ef60cd3123577cad07fa22312943425b9c973cc5e0820fe83022a8071639fa8",
+        "weight": null,
+        "width": 50,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wdth",
+            "name": "Width",
+            "min": 50,
+            "default": 50,
+            "max": 200
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "bahiana",
+    "family": "Bahiana",
+    "foundry": "Omnibus-Type",
+    "designer": "Pablo Cosgaya, Dani Raskovsky",
+    "sourceUrl": "https://github.com/Omnibus-Type/Bahiana",
+    "version": "1.007",
+    "license": "OFL-1.1",
+    "licenseFile": "bahiana/LICENSE.txt",
+    "copyright": "Copyright (c) 2018, The Bahiana Project Authors (www. omnibus.type.com | omnibus.type@gmail.com)",
+    "reservedNames": [],
+    "class": "display",
+    "tags": ["condensed", "rough", "hand cut"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 888,
+    "files": [
+      {
+        "file": "bahiana/Bahiana-Regular.woff2",
+        "style": "Regular",
+        "bytes": 46776,
+        "sha256": "2d43280734667c019b19287d74d07d334b08265eba9939382079cbce956e322e",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "ballet",
+    "family": "Ballet",
+    "foundry": "Omnibus-Type",
+    "designer": "Maximiliano R. Sproviero",
+    "sourceUrl": "https://github.com/Omnibus-Type/Ballet",
+    "version": "1.100",
+    "license": "OFL-1.1",
+    "licenseFile": "ballet/LICENSE.txt",
+    "copyright": "Copyright 2020 The Ballet Project Authors (https://github.com/Omnibus-Type/Ballet)",
+    "reservedNames": [],
+    "class": "script",
+    "tags": ["formal", "ornate", "optical size"],
+    "scripts": ["latin", "latin-ext", "vietnamese"],
+    "glyphs": 914,
+    "files": [
+      {
+        "file": "ballet/Ballet-Variable.woff2",
+        "style": "Variable",
+        "bytes": 59816,
+        "sha256": "1b5b287a64a03aac5d3d573848dc45e15518f1033508b874f6f3a7cc8a8ff56f",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "opsz",
+            "name": "Optical size",
+            "min": 16,
+            "default": 16,
+            "max": 72
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "basteleur",
+    "family": "Basteleur",
+    "foundry": "Velvetyne",
+    "designer": "Keussel",
+    "sourceUrl": "https://gitlab.com/velvetyne/basteleur",
+    "version": "1.300",
+    "license": "OFL-1.1",
+    "licenseFile": "basteleur/LICENSE.txt",
+    "copyright": "Copyright (c) 2021, Keussel (www.keussel.studio|contact@keussel.studio), with Reserved Font Name Basteleur.",
+    "reservedNames": ["Basteleur"],
+    "class": "display",
+    "tags": ["medieval", "soft", "heavy"],
+    "scripts": ["latin", "latin-ext", "greek"],
+    "glyphs": 493,
+    "files": [
+      {
+        "file": "basteleur/Basteleur-Moonlight.woff2",
+        "style": "Moonlight",
+        "bytes": 43804,
+        "sha256": "fbe3350a7bdd5155245c7f2ed5b846aae2b1182044e93bf2bff98569622eeda1",
+        "weight": 300,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "basteleur/Basteleur-Bold.woff2",
+        "style": "Bold",
+        "bytes": 47068,
+        "sha256": "7299f96c3f84bc11e945363a290e2ab6e6837aff77dc44df008ce3a4f8a813b1",
+        "weight": 700,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "big-shoulders-display",
+    "family": "Big Shoulders Display",
+    "foundry": "XO Type Co",
+    "designer": "Patric King",
+    "sourceUrl": "https://github.com/xotypeco/big_shoulders",
+    "version": "2.002",
+    "license": "OFL-1.1",
+    "licenseFile": "big-shoulders-display/LICENSE.txt",
+    "copyright": "Copyright 2019 The Big Shoulders Project Authors (https://github.com/xotypeco/big_shoulders)",
+    "reservedNames": [],
+    "class": "display",
+    "tags": ["condensed", "tall", "industrial"],
+    "scripts": ["latin", "latin-ext", "vietnamese"],
+    "glyphs": 1074,
+    "files": [
+      {
+        "file": "big-shoulders-display/BigShouldersDisplay-Variable.woff2",
+        "style": "Variable",
+        "bytes": 86236,
+        "sha256": "c18a382cb83d54e36dde726633b17afacaac795af505a704562d234253ecd632",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 100,
+            "default": 100,
+            "max": 900
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "bluunext",
+    "family": "Bluu Next",
+    "foundry": "Velvetyne",
+    "designer": "Jean-Baptiste Morizot",
+    "sourceUrl": "https://github.com/velvetyne/BluuNext",
+    "version": "1.004",
+    "license": "OFL-1.1",
+    "licenseFile": "bluunext/LICENSE.txt",
+    "copyright": "Copyright (c) 2014, Jean-Baptiste Morizot, (http://cargocollective.com/jbmrz), with Reserved Font Name \"BluuNext\".\nCopyright (c) <2014>, Velvetyne.fr (http://velvetyne.fr/)",
+    "reservedNames": ["BluuNext"],
+    "class": "serif",
+    "tags": ["heavy", "sharp", "high contrast"],
+    "scripts": ["latin"],
+    "glyphs": 283,
+    "files": [
+      {
+        "file": "bluunext/BluuNext-Bold.woff2",
+        "style": "Bold",
+        "bytes": 22464,
+        "sha256": "7c4114a64c6dfa8fa22081ee5be2c033890bfc79a7d00445a4fefb7d6e8f9dae",
+        "weight": 700,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "bluunext/BluuNext-Bolditalic.woff2",
+        "style": "Bold Italic",
+        "bytes": 17532,
+        "sha256": "0520288c8f3a903c6286f2bba1f4d3ec17650b5b0e1f3562dbfe4d7fdc4bf183",
+        "weight": 700,
+        "width": 100,
+        "italic": true,
+        "axes": []
+      },
+      {
+        "file": "bluunext/BluuNext-Titling.woff2",
+        "style": "Titling",
+        "bytes": 17844,
+        "sha256": "e2c606fd6aee386b4f3fd6cfbb44617d2498d521959fb618b9af6acba201133a",
+        "weight": 600,
+        "width": 87.5,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "bodoni-moda",
+    "family": "Bodoni Moda",
+    "foundry": "indestructible type*",
+    "designer": "Owen Earl",
+    "sourceUrl": "https://github.com/indestructible-type/Bodoni",
+    "version": "2.005",
+    "license": "OFL-1.1",
+    "licenseFile": "bodoni-moda/LICENSE.txt",
+    "copyright": "Copyright 2020 The Bodoni Moda Project Authors (https://github.com/indestructible-type/Bodoni)",
+    "reservedNames": [],
+    "class": "serif",
+    "tags": ["high contrast", "didone", "fashion"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 563,
+    "files": [
+      {
+        "file": "bodoni-moda/BodoniModa-Variable.woff2",
+        "style": "Variable",
+        "bytes": 77600,
+        "sha256": "35e72973dff1abe7d7aaa4fe3642e12448853e382640de02542e1b3a4c203f5a",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 400,
+            "default": 400,
+            "max": 900
+          },
+          {
+            "tag": "opsz",
+            "name": "Optical size",
+            "min": 6,
+            "default": 11,
+            "max": 96
+          }
+        ]
+      },
+      {
+        "file": "bodoni-moda/BodoniModa-Italic-Variable.woff2",
+        "style": "Variable Italic",
+        "bytes": 89132,
+        "sha256": "2110fdccaceb691d0bda83e7d2611c2c1c58c7157652eee0e13a825a7464aabc",
+        "weight": null,
+        "width": 100,
+        "italic": true,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 400,
+            "default": 400,
+            "max": 900
+          },
+          {
+            "tag": "opsz",
+            "name": "Optical size",
+            "min": 6,
+            "default": 11,
+            "max": 96
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "borges",
+    "family": "Borges",
+    "foundry": "Collletttivo",
+    "designer": "Matteo Bertin",
+    "sourceUrl": "https://github.com/collletttivo/borges",
+    "version": "1.000",
+    "license": "OFL-1.1",
+    "licenseFile": "borges/LICENSE.txt",
+    "copyright": "Copyright © 2025, Matteo Bertin (https://www.matteobertin.it/ | info@matteobertin.it)",
+    "reservedNames": [],
+    "class": "experimental",
+    "tags": ["pixel", "serif"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 481,
+    "files": [
+      {
+        "file": "borges/Borges-SquarePixelRegular.woff2",
+        "style": "Square Pixel",
+        "bytes": 14940,
+        "sha256": "0ec0e3f36aba984f24de286ccafaa047206445a16c16114e5ed266bc7f343b2d",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "bricolage-grotesque",
+    "family": "Bricolage Grotesque",
+    "foundry": "Atelier Triay",
+    "designer": "Mathieu Triay",
+    "sourceUrl": "https://github.com/ateliertriay/bricolage",
+    "version": "1.001",
+    "license": "OFL-1.1",
+    "licenseFile": "bricolage-grotesque/LICENSE.txt",
+    "copyright": "Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)",
+    "reservedNames": [],
+    "class": "sans",
+    "tags": ["grotesque", "quirky", "optical size"],
+    "scripts": ["latin", "latin-ext", "vietnamese"],
+    "glyphs": 597,
+    "files": [
+      {
+        "file": "bricolage-grotesque/BricolageGrotesque-Variable.woff2",
+        "style": "Variable",
+        "bytes": 208496,
+        "sha256": "ccacf156a9d50757c5f28258b8fe94a5f84e928c5766deaf8f960d4d28483a95",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "opsz",
+            "name": "Optical size",
+            "min": 12,
+            "default": 96,
+            "max": 96
+          },
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 200,
+            "default": 800,
+            "max": 800
+          },
+          {
+            "tag": "wdth",
+            "name": "Width",
+            "min": 75,
+            "default": 100,
+            "max": 100
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "bungee",
+    "family": "Bungee",
+    "foundry": "David Jonathan Ross",
+    "designer": "David Jonathan Ross",
+    "sourceUrl": "https://github.com/djrrb/Bungee",
+    "version": "2.000",
+    "license": "OFL-1.1",
+    "licenseFile": "bungee/LICENSE.txt",
+    "copyright": "Copyright 2023 The Bungee Project Authors (https://github.com/djrrb/Bungee)",
+    "reservedNames": [],
+    "class": "display",
+    "tags": ["signage", "vertical", "heavy"],
+    "scripts": ["latin", "latin-ext", "vietnamese"],
+    "glyphs": 1063,
+    "files": [
+      {
+        "file": "bungee/Bungee-Regular.woff2",
+        "style": "Regular",
+        "bytes": 44972,
+        "sha256": "e6dfbce21a0980461a92a716f2f3e71e9f887c3f42de9b11fbb2195bf584df5c",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "cairo",
+    "family": "Cairo",
+    "foundry": "Kief Type Foundry",
+    "designer": "Mohamed Gaber, Accademia di Belle Arti di Urbino",
+    "sourceUrl": "https://github.com/Gue3bara/Cairo",
+    "version": "3.130",
+    "license": "OFL-1.1",
+    "licenseFile": "cairo/LICENSE.txt",
+    "copyright": "Copyright 2009 The Cairo Project Authors (https://github.com/Gue3bara/Cairo)",
+    "reservedNames": [],
+    "class": "sans",
+    "tags": ["slant axis", "geometric"],
+    "scripts": ["latin", "latin-ext", "arabic"],
+    "glyphs": 1956,
+    "files": [
+      {
+        "file": "cairo/Cairo-Variable.woff2",
+        "style": "Variable",
+        "bytes": 181384,
+        "sha256": "ac0f724b716a026a84ec13ee734b5c18c9410519b453f951746d41944c56d17c",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 200,
+            "default": 400,
+            "max": 1000
+          },
+          {
+            "tag": "slnt",
+            "name": "Slant",
+            "min": -11,
+            "default": 0,
+            "max": 11
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "chunk",
+    "family": "Chunk",
+    "foundry": "The League of Moveable Type",
+    "designer": "Meredith Mandel",
+    "sourceUrl": "https://github.com/theleagueof/chunk",
+    "version": "2.001",
+    "license": "OFL-1.1",
+    "licenseFile": "chunk/LICENSE.txt",
+    "copyright": "Copyright (c) 2009, Meredith Mandel <meredith@meredithmandel.com>, with Reserved Font Name: \"Chunk\".",
+    "reservedNames": ["Chunk"],
+    "class": "slab",
+    "tags": ["heavy", "western", "poster"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 327,
+    "files": [
+      {
+        "file": "chunk/ChunkFive-Regular.woff2",
+        "style": "Regular",
+        "bytes": 18688,
+        "sha256": "f4d58523a94136c0c75ef463b1ba042bfb324454492fccf7b613892426879b36",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "coconat",
+    "family": "Coconat",
+    "foundry": "Collletttivo",
+    "designer": "Sara Lavazza",
+    "sourceUrl": "https://github.com/collletttivo/coconat",
+    "version": "1.000",
+    "license": "OFL-1.1",
+    "licenseFile": "coconat/LICENSE.txt",
+    "copyright": "Copyright © 2023, Collletttivo (https://www.collletttivo.it/ | collletttivo@gmail.com)",
+    "reservedNames": [],
+    "class": "display",
+    "tags": ["curvy", "high contrast", "serif"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 340,
+    "files": [
+      {
+        "file": "coconat/Coconat-Regular.woff2",
+        "style": "Regular",
+        "bytes": 23696,
+        "sha256": "ab08da8fdf6920cb76feb93c4a91efc93cb1359023638005c5d10522c21c6a59",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "coconat/Coconat-Bold.woff2",
+        "style": "Bold",
+        "bytes": 24132,
+        "sha256": "689453522a5cd60c2184f07cd235df862ad3471a346b19c405de2ccd89516c08",
+        "weight": 900,
+        "width": 150,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "director",
+    "family": "Director",
+    "foundry": "Velvetyne",
+    "designer": "Ange Degheest, May Jolivet, Justine Herbel",
+    "sourceUrl": "https://gitlab.com/Eugenie-B/degheest-types",
+    "version": "1.000",
+    "license": "OFL-1.1",
+    "licenseFile": "director/LICENSE.txt",
+    "copyright": "Copyright (c) <03/05/2021>, <Justine Herbel> (<www.justineherbel.com|justineherbel@hotmail.fr>)\nCopyright (c) <03/05/2021>, <May Jolivet> (<mayjolivet@outlook.fr>), with Reserved Font Name <Director>.",
+    "reservedNames": ["Director"],
+    "class": "mono",
+    "tags": ["typewriter", "strict"],
+    "scripts": ["latin"],
+    "glyphs": 288,
+    "files": [
+      {
+        "file": "director/Director-Variable.woff2",
+        "style": "Variable",
+        "bytes": 51132,
+        "sha256": "2758c8d0c7f2c12df320fd91a1b90c6bb64cb1f96464e219643b7c57a342e8c5",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 100,
+            "default": 100,
+            "max": 700
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "eczar",
+    "family": "Eczar",
+    "foundry": "Rosetta Type Foundry",
+    "designer": "Vaibhav Singh",
+    "sourceUrl": "https://github.com/rosettatype/eczar",
+    "version": "2.000",
+    "license": "OFL-1.1",
+    "licenseFile": "eczar/LICENSE.txt",
+    "copyright": "Copyright 2014 The Eczar Project Authors (https://github.com/rosettatype/eczar)",
+    "reservedNames": [],
+    "class": "serif",
+    "tags": ["sturdy", "expressive"],
+    "scripts": ["latin", "latin-ext", "greek", "devanagari"],
+    "glyphs": 1292,
+    "files": [
+      {
+        "file": "eczar/Eczar-Variable.woff2",
+        "style": "Variable",
+        "bytes": 150276,
+        "sha256": "8007400220e7e23e9e8d2bbb33c120a92614614cd2005ca8f6dfc56d4cb34488",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 400,
+            "default": 400,
+            "max": 800
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "equateur",
+    "family": "Équateur",
+    "foundry": "Velvetyne",
+    "designer": "Ange Degheest, Eugénie Bidaut",
+    "sourceUrl": "https://gitlab.com/Eugenie-B/degheest-types",
+    "version": "1.000",
+    "license": "OFL-1.1",
+    "licenseFile": "equateur/LICENSE.txt",
+    "copyright": "Copyright (c) <03/05/2021>, <Eugénie Bidaut> (<www.eugéniebidaut.eu|eugenie.bidaut@protonmail.com>), with Reserved Font Name <Latitude>, with Reserved Font Name <Équateur>, with Reserved Font Name <Abordage>.",
+    "reservedNames": ["Équateur"],
+    "class": "display",
+    "tags": ["broad nib", "calligraphic"],
+    "scripts": ["latin"],
+    "glyphs": 253,
+    "files": [
+      {
+        "file": "equateur/Equateur-Regular.woff2",
+        "style": "Regular",
+        "bytes": 16416,
+        "sha256": "7dd22f4b534136396158841f65476d0e51bc13313297d7497ee671f4656e162d",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "faster-one",
+    "family": "Faster One",
+    "foundry": "Eduardo Rodríguez Tunni",
+    "designer": "Eduardo Rodríguez Tunni",
+    "sourceUrl": "https://github.com/etunni/faster",
+    "version": "1.003",
+    "license": "OFL-1.1",
+    "licenseFile": "faster-one/LICENSE.txt",
+    "copyright": "Copyright 2012 The Faster Project Authors (https://github.com/etunni/faster), with Reserved Font Name 'Faster'",
+    "reservedNames": ["Faster"],
+    "class": "display",
+    "tags": ["speed lines", "slanted", "racing"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 435,
+    "files": [
+      {
+        "file": "faster-one/FasterOne-Regular.woff2",
+        "style": "Regular",
+        "bytes": 38140,
+        "sha256": "16bc1a891018e492f768b4f019b995bcadc2c37b31009b32d21296a61615b205",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "frank-ruhl-libre",
+    "family": "Frank Ruhl Libre",
+    "foundry": "Fontef",
+    "designer": "Yanek Iontef",
+    "sourceUrl": "https://github.com/fontef/frankruhllibre",
+    "version": "6.004",
+    "license": "OFL-1.1",
+    "licenseFile": "frank-ruhl-libre/LICENSE.txt",
+    "copyright": "Copyright 2015 The Frank Ruhl Libre Project Authors (https://github.com/fontef/frankruhllibre)",
+    "reservedNames": [],
+    "class": "serif",
+    "tags": ["text", "classical"],
+    "scripts": ["latin", "latin-ext", "hebrew"],
+    "glyphs": 604,
+    "files": [
+      {
+        "file": "frank-ruhl-libre/FrankRuhlLibre-Variable.woff2",
+        "style": "Variable",
+        "bytes": 79776,
+        "sha256": "126c09811e2fc4fa0178088446815e11d7cdbc6cbe7db0be71ae326473dd0842",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 300,
+            "default": 400,
+            "max": 900
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "fraunces",
+    "family": "Fraunces",
+    "foundry": "Undercase Type",
+    "designer": "Phaedra Charles, Flavia Zimbardi",
+    "sourceUrl": "https://github.com/undercasetype/Fraunces",
+    "version": "1.000",
+    "license": "OFL-1.1",
+    "licenseFile": "fraunces/LICENSE.txt",
+    "copyright": "Copyright 2018 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces)",
+    "reservedNames": [],
+    "class": "serif",
+    "tags": ["soft", "old style", "optical size"],
+    "scripts": ["latin", "latin-ext", "vietnamese"],
+    "glyphs": 698,
+    "files": [
+      {
+        "file": "fraunces/Fraunces-Variable.woff2",
+        "style": "Variable",
+        "bytes": 198788,
+        "sha256": "0b50f9cb68316dd386713b7be9c90deea56c5621307db877ae64a455452994fd",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "opsz",
+            "name": "Optical Size",
+            "min": 9,
+            "default": 9,
+            "max": 144
+          },
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 100,
+            "default": 900,
+            "max": 900
+          },
+          {
+            "tag": "SOFT",
+            "name": "Softness",
+            "min": 0,
+            "default": 0,
+            "max": 100
+          },
+          {
+            "tag": "WONK",
+            "name": "Wonky",
+            "min": 0,
+            "default": 1,
+            "max": 1
+          }
+        ]
+      },
+      {
+        "file": "fraunces/Fraunces-Italic-Variable.woff2",
+        "style": "Variable Italic",
+        "bytes": 240172,
+        "sha256": "630329564cd312552fc2ecdeb1c4d3cb73bf9b4fe006a7b81da4787c4a460dfd",
+        "weight": null,
+        "width": 100,
+        "italic": true,
+        "axes": [
+          {
+            "tag": "opsz",
+            "name": "Optical Size",
+            "min": 9,
+            "default": 9,
+            "max": 144
+          },
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 100,
+            "default": 900,
+            "max": 900
+          },
+          {
+            "tag": "SOFT",
+            "name": "Softness",
+            "min": 0,
+            "default": 0,
+            "max": 100
+          },
+          {
+            "tag": "WONK",
+            "name": "Wonky",
+            "min": 0,
+            "default": 1,
+            "max": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "ft88",
+    "family": "FT88",
+    "foundry": "Velvetyne",
+    "designer": "Ange Degheest, Mandy Elbé, Oriane Charvieux",
+    "sourceUrl": "https://gitlab.com/Eugenie-B/degheest-types",
+    "version": "1.000",
+    "license": "OFL-1.1",
+    "licenseFile": "ft88/LICENSE.txt",
+    "copyright": "Copyright (c) <03/05/2021, <Oriane Charvieux> (<www.orianecharvieux.fr|oriane.charvieux@gmail.com>)\nCopyright (c) <03/05/2021, <Mandy Elbé> (<mdy.elbe@gmail.com>), with Reserved Font Name <FT88>.",
+    "reservedNames": ["FT88"],
+    "class": "mono",
+    "tags": ["typewriter", "modular"],
+    "scripts": ["latin"],
+    "glyphs": 232,
+    "files": [
+      {
+        "file": "ft88/FT88-Gothique.woff2",
+        "style": "Gothique",
+        "bytes": 13196,
+        "sha256": "878b0252efc59f3222f9a207a02582b960c9d6155b49a98fb7ebd74ce78f62e5",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "ft88/FT88-Italic.woff2",
+        "style": "Italic",
+        "bytes": 13856,
+        "sha256": "2eaffd371ec9d472308950d73c2888666515faf9ef512ab0215139b5728a2d70",
+        "weight": 400,
+        "width": 100,
+        "italic": true,
+        "axes": []
+      },
+      {
+        "file": "ft88/FT88-Bold.woff2",
+        "style": "Bold",
+        "bytes": 11772,
+        "sha256": "aaf31128fb9b455ef604ae0abfe939a5a673c48b8acc70ce5be94967e90ea945",
+        "weight": 700,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "goudy-bookletter-1911",
+    "family": "Goudy Bookletter 1911",
+    "foundry": "The League of Moveable Type",
+    "designer": "Barry Schwartz",
+    "sourceUrl": "https://github.com/theleagueof/goudy-bookletter-1911",
+    "version": "2010.07.03",
+    "license": "OFL-1.1",
+    "licenseFile": "goudy-bookletter-1911/LICENSE.txt",
+    "copyright": "Copyright (c) 2010, Barry Schwartz (crudfactory.com)",
+    "reservedNames": ["Goudy Bookletter 1911"],
+    "class": "serif",
+    "tags": ["old style", "bookish"],
+    "scripts": ["latin"],
+    "glyphs": 303,
+    "files": [
+      {
+        "file": "goudy-bookletter-1911/GoudyBookletter1911.woff2",
+        "style": "Regular",
+        "bytes": 37328,
+        "sha256": "27bbeb6ce8df27584fd9b28290913bed7244e232053d45ff8901fb8f9caaf157",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "grenze-gotisch",
+    "family": "Grenze Gotisch",
+    "foundry": "Omnibus-Type",
+    "designer": "Renata Polastri",
+    "sourceUrl": "https://github.com/Omnibus-Type/Grenze-Gotisch",
+    "version": "1.002",
+    "license": "OFL-1.1",
+    "licenseFile": "grenze-gotisch/LICENSE.txt",
+    "copyright": "Copyright 2020 The Grenze Gotisch Project Authors (https://github.com/Omnibus-Type/Grenze-Gotisch)",
+    "reservedNames": [],
+    "class": "blackletter",
+    "tags": ["gothic", "variable"],
+    "scripts": ["latin", "latin-ext", "vietnamese"],
+    "glyphs": 1111,
+    "files": [
+      {
+        "file": "grenze-gotisch/GrenzeGotisch-Variable.woff2",
+        "style": "Variable",
+        "bytes": 87108,
+        "sha256": "8ef1eab2fca2aa130f3a7fb703c6b6bae2c75c346380d413bb9dd2d987d1f48d",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 100,
+            "default": 400,
+            "max": 900
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "grotesk",
+    "family": "Grotesk",
+    "foundry": "Velvetyne",
+    "designer": "Frank Adebiaye",
+    "sourceUrl": "https://gitlab.com/velvetyne/grotesk",
+    "version": "3.000",
+    "license": "OFL-1.1",
+    "licenseFile": "grotesk/LICENSE.txt",
+    "copyright": "Copyright © 2010-2023 by Frank Adebiaye (fadebiaye@gmail.com), with Reserved Font Name Grotesk.",
+    "reservedNames": ["Grotesk"],
+    "class": "sans",
+    "tags": ["grotesque", "wide", "industrial"],
+    "scripts": ["latin", "latin-ext", "cyrillic"],
+    "glyphs": 529,
+    "files": [
+      {
+        "file": "grotesk/GroteskVF.woff2",
+        "style": "Variable",
+        "bytes": 34624,
+        "sha256": "09698d697c0d2684cc28d765dc1a2cac46e6fe18aeb40946fd36fa54fad076be",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 120,
+            "default": 120,
+            "max": 600
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "halibut",
+    "family": "Halibut",
+    "foundry": "Collletttivo",
+    "designer": "Matteo Maggi",
+    "sourceUrl": "https://github.com/collletttivo/halibut",
+    "version": "3.082",
+    "license": "OFL-1.1",
+    "licenseFile": "halibut/LICENSE.txt",
+    "copyright": "Copyright © 2023, Collletttivo (https://www.collletttivo.it/ | collletttivo@gmail.com)",
+    "reservedNames": [],
+    "class": "serif",
+    "tags": ["condensed", "thin", "width axis"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 378,
+    "files": [
+      {
+        "file": "halibut/HalibutVF.woff2",
+        "style": "Variable",
+        "bytes": 53408,
+        "sha256": "a6930182a016598503de787b4ec9c1b51a77952349fd74f8c7c7f0f5e015149d",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 20,
+            "default": 20,
+            "max": 100
+          },
+          {
+            "tag": "wdth",
+            "name": "Width",
+            "min": 50,
+            "default": 50,
+            "max": 200
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "ibm-plex-mono",
+    "family": "IBM Plex Mono",
+    "foundry": "IBM, Bold Monday",
+    "designer": "Mike Abbink, Paul van der Laan, Pieter van Rosmalen",
+    "sourceUrl": "https://github.com/IBM/plex",
+    "version": "2.3",
+    "license": "OFL-1.1",
+    "licenseFile": "ibm-plex-mono/LICENSE.txt",
+    "copyright": "Copyright © 2017 IBM Corp. with Reserved Font Name \"Plex\"",
+    "reservedNames": ["Plex"],
+    "class": "mono",
+    "tags": ["technical", "credits"],
+    "scripts": ["latin", "latin-ext", "vietnamese", "cyrillic"],
+    "glyphs": 1033,
+    "files": [
+      {
+        "file": "ibm-plex-mono/IBMPlexMono-Light.woff2",
+        "style": "Light",
+        "bytes": 46508,
+        "sha256": "1d6d933b60ec709b40f824105e3e4cf797387713cc24484771c58e594dbc6f0d",
+        "weight": 300,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "ibm-plex-mono/IBMPlexMono-Regular.woff2",
+        "style": "Regular",
+        "bytes": 46428,
+        "sha256": "d4dbb96b63aabc385f46643d2768e1fa7a2d7d2bac3e17957a8cc7a89d1be98b",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "ibm-plex-mono/IBMPlexMono-Italic.woff2",
+        "style": "Italic",
+        "bytes": 51472,
+        "sha256": "cfb760b85a637c53e3b8bd2cf3631ae7954e9eae6f386018e18955f59adc668b",
+        "weight": 400,
+        "width": 100,
+        "italic": true,
+        "axes": []
+      },
+      {
+        "file": "ibm-plex-mono/IBMPlexMono-Bold.woff2",
+        "style": "Bold",
+        "bytes": 47604,
+        "sha256": "cc7420e91cbbaf896f70241a96484974f073de75f1816702492b553821142d75",
+        "weight": 700,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "ibm-plex-sans",
+    "family": "IBM Plex Sans",
+    "foundry": "IBM, Bold Monday",
+    "designer": "Mike Abbink, Paul van der Laan, Pieter van Rosmalen",
+    "sourceUrl": "https://github.com/IBM/plex",
+    "version": "3.201",
+    "license": "OFL-1.1",
+    "licenseFile": "ibm-plex-sans/LICENSE.txt",
+    "copyright": "Copyright © 2017 IBM Corp. with Reserved Font Name \"Plex\"",
+    "reservedNames": ["Plex"],
+    "class": "sans",
+    "tags": ["neutral", "width axis", "text"],
+    "scripts": ["latin", "latin-ext", "vietnamese", "cyrillic", "greek"],
+    "glyphs": 1017,
+    "files": [
+      {
+        "file": "ibm-plex-sans/IBMPlexSans-Variable.woff2",
+        "style": "Variable",
+        "bytes": 236616,
+        "sha256": "e291b60bbb1859d657bb5ce619ac7bb72f66b65eaad569ca1248ce668f04361c",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 100,
+            "default": 400,
+            "max": 700
+          },
+          {
+            "tag": "wdth",
+            "name": "Width",
+            "min": 75,
+            "default": 100,
+            "max": 100
+          }
+        ]
+      },
+      {
+        "file": "ibm-plex-sans/IBMPlexSans-Italic-Variable.woff2",
+        "style": "Variable Italic",
+        "bytes": 270008,
+        "sha256": "e1630303cb1f943f9cec26fd67302a10c3750bf5bbf81a77f026181f8ae6ea0e",
+        "weight": null,
+        "width": 100,
+        "italic": true,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 100,
+            "default": 400,
+            "max": 700
+          },
+          {
+            "tag": "wdth",
+            "name": "Width",
+            "min": 75,
+            "default": 100,
+            "max": 100
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "ibm-plex-sans-arabic",
+    "family": "IBM Plex Sans Arabic",
+    "foundry": "IBM, Bold Monday",
+    "designer": "Mike Abbink, Paul van der Laan, Pieter van Rosmalen, Wael Morcos, Khajag Apelian",
+    "sourceUrl": "https://github.com/IBM/plex",
+    "version": "1.101",
+    "license": "OFL-1.1",
+    "licenseFile": "ibm-plex-sans-arabic/LICENSE.txt",
+    "copyright": "Copyright © 2017 IBM Corp. with Reserved Font Name \"Plex\"",
+    "reservedNames": ["Plex"],
+    "class": "sans",
+    "tags": ["text", "neutral"],
+    "scripts": ["latin", "arabic"],
+    "glyphs": 1706,
+    "files": [
+      {
+        "file": "ibm-plex-sans-arabic/IBMPlexSansArabic-Light.woff2",
+        "style": "Light",
+        "bytes": 85680,
+        "sha256": "ddc598cd4b2c2a5f98e67c9954cb79b1d919cdb8722141a75756253add85baf1",
+        "weight": 300,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "ibm-plex-sans-arabic/IBMPlexSansArabic-Regular.woff2",
+        "style": "Regular",
+        "bytes": 82244,
+        "sha256": "299334d6dfac981bb483604a74edf2c050f4521bcb66cf30dcc49037ea4f816e",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "ibm-plex-sans-arabic/IBMPlexSansArabic-Bold.woff2",
+        "style": "Bold",
+        "bytes": 84348,
+        "sha256": "8d1a65019928f44d7a3406fd03582c80d9325eb490eac8a433c2e04a46e1fc9e",
+        "weight": 700,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "ibm-plex-sans-thai-looped",
+    "family": "IBM Plex Sans Thai Looped",
+    "foundry": "IBM, Bold Monday",
+    "designer": "Mike Abbink, Paul van der Laan, Pieter van Rosmalen, Ben Mitchell, Mark Frömberg",
+    "sourceUrl": "https://github.com/IBM/plex",
+    "version": "1.1",
+    "license": "OFL-1.1",
+    "licenseFile": "ibm-plex-sans-thai-looped/LICENSE.txt",
+    "copyright": "Copyright © 2017 IBM Corp. with Reserved Font Name \"Plex\"",
+    "reservedNames": ["Plex"],
+    "class": "sans",
+    "tags": ["text", "neutral"],
+    "scripts": ["latin", "thai"],
+    "glyphs": 520,
+    "files": [
+      {
+        "file": "ibm-plex-sans-thai-looped/IBMPlexSansThaiLooped-Regular.woff2",
+        "style": "Regular",
+        "bytes": 47660,
+        "sha256": "ff6f66bec8eba2f01cd3c6e28fa51fffc311ec867b0df2bcebf7460cac596b0c",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "ibm-plex-sans-thai-looped/IBMPlexSansThaiLooped-Bold.woff2",
+        "style": "Bold",
+        "bytes": 48448,
+        "sha256": "fe6c61f834d196dd0d5d4ddcbaef4b220c79ce52a5a8790e9115b0244ed2de18",
+        "weight": 700,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "ibm-plex-serif",
+    "family": "IBM Plex Serif",
+    "foundry": "IBM, Bold Monday",
+    "designer": "Mike Abbink, Paul van der Laan, Pieter van Rosmalen",
+    "sourceUrl": "https://github.com/IBM/plex",
+    "version": "2.6",
+    "license": "OFL-1.1",
+    "licenseFile": "ibm-plex-serif/LICENSE.txt",
+    "copyright": "Copyright © 2017 IBM Corp. with Reserved Font Name \"Plex\"",
+    "reservedNames": ["Plex"],
+    "class": "serif",
+    "tags": ["text", "sturdy"],
+    "scripts": ["latin", "latin-ext", "vietnamese", "cyrillic"],
+    "glyphs": 836,
+    "files": [
+      {
+        "file": "ibm-plex-serif/IBMPlexSerif-Light.woff2",
+        "style": "Light",
+        "bytes": 58164,
+        "sha256": "172121d5c2a67e357c2c5a3b0b4bd0806669b8422a4a7d3fd0d761b1fc20461c",
+        "weight": 300,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "ibm-plex-serif/IBMPlexSerif-Regular.woff2",
+        "style": "Regular",
+        "bytes": 57524,
+        "sha256": "d637a75af060a45d39a9a7aa53c1ec7f7f63c36743224294189c2dbe1d8defad",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "ibm-plex-serif/IBMPlexSerif-Italic.woff2",
+        "style": "Italic",
+        "bytes": 62836,
+        "sha256": "ef1b0ca063d9d40de51024e14efabff53bd7bd66e93e85ebc1556402bac4ea1a",
+        "weight": 400,
+        "width": 100,
+        "italic": true,
+        "axes": []
+      },
+      {
+        "file": "ibm-plex-serif/IBMPlexSerif-Bold.woff2",
+        "style": "Bold",
+        "bytes": 56804,
+        "sha256": "e68eeaabe6fe3a98a63a66662b4ceafefb78d6a4d863ccb2317adc60f24f8716",
+        "weight": 700,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "imbue",
+    "family": "Imbue",
+    "foundry": "Etcetera Type Company",
+    "designer": "Tyler Finck",
+    "sourceUrl": "https://github.com/Etcetera-Type-Co/Imbue",
+    "version": "1.102",
+    "license": "OFL-1.1",
+    "licenseFile": "imbue/LICENSE.txt",
+    "copyright": "Copyright 2020 The Imbue Project Authors (https://github.com/Etcetera-Type-Co/Imbue)",
+    "reservedNames": [],
+    "class": "serif",
+    "tags": ["high contrast", "condensed", "optical size"],
+    "scripts": ["latin", "latin-ext", "vietnamese"],
+    "glyphs": 895,
+    "files": [
+      {
+        "file": "imbue/Imbue-Variable.woff2",
+        "style": "Variable",
+        "bytes": 92924,
+        "sha256": "5f90ba0bdaea48e6bb22cbe18e721975db666dbe189f0a5a7d9ed3adff1395d9",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 100,
+            "default": 100,
+            "max": 900
+          },
+          {
+            "tag": "opsz",
+            "name": "Optical size",
+            "min": 10,
+            "default": 10,
+            "max": 100
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "instrument-serif",
+    "family": "Instrument Serif",
+    "foundry": "Instrument",
+    "designer": "Rodrigo Fuenzalida, Jordan Egstad",
+    "sourceUrl": "https://github.com/Instrument/instrument-serif",
+    "version": "1.000",
+    "license": "OFL-1.1",
+    "licenseFile": "instrument-serif/LICENSE.txt",
+    "copyright": "Copyright 2022 The Instrument Serif Project Authors (https://github.com/Instrument/instrument-serif)",
+    "reservedNames": [],
+    "class": "serif",
+    "tags": ["condensed", "editorial", "elegant"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 377,
+    "files": [
+      {
+        "file": "instrument-serif/InstrumentSerif-Regular.woff2",
+        "style": "Regular",
+        "bytes": 29892,
+        "sha256": "8d2081d3ef10fb528c59fc9a0a49e58107c829f7899f1e44676a9eb17625ff93",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "instrument-serif/InstrumentSerif-Italic.woff2",
+        "style": "Italic",
+        "bytes": 30552,
+        "sha256": "e21e94e9a2a2e3d6197f46617eb906f38f857df95f2b3f1a16e417f64b3c979b",
+        "weight": 400,
+        "width": 100,
+        "italic": true,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "interlope",
+    "family": "Interlope",
+    "foundry": "Velvetyne",
+    "designer": "Gabriel Dubourg",
+    "sourceUrl": "https://gitlab.com/velvetyne/interlope",
+    "version": "1.000",
+    "license": "OFL-1.1",
+    "licenseFile": "interlope/LICENSE.txt",
+    "copyright": "Copyright (c) 2025, Gabriel Dubourg (www.gabriel.dubourg.fr|gje.dubourg@gmail.com), with Reserved Font Name Interlope.",
+    "reservedNames": ["Interlope"],
+    "class": "experimental",
+    "tags": ["linked", "drawn"],
+    "scripts": ["latin"],
+    "glyphs": 757,
+    "files": [
+      {
+        "file": "interlope/Interlope-Regular.woff2",
+        "style": "Regular",
+        "bytes": 81312,
+        "sha256": "f097b986f43f831fe19b53d5913ed65bf9f8a23246d78d1398317e0762753827",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "junction",
+    "family": "Junction",
+    "foundry": "The League of Moveable Type",
+    "designer": "Caroline Hadilaksono",
+    "sourceUrl": "https://github.com/theleagueof/junction",
+    "version": "1.002",
+    "license": "OFL-1.1",
+    "licenseFile": "junction/LICENSE.txt",
+    "copyright": "Copyright (c) 2010, Caroline Hadilaksono <caroline@hadilaksono.com>, with Reserved Font Name: \"Junction\".",
+    "reservedNames": ["Junction"],
+    "class": "sans",
+    "tags": ["humanist", "text"],
+    "scripts": ["latin"],
+    "glyphs": 283,
+    "files": [
+      {
+        "file": "junction/Junction-light.woff2",
+        "style": "Light",
+        "bytes": 18140,
+        "sha256": "fda8e978014b0c0fb4be63191d99ab3ed5c84ad16771824a5910d1ed5f3e0c15",
+        "weight": 300,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "junction/Junction-regular.woff2",
+        "style": "Regular",
+        "bytes": 15780,
+        "sha256": "f66c4ced40fa61892778bc8313f5821a76a555717640c7f33157635ba5a9fb0b",
+        "weight": 500,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "junction/Junction-bold.woff2",
+        "style": "Bold",
+        "bytes": 17300,
+        "sha256": "dda3ccc2351f780daa6d98ebb5a3ef7fc2ff103f3cd20dbef428f33bc7332267",
+        "weight": 700,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "kanit",
+    "family": "Kanit",
+    "foundry": "Cadson Demak",
+    "designer": "Cadson Demak",
+    "sourceUrl": "https://github.com/cadsondemak/kanit",
+    "version": "2.000",
+    "license": "OFL-1.1",
+    "licenseFile": "kanit/LICENSE.txt",
+    "copyright": "Copyright 2020 The Kanit Project Authors (https://github.com/cadsondemak/kanit)",
+    "reservedNames": [],
+    "class": "sans",
+    "tags": ["loopless", "square", "technical"],
+    "scripts": ["latin", "latin-ext", "vietnamese", "thai"],
+    "glyphs": 775,
+    "files": [
+      {
+        "file": "kanit/Kanit-Light.woff2",
+        "style": "Light",
+        "bytes": 59232,
+        "sha256": "7eae0b6f28a8efed93bb90b465da6c7eaceda5fe7471649e3472a1409a93bb23",
+        "weight": 300,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "kanit/Kanit-Regular.woff2",
+        "style": "Regular",
+        "bytes": 60032,
+        "sha256": "d825892cde5883685fde48d29ea1a950ae35a2bca48d72b56bd290159a6d6926",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "kanit/Kanit-Bold.woff2",
+        "style": "Bold",
+        "bytes": 60484,
+        "sha256": "f0adb087b78d369b201181a1e3a31c4e88877862b46440eab68edfdb2388597c",
+        "weight": 700,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "kanit/Kanit-Black.woff2",
+        "style": "Black",
+        "bytes": 60588,
+        "sha256": "96a2814e980fcd7548f5b2071eb89bfbdbd71575b8a992f85fe686a286c3a17f",
+        "weight": 900,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "karantina",
+    "family": "Karantina",
+    "foundry": "Rony Koch",
+    "designer": "Rony Koch",
+    "sourceUrl": "https://github.com/ronykoch/Karantina",
+    "version": "1.000",
+    "license": "OFL-1.1",
+    "licenseFile": "karantina/LICENSE.txt",
+    "copyright": "Copyright 2020 The Karantina Project Authors (https://github.com/ronykoch/Karantina)",
+    "reservedNames": [],
+    "class": "display",
+    "tags": ["condensed", "poster", "quirky"],
+    "scripts": ["latin", "hebrew"],
+    "glyphs": 280,
+    "files": [
+      {
+        "file": "karantina/Karantina-Light.woff2",
+        "style": "Light",
+        "bytes": 21600,
+        "sha256": "116853e3127bc406956f54feb3705feabbf1e17779c3e3716344a244b03444f8",
+        "weight": 300,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "karantina/Karantina-Regular.woff2",
+        "style": "Regular",
+        "bytes": 21956,
+        "sha256": "099e109c6aaea81d4b5bc2b3da5100cd974039fad83e2c6952ab278b9460244b",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "karantina/Karantina-Bold.woff2",
+        "style": "Bold",
+        "bytes": 21076,
+        "sha256": "bf5c7f67633eaa5adfb47fa93933c856886af5fd10836b60562c8424c36e2991",
+        "weight": 700,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "knewave",
+    "family": "Knewave",
+    "foundry": "The League of Moveable Type",
+    "designer": "Tyler Finck",
+    "sourceUrl": "https://github.com/theleagueof/knewave",
+    "version": "1.001",
+    "license": "OFL-1.1",
+    "licenseFile": "knewave/LICENSE.txt",
+    "copyright": "Copyright (c) 2010, Tyler Finck <hello@sursly.com>, with Reserved Font Name: \"Knewave\".",
+    "reservedNames": ["Knewave"],
+    "class": "script",
+    "tags": ["brush", "heavy"],
+    "scripts": ["latin"],
+    "glyphs": 210,
+    "files": [
+      {
+        "file": "knewave/Knewave-Regular.woff2",
+        "style": "Regular",
+        "bytes": 20448,
+        "sha256": "69b3ec195c3d8a56d2acc5b78a2538d4d6a1be94c4a75dff7fd3107a80a0c703",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "latitude",
+    "family": "Latitude",
+    "foundry": "Velvetyne",
+    "designer": "Ange Degheest, Eugénie Bidaut",
+    "sourceUrl": "https://gitlab.com/Eugenie-B/degheest-types",
+    "version": "1.000",
+    "license": "OFL-1.1",
+    "licenseFile": "latitude/LICENSE.txt",
+    "copyright": "Copyright (c) <03/05/2021>, <Eugénie Bidaut> (<www.eugéniebidaut.eu|eugenie.bidaut@protonmail.com>), with Reserved Font Name <Latitude>, with Reserved Font Name <Équateur>, with Reserved Font Name <Abordage>.",
+    "reservedNames": ["Latitude"],
+    "class": "sans",
+    "tags": ["signage", "calligraphic"],
+    "scripts": ["latin"],
+    "glyphs": 253,
+    "files": [
+      {
+        "file": "latitude/Latitude-Regular.woff2",
+        "style": "Regular",
+        "bytes": 18500,
+        "sha256": "d613b84790233d8787709f1a41d3ba892f10a9c5a61428aec83344d174a5e26d",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "le-murmure",
+    "family": "Le Murmure",
+    "foundry": "Velvetyne",
+    "designer": "Jérémy Landes",
+    "sourceUrl": "https://gitlab.com/velvetyne/murmure",
+    "version": "1.002",
+    "license": "OFL-1.1",
+    "licenseFile": "le-murmure/LICENSE.txt",
+    "copyright": "Copyright (c) 2020, Jérémy Landes <jeremy@studiotriple.fr> with Reserved Font Names \"Murmure\", \"Le Murmure\".",
+    "reservedNames": ["Murmure", "Le Murmure"],
+    "class": "display",
+    "tags": ["condensed", "elegant", "sharp"],
+    "scripts": ["latin", "cyrillic", "greek"],
+    "glyphs": 655,
+    "files": [
+      {
+        "file": "le-murmure/le-murmure.woff2",
+        "style": "Regular",
+        "bytes": 43480,
+        "sha256": "48cb0c6a30a7f9e40a8af90abbecd731e6db5e2bb2b3635a30675f36734c205d",
+        "weight": 600,
+        "width": 62.5,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "league-gothic",
+    "family": "League Gothic",
+    "foundry": "The League of Moveable Type",
+    "designer": "Tyler Finck, Caroline Hadilaksono, Micah Rich",
+    "sourceUrl": "https://github.com/theleagueof/league-gothic",
+    "version": "2.001",
+    "license": "OFL-1.1",
+    "licenseFile": "league-gothic/LICENSE.txt",
+    "copyright": "Copyright 2010 The League Gothic Project Authors (https://github.com/theleagueof/league-gothic)",
+    "reservedNames": ["League Gothic"],
+    "class": "display",
+    "tags": ["condensed", "poster", "gothic"],
+    "scripts": ["latin", "latin-ext", "vietnamese"],
+    "glyphs": 529,
+    "files": [
+      {
+        "file": "league-gothic/LeagueGothic-Variable.woff2",
+        "style": "Variable",
+        "bytes": 29624,
+        "sha256": "f9f0a4cff8d70b1c5f35cc5abc759a67c1647c445aa4b30439461db2e8046daf",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wdth",
+            "name": "Width",
+            "min": 75,
+            "default": 100,
+            "max": 100
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "league-mono",
+    "family": "League Mono",
+    "foundry": "The League of Moveable Type",
+    "designer": "Tyler Finck",
+    "sourceUrl": "https://github.com/theleagueof/league-mono",
+    "version": "2.300",
+    "license": "OFL-1.1",
+    "licenseFile": "league-mono/LICENSE.txt",
+    "copyright": "Copyright (c) 2017-2020, Tyler Finck <hi@tylerfinck.com>",
+    "reservedNames": [],
+    "class": "mono",
+    "tags": ["width axis", "condensed", "wide"],
+    "scripts": ["latin", "latin-ext", "vietnamese"],
+    "glyphs": 589,
+    "files": [
+      {
+        "file": "league-mono/LeagueMono-VF.woff2",
+        "style": "Variable",
+        "bytes": 59472,
+        "sha256": "af7a651dbc88c2d6a8a5b2c1284f2f31d840f0ca4eec761dac22392710873aae",
+        "weight": null,
+        "width": 50,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 100,
+            "default": 100,
+            "max": 800
+          },
+          {
+            "tag": "wdth",
+            "name": "Width",
+            "min": 50,
+            "default": 50,
+            "max": 200
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "league-spartan",
+    "family": "League Spartan",
+    "foundry": "The League of Moveable Type",
+    "designer": "The League of Moveable Type",
+    "sourceUrl": "https://github.com/theleagueof/league-spartan",
+    "version": "2.002",
+    "license": "OFL-1.1",
+    "licenseFile": "league-spartan/LICENSE.txt",
+    "copyright": "Copyright 2020 The League Spartan Project Authors (https://github.com/theleagueof/league-spartan)",
+    "reservedNames": [],
+    "class": "sans",
+    "tags": ["geometric", "bold"],
+    "scripts": ["latin", "latin-ext", "vietnamese"],
+    "glyphs": 635,
+    "files": [
+      {
+        "file": "league-spartan/LeagueSpartan-Variable.woff2",
+        "style": "Variable",
+        "bytes": 44292,
+        "sha256": "a807852d39a5d037641caaefbb972ebbd9a968704580ad94fb60a29581ec4679",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 100,
+            "default": 100,
+            "max": 900
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "limelight",
+    "family": "Limelight",
+    "foundry": "Sorkin Type",
+    "designer": "Nicole Fally",
+    "sourceUrl": "https://github.com/googlefonts/limelight",
+    "version": "1.002",
+    "license": "OFL-1.1",
+    "licenseFile": "limelight/LICENSE.txt",
+    "copyright": "Copyright (c) 2011 by Sorkin Type Co (www.sorkintype.com), with Reserved Font Name \"Limelight\".",
+    "reservedNames": ["Limelight"],
+    "class": "display",
+    "tags": ["art deco", "high contrast", "theater"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 427,
+    "files": [
+      {
+        "file": "limelight/Limelight-Regular.woff2",
+        "style": "Regular",
+        "bytes": 43544,
+        "sha256": "7e72a667d79a4ab7180521e1c14937de4901fde193e3e279a8f35dc4407742b6",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "lineal",
+    "family": "Lineal",
+    "foundry": "Velvetyne",
+    "designer": "Frank Adebiaye",
+    "sourceUrl": "https://gitlab.com/velvetyne/lineal",
+    "version": "2.000",
+    "license": "OFL-1.1",
+    "licenseFile": "lineal/LICENSE.txt",
+    "copyright": "Copyright © 2010-2023 by Frank Adebiaye (fadebiaye@gmail.com), with Reserved Font Name Lineal.",
+    "reservedNames": ["Lineal"],
+    "class": "sans",
+    "tags": ["geometric", "heavy"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 470,
+    "files": [
+      {
+        "file": "lineal/LinealVF.woff2",
+        "style": "Variable",
+        "bytes": 27636,
+        "sha256": "37f20a350cbe14b403d8015ba37109b7b594e9d99b277fb08d59ebc87cb0603e",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 0,
+            "default": 0,
+            "max": 1500
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "louise",
+    "family": "Louise",
+    "foundry": "Velvetyne",
+    "designer": "Ange Degheest, Luna Delabre, Camille Depalle",
+    "sourceUrl": "https://gitlab.com/Eugenie-B/degheest-types",
+    "version": "1.000",
+    "license": "OFL-1.1",
+    "licenseFile": "louise/LICENSE.txt",
+    "copyright": "Copyright (c) <03/05/2021>, <Luna Delabre> (<delabre.lou@gmail.com>)\nCopyright (c) <03/05/2021>, <Camille Depalle> (<camille.depalle@gmail.com>), with Reserved Font Name <Louise>.",
+    "reservedNames": ["Louise"],
+    "class": "serif",
+    "tags": ["soft", "delicate"],
+    "scripts": ["latin"],
+    "glyphs": 246,
+    "files": [
+      {
+        "file": "louise/Louise-Regular.woff2",
+        "style": "Regular",
+        "bytes": 24900,
+        "sha256": "37334a1c35af121536f17ee92a8409612592be80e68442a93c61e4435a9a97a5",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "manrope",
+    "family": "Manrope",
+    "foundry": "Mikhail Sharanda",
+    "designer": "Mikhail Sharanda",
+    "sourceUrl": "https://github.com/googlefonts/manrope",
+    "version": "4.505",
+    "license": "OFL-1.1",
+    "licenseFile": "manrope/LICENSE.txt",
+    "copyright": "Copyright 2018 The Manrope Project Authors (https://github.com/googlefonts/manrope)",
+    "reservedNames": [],
+    "class": "sans",
+    "tags": ["geometric", "neutral"],
+    "scripts": ["latin", "latin-ext", "vietnamese", "cyrillic", "greek"],
+    "glyphs": 742,
+    "files": [
+      {
+        "file": "manrope/Manrope-Variable.woff2",
+        "style": "Variable",
+        "bytes": 59312,
+        "sha256": "107457bccedba934b34f9e8002251f13d7c9c7f3ca094a79691f22f8f4cfead2",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 200,
+            "default": 200,
+            "max": 800
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "martian-mono",
+    "family": "Martian Mono",
+    "foundry": "Evil Martians",
+    "designer": "Roman Shamin",
+    "sourceUrl": "https://github.com/evilmartians/mono",
+    "version": "1.000",
+    "license": "OFL-1.1",
+    "licenseFile": "martian-mono/LICENSE.txt",
+    "copyright": "Copyright 2021 The Martian Mono Project Authors (https://github.com/evilmartians/mono)",
+    "reservedNames": [],
+    "class": "mono",
+    "tags": ["width axis", "wide", "technical"],
+    "scripts": ["latin", "latin-ext", "cyrillic"],
+    "glyphs": 567,
+    "files": [
+      {
+        "file": "martian-mono/MartianMono-Variable.woff2",
+        "style": "Variable",
+        "bytes": 66752,
+        "sha256": "b7ad7b12f6b7e36a5d18df1693ce426ff09d4ee95c1ffe47e2ea868ffc76d81f",
+        "weight": null,
+        "width": 112.5,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 100,
+            "default": 400,
+            "max": 800
+          },
+          {
+            "tag": "wdth",
+            "name": "Width",
+            "min": 75,
+            "default": 112.5,
+            "max": 112.5
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "mattone",
+    "family": "Mattone",
+    "foundry": "Collletttivo",
+    "designer": "Nunzio Mazzaferro",
+    "sourceUrl": "https://github.com/collletttivo/mattone",
+    "version": "2.000",
+    "license": "OFL-1.1",
+    "licenseFile": "mattone/LICENSE.txt",
+    "copyright": "Copyright © 2023, Collletttivo (https://www.collletttivo.it/ | collletttivo@gmail.com)",
+    "reservedNames": [],
+    "class": "display",
+    "tags": ["wide", "geometric", "heavy"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 432,
+    "files": [
+      {
+        "file": "mattone/Mattone-Regular.woff2",
+        "style": "Regular",
+        "bytes": 23816,
+        "sha256": "b14e89effb62ba0f8fb7fc98c80577d2fc97ca5dce3e715066ce6612caa4d201",
+        "weight": 400,
+        "width": 112.5,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "mattone/Mattone-Bold.woff2",
+        "style": "Bold",
+        "bytes": 25224,
+        "sha256": "73f05ffcb4a19cc23f69ca2d0bbf44226322a3d659d11259663ef585d5c628b4",
+        "weight": 700,
+        "width": 112.5,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "mattone/Mattone-Black.woff2",
+        "style": "Black",
+        "bytes": 24716,
+        "sha256": "fe425fd42ee6fbd1cc3f063397ccc0dc25c4a63f747500dd45b9e7a1c53c127d",
+        "weight": 900,
+        "width": 112.5,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "mazius-display",
+    "family": "Mazius Display",
+    "foundry": "Collletttivo",
+    "designer": "Alberto Casagrande",
+    "sourceUrl": "https://github.com/collletttivo/mazius-display",
+    "version": "2.000",
+    "license": "OFL-1.1",
+    "licenseFile": "mazius-display/LICENSE.txt",
+    "copyright": "Copyright © 2023, Collletttivo (https://www.collletttivo.it/ | collletttivo@gmail.com)",
+    "reservedNames": [],
+    "class": "serif",
+    "tags": ["high contrast", "elegant", "italic"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 325,
+    "files": [
+      {
+        "file": "mazius-display/MaziusDisplay-Regular.woff2",
+        "style": "Regular",
+        "bytes": 20408,
+        "sha256": "31a0a30208b7d90bb550a58a6a7414c84aad0044d0b79e7519e55538d41dd119",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "mazius-display/MaziusDisplay-Extraitalic.woff2",
+        "style": "Extra Italic",
+        "bytes": 19360,
+        "sha256": "d117e962a1c40c6eb991b410f8d4d14a43689771035dab76dde45b067a2d0266",
+        "weight": 400,
+        "width": 100,
+        "italic": true,
+        "axes": []
+      },
+      {
+        "file": "mazius-display/MaziusDisplay-Bold.woff2",
+        "style": "Bold",
+        "bytes": 20876,
+        "sha256": "ce50bf5e424d123f3f766727a5f9fddbd96d9d690966f4dc0b025d0beb80afca",
+        "weight": 700,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "mazius-display/MaziusDisplay-ExtraItalicBold.woff2",
+        "style": "Extra Italic Bold",
+        "bytes": 19192,
+        "sha256": "8e31652d07ac34c0a19724fccf27ba2dfc069349b412c5943a2ee66ebe07ffa9",
+        "weight": 700,
+        "width": 100,
+        "italic": true,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "messapia",
+    "family": "Messapia",
+    "foundry": "Collletttivo",
+    "designer": "Luca Marsano",
+    "sourceUrl": "https://github.com/collletttivo/messapia",
+    "version": "1.000",
+    "license": "OFL-1.1",
+    "licenseFile": "messapia/LICENSE.txt",
+    "copyright": "Copyright © 2023, Collletttivo (https://www.collletttivo.it/ | collletttivo@gmail.com)",
+    "reservedNames": [],
+    "class": "serif",
+    "tags": ["sharp", "classical"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 348,
+    "files": [
+      {
+        "file": "messapia/Messapia-Regular.woff2",
+        "style": "Regular",
+        "bytes": 25368,
+        "sha256": "e1a1051b82bc54ed0807121d356949a38991a6eb351be321f510ac0688b6f8a5",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "messapia/Messapia-Bold.woff2",
+        "style": "Bold",
+        "bytes": 22296,
+        "sha256": "818764f44d522e55cf57eb25beaf3935a9e3f00f9bb42504f86e2dffadf1af86",
+        "weight": 700,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "michroma",
+    "family": "Michroma",
+    "foundry": "Vernon Adams",
+    "designer": "Vernon Adams",
+    "sourceUrl": "https://github.com/googlefonts/Michroma-font",
+    "version": "1.100",
+    "license": "OFL-1.1",
+    "licenseFile": "michroma/LICENSE.txt",
+    "copyright": "Copyright 2011 The Michroma Project Authors (https://github.com/googlefonts/Michroma-font)",
+    "reservedNames": [],
+    "class": "display",
+    "tags": ["wide", "science fiction", "square"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 498,
+    "files": [
+      {
+        "file": "michroma/Michroma-Regular.woff2",
+        "style": "Regular",
+        "bytes": 29624,
+        "sha256": "ab13eb328eca2552feedafd1631be61c18969fe0c88c0225edda84f33928f6b2",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "monoton",
+    "family": "Monoton",
+    "foundry": "Vernon Adams",
+    "designer": "Vernon Adams",
+    "sourceUrl": "https://github.com/googlefonts/monoton",
+    "version": "1.000",
+    "license": "OFL-1.1",
+    "licenseFile": "monoton/LICENSE.txt",
+    "copyright": "Copyright (c) 2011 by vernon adams (vern@newtypography.co.uk), with Reserved Font Names \"Monoton\"",
+    "reservedNames": ["Monoton"],
+    "class": "display",
+    "tags": ["inline", "neon", "art deco"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 373,
+    "files": [
+      {
+        "file": "monoton/Monoton-Regular.woff2",
+        "style": "Regular",
+        "bytes": 23864,
+        "sha256": "7cedcbfd5f9179a26ec4ab7ecf71edd82ee34fd8ba5722d76c235e2d52a5a205",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "mourier",
+    "family": "Mourier",
+    "foundry": "Velvetyne",
+    "designer": "Eric Mourier",
+    "sourceUrl": "https://gitlab.com/velvetyne/mourier",
+    "version": "2.000",
+    "license": "OFL-1.1",
+    "licenseFile": "mourier/LICENSE.txt",
+    "copyright": "Copyright (c) 1971 Eric Mourier, with Reserved Font Name Mourier.",
+    "reservedNames": ["Mourier"],
+    "class": "experimental",
+    "tags": ["labyrinth", "geometric", "lines"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 430,
+    "files": [
+      {
+        "file": "mourier/Mourier-Regular.woff2",
+        "style": "Regular",
+        "bytes": 16080,
+        "sha256": "322f70f467888b247eccdde2f7a87196849b95d90c1b3e2be10b1522804b5e62",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "museo-moderno",
+    "family": "MuseoModerno",
+    "foundry": "Omnibus-Type",
+    "designer": "Pablo Cosgaya, Héctor Gatti, Marcela Romero",
+    "sourceUrl": "https://github.com/Omnibus-Type/MuseoModerno",
+    "version": "1.003",
+    "license": "OFL-1.1",
+    "licenseFile": "museo-moderno/LICENSE.txt",
+    "copyright": "Copyright 2020 The MuseoModerno Project Authors (https://github.com/Omnibus-Type/MuseoModerno)",
+    "reservedNames": [],
+    "class": "display",
+    "tags": ["geometric", "rounded", "modernist"],
+    "scripts": ["latin", "latin-ext", "vietnamese"],
+    "glyphs": 1072,
+    "files": [
+      {
+        "file": "museo-moderno/MuseoModerno-Variable.woff2",
+        "style": "Variable",
+        "bytes": 76604,
+        "sha256": "d96008e821b266a276822deb48bfcb0e817d95b534b22f9b0a1b492f64588796",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 100,
+            "default": 100,
+            "max": 900
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "necto-mono",
+    "family": "Necto Mono",
+    "foundry": "Collletttivo",
+    "designer": "Marco Condello",
+    "sourceUrl": "https://github.com/collletttivo/necto-mono",
+    "version": "1.500",
+    "license": "OFL-1.1",
+    "licenseFile": "necto-mono/LICENSE.txt",
+    "copyright": "Copyright © 2023, Collletttivo (https://www.collletttivo.it/ | collletttivo@gmail.com)",
+    "reservedNames": [],
+    "class": "mono",
+    "tags": ["technical"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 487,
+    "files": [
+      {
+        "file": "necto-mono/NectoMono-Regular.woff2",
+        "style": "Regular",
+        "bytes": 23724,
+        "sha256": "6a93390211767c7b57a62ab326563e4a0b947d343e2ab0ae0f9eaac3906e8679",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "newsreader",
+    "family": "Newsreader",
+    "foundry": "Production Type",
+    "designer": "Hugues Gentile",
+    "sourceUrl": "https://github.com/productiontype/Newsreader",
+    "version": "1.003",
+    "license": "OFL-1.1",
+    "licenseFile": "newsreader/LICENSE.txt",
+    "copyright": "Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader)",
+    "reservedNames": [],
+    "class": "serif",
+    "tags": ["text", "editorial", "optical size"],
+    "scripts": ["latin", "latin-ext", "vietnamese"],
+    "glyphs": 658,
+    "files": [
+      {
+        "file": "newsreader/Newsreader-Variable.woff2",
+        "style": "Variable",
+        "bytes": 219024,
+        "sha256": "f11116f7041959ed54c5ca909e4e137cfe561284ae0f62e3f194b1bb1ee07c9f",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 200,
+            "default": 400,
+            "max": 800
+          },
+          {
+            "tag": "opsz",
+            "name": "Optical Size",
+            "min": 6,
+            "default": 18,
+            "max": 72
+          }
+        ]
+      },
+      {
+        "file": "newsreader/Newsreader-Italic-Variable.woff2",
+        "style": "Variable Italic",
+        "bytes": 243508,
+        "sha256": "e5e771798f1c4e552d9279c320a0c61187374c6359868532823245828b2559c4",
+        "weight": null,
+        "width": 100,
+        "italic": true,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 200,
+            "default": 400,
+            "max": 800
+          },
+          {
+            "tag": "opsz",
+            "name": "Optical Size",
+            "min": 6,
+            "default": 18,
+            "max": 72
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "ortica",
+    "family": "Ortica",
+    "foundry": "Collletttivo",
+    "designer": "Benedetta Bovani",
+    "sourceUrl": "https://github.com/collletttivo/ortica",
+    "version": "2.000",
+    "license": "OFL-1.1",
+    "licenseFile": "ortica/LICENSE.txt",
+    "copyright": "Copyright © 2023, Collletttivo (https://www.collletttivo.it/ | collletttivo@gmail.com)",
+    "reservedNames": [],
+    "class": "display",
+    "tags": ["calligraphic", "sharp", "high contrast"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 389,
+    "files": [
+      {
+        "file": "ortica/OrticaLinear-Light.woff2",
+        "style": "Linear Light",
+        "bytes": 26480,
+        "sha256": "12e013aaa6d96e073eaee11149ff8f9cd1a0333a962f2aaf4f581f7aaa045707",
+        "weight": 300,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "ortica/OrticaLinear-Regular.woff2",
+        "style": "Linear Regular",
+        "bytes": 27348,
+        "sha256": "7033ad8c520c5dd8d1f96d2a947baee97326f36cf1cd01fbd715e00243744ca2",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "ortica/OrticaAngular-Bold.woff2",
+        "style": "Angular Bold",
+        "bytes": 23400,
+        "sha256": "102a96f9a690ae2e042d1d77533cc89402f9708df0abd16b92f20dcb0fcd3d87",
+        "weight": 700,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "ouroboros",
+    "family": "Ouroboros",
+    "foundry": "Velvetyne",
+    "designer": "Ariel Martín Pérez",
+    "sourceUrl": "https://gitlab.com/velvetyne/ouroboros",
+    "version": "2.001",
+    "license": "OFL-1.1",
+    "licenseFile": "ouroboros/LICENSE.txt",
+    "copyright": "Copyright (c) 2018-2020, Ariel Martín Pérez (www.arielgraphisme.com|contact@arielgraphisme.com>), with Reserved Font Name Ouroboros.",
+    "reservedNames": ["Ouroboros"],
+    "class": "display",
+    "tags": ["art nouveau", "snake", "ornate"],
+    "scripts": ["latin", "latin-ext", "vietnamese", "cyrillic"],
+    "glyphs": 1046,
+    "files": [
+      {
+        "file": "ouroboros/Ouroboros-Regular.woff2",
+        "style": "Regular",
+        "bytes": 97252,
+        "sha256": "5240e6e660ebe6a97cbe7808b9e46833385811ba8c669a1706ef2c99eb271748",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "pilowlava",
+    "family": "Pilowlava",
+    "foundry": "Velvetyne",
+    "designer": "Anton Moglia, Jérémy Landes",
+    "sourceUrl": "https://gitlab.com/StudioTriple/pilowlava",
+    "version": "1.002",
+    "license": "OFL-1.1",
+    "licenseFile": "pilowlava/LICENSE.txt",
+    "copyright": "Copyright (c) 2019-2022, Anton Moglia <anton@moglia.fr> & Jérémy Landes <jeremy@studiotriple.com> with Reserved Font Name \"Pilowlava\".",
+    "reservedNames": ["Pilowlava"],
+    "class": "experimental",
+    "tags": ["liquid", "heavy"],
+    "scripts": ["latin", "cyrillic"],
+    "glyphs": 431,
+    "files": [
+      {
+        "file": "pilowlava/Pilowlava-Regular.woff2",
+        "style": "Regular",
+        "bytes": 31076,
+        "sha256": "514aaf1ddd082721e118fe276c58e45b1d3be7f53ff810b2cf4db38296fc850d",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "pilowlava/Pilowlava-Atome.woff2",
+        "style": "Atome",
+        "bytes": 33468,
+        "sha256": "668234065af037cc04f63c089ed1025e98ae58325c3776811dc5e41f41383b75",
+        "weight": 500,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "playfair-display",
+    "family": "Playfair Display",
+    "foundry": "Claus Eggers Sørensen",
+    "designer": "Claus Eggers Sørensen",
+    "sourceUrl": "https://github.com/clauseggers/Playfair",
+    "version": "1.203",
+    "license": "OFL-1.1",
+    "licenseFile": "playfair-display/LICENSE.txt",
+    "copyright": "Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display), with Reserved Font Name \"Playfair Display\"",
+    "reservedNames": ["Playfair Display"],
+    "class": "serif",
+    "tags": ["high contrast", "transitional"],
+    "scripts": ["latin", "latin-ext", "vietnamese", "cyrillic"],
+    "glyphs": 1101,
+    "files": [
+      {
+        "file": "playfair-display/PlayfairDisplay-Variable.woff2",
+        "style": "Variable",
+        "bytes": 112292,
+        "sha256": "c1b9d34c126239b67bb3abf2a15af72f0cb24e9cc911ab065863ccc57a5e5952",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 400,
+            "default": 400,
+            "max": 900
+          }
+        ]
+      },
+      {
+        "file": "playfair-display/PlayfairDisplay-Italic-Variable.woff2",
+        "style": "Variable Italic",
+        "bytes": 110960,
+        "sha256": "6e108499c9bec13ed071c148fc65f617a336197caa87b1d8412da40d6fccb9f9",
+        "weight": null,
+        "width": 100,
+        "italic": true,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 400,
+            "default": 400,
+            "max": 900
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "rakkas",
+    "family": "Rakkas",
+    "foundry": "Zeynep Akay",
+    "designer": "Zeynep Akay",
+    "sourceUrl": "https://github.com/zeynepakay/Rakkas",
+    "version": "2.000",
+    "license": "OFL-1.1",
+    "licenseFile": "rakkas/LICENSE.txt",
+    "copyright": "Copyright 2016 Zeynep Akay",
+    "reservedNames": [],
+    "class": "display",
+    "tags": ["heavy", "poster", "ruqah"],
+    "scripts": ["latin", "arabic"],
+    "glyphs": 926,
+    "files": [
+      {
+        "file": "rakkas/Rakkas-Regular.woff2",
+        "style": "Regular",
+        "bytes": 61568,
+        "sha256": "5cce8143705da1cc10353dc3b7a8ffbce011b77fb5ad5c2a01838d28ceffcd90",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "raleway",
+    "family": "Raleway",
+    "foundry": "The League of Moveable Type",
+    "designer": "Matt McInerney, Pablo Impallari, Rodrigo Fuenzalida",
+    "sourceUrl": "https://github.com/theleagueof/raleway",
+    "version": "4.101",
+    "license": "OFL-1.1",
+    "licenseFile": "raleway/LICENSE.txt",
+    "copyright": "Copyright (c) 2010-2013, Matt McInerney <matt@pixelspread.com>, with Reserved Font Name: \"Raleway\".\nCopyright (c) 2012-2013, Pablo Impallari <impallari@gmail.com>\nCopyright (c) 2012-2013, Rodrigo Fuenzalida <hello@rfuenzalida.com>\nCopyright (c) 2016, Alexei Vanyashin <a@cyreal.org>\nCopyright (c) 2016, Ivan Petrov <malamaka@yandex.ru>\nCopyright (c) 2016, Nhung Nguyen <vns.wonderland@gmail.com>\nCopyright (c) 2020, Caleb Maclennan <caleb@alerque>",
+    "reservedNames": ["Raleway"],
+    "class": "sans",
+    "tags": ["geometric", "elegant", "thin"],
+    "scripts": ["latin", "latin-ext", "vietnamese", "cyrillic"],
+    "glyphs": 1063,
+    "files": [
+      {
+        "file": "raleway/Raleway-VF.woff2",
+        "style": "Variable",
+        "bytes": 135376,
+        "sha256": "4c6c3767861218914e6063c5d990cfebe71e85faff857762d22dd04952d06952",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 100,
+            "default": 100,
+            "max": 900
+          }
+        ]
+      },
+      {
+        "file": "raleway/Raleway-Italic-VF.woff2",
+        "style": "Variable Italic",
+        "bytes": 143888,
+        "sha256": "50d9535a8a059fc81999f4765c3b6efbb0df25e94f894401da856ac3a372ecaf",
+        "weight": null,
+        "width": 100,
+        "italic": true,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 100,
+            "default": 100,
+            "max": 900
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "ribes",
+    "family": "Ribes",
+    "foundry": "Collletttivo",
+    "designer": "Luigi Gorlero",
+    "sourceUrl": "https://github.com/collletttivo/ribes",
+    "version": "2.100",
+    "license": "OFL-1.1",
+    "licenseFile": "ribes/LICENSE.txt",
+    "copyright": "Copyright © 2023, Collletttivo (https://www.collletttivo.it/ | collletttivo@gmail.com)",
+    "reservedNames": [],
+    "class": "display",
+    "tags": ["soft", "heavy"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 331,
+    "files": [
+      {
+        "file": "ribes/Ribes-Light.woff2",
+        "style": "Light",
+        "bytes": 19088,
+        "sha256": "5af38eab92cce6851f05a8994a5aa301a327435b4326b283cca392e157cf40fd",
+        "weight": 200,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "ribes/Ribes-Regular.woff2",
+        "style": "Regular",
+        "bytes": 19888,
+        "sha256": "b4744e83cd587edfc1792f279390391999f06a55ad404824cca32c13eddda689",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "ribes/Ribes-Black.woff2",
+        "style": "Black",
+        "bytes": 19560,
+        "sha256": "aa7f6caed3063686628585b68bb3eff9991b788dbcb2124ce6276825bdff202b",
+        "weight": 900,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "ronzino",
+    "family": "Ronzino",
+    "foundry": "Collletttivo",
+    "designer": "Nunzio Mazzaferro",
+    "sourceUrl": "https://github.com/collletttivo/ronzino",
+    "version": "1.000",
+    "license": "OFL-1.1",
+    "licenseFile": "ronzino/LICENSE.txt",
+    "copyright": "Copyright © 2023, Collletttivo (https://www.collletttivo.it/ | collletttivo@gmail.com)",
+    "reservedNames": [],
+    "class": "sans",
+    "tags": ["grotesque", "text"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 694,
+    "files": [
+      {
+        "file": "ronzino/Ronzino-Regular.woff2",
+        "style": "Regular",
+        "bytes": 56164,
+        "sha256": "693ad4ebb3cc736583f0f55750d93c7b2531e27e3d37ef65fc339724b0e5c3e3",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "ronzino/Ronzino-Oblique.woff2",
+        "style": "Oblique",
+        "bytes": 56124,
+        "sha256": "2bbc8addd2c9650ef113e27ce51b5068cf90623a379cda1eee5859b09222fc36",
+        "weight": 400,
+        "width": 100,
+        "italic": true,
+        "axes": []
+      },
+      {
+        "file": "ronzino/Ronzino-Bold.woff2",
+        "style": "Bold",
+        "bytes": 57072,
+        "sha256": "76f6117c6ccf75b31c087cba295c0b466f8a8f91e78fefe62b4c5f9211c14ee8",
+        "weight": 700,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "ronzino/Ronzino-BoldOblique.woff2",
+        "style": "Bold Oblique",
+        "bytes": 56508,
+        "sha256": "ce0976f9a7ef254c99ddf9f4c7d2da4fa89827916b17928d7282a89536e2cf32",
+        "weight": 700,
+        "width": 100,
+        "italic": true,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "rozha-one",
+    "family": "Rozha One",
+    "foundry": "Indian Type Foundry",
+    "designer": "Tim Donaldson, Indian Type Foundry",
+    "sourceUrl": "https://github.com/itfoundry/rozhaone",
+    "version": "1.301",
+    "license": "OFL-1.1",
+    "licenseFile": "rozha-one/LICENSE.txt",
+    "copyright": "Copyright (c) 2014, Indian Type Foundry (info@indiantypefoundry.com).",
+    "reservedNames": [],
+    "class": "serif",
+    "tags": ["high contrast", "heavy", "poster"],
+    "scripts": ["latin", "latin-ext", "devanagari"],
+    "glyphs": 1098,
+    "files": [
+      {
+        "file": "rozha-one/RozhaOne-Regular.woff2",
+        "style": "Regular",
+        "bytes": 117812,
+        "sha256": "c402d54be6f75e3cd7ec54323a939a0c95a5ceb1a8d96a252a4cc9f70c557627",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "saira-stencil-one",
+    "family": "Saira Stencil One",
+    "foundry": "Omnibus-Type",
+    "designer": "Héctor Gatti",
+    "sourceUrl": "https://github.com/Omnibus-Type/Saira",
+    "version": "1.004",
+    "license": "OFL-1.1",
+    "licenseFile": "saira-stencil-one/LICENSE.txt",
+    "copyright": "Copyright 2019 The Saira Stencil Project Authors (https://github.com/Omnibus-Type/Saira/SairaStencil)",
+    "reservedNames": [],
+    "class": "display",
+    "tags": ["stencil", "heavy", "technical"],
+    "scripts": ["latin", "latin-ext", "vietnamese"],
+    "glyphs": 904,
+    "files": [
+      {
+        "file": "saira-stencil-one/SairaStencilOne-Regular.woff2",
+        "style": "Regular",
+        "bytes": 44320,
+        "sha256": "81f4289f5876aab439357cd8a11b53e9e97d92b1fa5f41db74dc47716ed6e9e1",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "sansita-swashed",
+    "family": "Sansita Swashed",
+    "foundry": "Omnibus-Type",
+    "designer": "Pablo Cosgaya",
+    "sourceUrl": "https://github.com/Omnibus-Type/Sansita-Swashed",
+    "version": "1.003",
+    "license": "OFL-1.1",
+    "licenseFile": "sansita-swashed/LICENSE.txt",
+    "copyright": "Copyright 2020 The Sansita Swashed Project Authors (https://github.com/Omnibus-Type/Sansita-Swashed)",
+    "reservedNames": [],
+    "class": "display",
+    "tags": ["swash", "retro", "soft"],
+    "scripts": ["latin", "latin-ext", "vietnamese"],
+    "glyphs": 1192,
+    "files": [
+      {
+        "file": "sansita-swashed/SansitaSwashed-Variable.woff2",
+        "style": "Variable",
+        "bytes": 99652,
+        "sha256": "9c2df8ea5e37eeba632ab602095b543591245236a8fc1039708db2a9e9d0b790",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 300,
+            "default": 300,
+            "max": 900
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "silkscreen",
+    "family": "Silkscreen",
+    "foundry": "Jason Kottke",
+    "designer": "Jason Kottke",
+    "sourceUrl": "https://github.com/googlefonts/silkscreen",
+    "version": "1.001",
+    "license": "OFL-1.1",
+    "licenseFile": "silkscreen/LICENSE.txt",
+    "copyright": "Copyright 2001 The Silkscreen Project Authors (https://github.com/googlefonts/silkscreen)",
+    "reservedNames": [],
+    "class": "experimental",
+    "tags": ["pixel", "capitals"],
+    "scripts": ["latin"],
+    "glyphs": 228,
+    "files": [
+      {
+        "file": "silkscreen/Silkscreen-Regular.woff2",
+        "style": "Regular",
+        "bytes": 9980,
+        "sha256": "4adb4c599544d1f655cdb19efa2dfc4071d11bba9852af1b95aaecd5942a41f7",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "silkscreen/Silkscreen-Bold.woff2",
+        "style": "Bold",
+        "bytes": 8940,
+        "sha256": "7a3acd76e64da6b68072292913be4b621688d1f4d7fafe2712d6d37acdad5bd1",
+        "weight": 700,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "sinistre",
+    "family": "Sinistre",
+    "foundry": "Collletttivo",
+    "designer": "Jules Durand",
+    "sourceUrl": "https://github.com/collletttivo/sinistre",
+    "version": "69.420",
+    "license": "OFL-1.1",
+    "licenseFile": "sinistre/LICENSE.txt",
+    "copyright": "Copyright © 2023, Collletttivo (https://www.collletttivo.it/ | collletttivo@gmail.com)",
+    "reservedNames": [],
+    "class": "experimental",
+    "tags": ["medieval", "dark"],
+    "scripts": ["latin", "latin-ext", "cyrillic"],
+    "glyphs": 568,
+    "files": [
+      {
+        "file": "sinistre/SinistreVF.woff2",
+        "style": "Variable",
+        "bytes": 107664,
+        "sha256": "54180fc92f7bf3aa8f1372605231171ed23f39569251b2b94afb25bc63908576",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 400,
+            "default": 400,
+            "max": 900
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "six-caps",
+    "family": "Six Caps",
+    "foundry": "Vernon Adams",
+    "designer": "Vernon Adams",
+    "sourceUrl": "https://github.com/googlefonts/sixcaps",
+    "version": "001.000",
+    "license": "OFL-1.1",
+    "licenseFile": "six-caps/LICENSE.txt",
+    "copyright": "Copyright (c) 2011, Vernon Adams (vern@newtypography.co.uk), with Reserved Font Name \"Six Caps\" \"SixCaps\".",
+    "reservedNames": ["Six Caps", "SixCaps"],
+    "class": "display",
+    "tags": ["ultra condensed", "tall", "poster"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 438,
+    "files": [
+      {
+        "file": "six-caps/SixCaps.woff2",
+        "style": "Regular",
+        "bytes": 22640,
+        "sha256": "8cfe694f9e7f5e0c188f456582111f6ac7751a9ae41a954a7cebea82400cc2fe",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "sixtyfour",
+    "family": "Sixtyfour",
+    "foundry": "Jens Kutílek",
+    "designer": "Jens Kutílek",
+    "sourceUrl": "https://github.com/jenskutilek/homecomputer-fonts",
+    "version": "2.001",
+    "license": "OFL-1.1",
+    "licenseFile": "sixtyfour/LICENSE.txt",
+    "copyright": "Copyright 2021 The Sixtyfour Project Authors (https://github.com/jenskutilek/homecomputer-fonts)",
+    "reservedNames": [],
+    "class": "experimental",
+    "tags": ["pixel", "screen", "scanlines"],
+    "scripts": ["latin"],
+    "glyphs": 489,
+    "files": [
+      {
+        "file": "sixtyfour/Sixtyfour-Variable.woff2",
+        "style": "Variable",
+        "bytes": 9960,
+        "sha256": "22ff2b1d9724da1485812ab2b5da8be9045f94b834e668c9b71d7874831f13c7",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "SCAN",
+            "name": "Scanlines",
+            "min": -53,
+            "default": 0,
+            "max": 100
+          },
+          {
+            "tag": "BLED",
+            "name": "Bleed",
+            "min": 0,
+            "default": 0,
+            "max": 100
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "sligoil",
+    "family": "Sligoil",
+    "foundry": "Velvetyne",
+    "designer": "Ariel Martín Pérez",
+    "sourceUrl": "https://gitlab.com/velvetyne/sligoil",
+    "version": "1.000",
+    "license": "OFL-1.1",
+    "licenseFile": "sligoil/LICENSE.txt",
+    "copyright": "Copyright (c) 2025, Ariel Martín Pérez (www.tainome.com|contact@tainome.com>), with Reserved Font Name Sligoil.",
+    "reservedNames": ["Sligoil"],
+    "class": "mono",
+    "tags": ["small sizes", "wide"],
+    "scripts": ["latin", "latin-ext", "vietnamese"],
+    "glyphs": 891,
+    "files": [
+      {
+        "file": "sligoil/SligoilVF.woff2",
+        "style": "Variable",
+        "bytes": 57704,
+        "sha256": "18eac17c2214d75c614379eabb236eabd21e5cb8ed04528b55be0ba33b4a2b51",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 90,
+            "default": 90,
+            "max": 120
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "sneaky-times",
+    "family": "Sneaky Times",
+    "foundry": "Collletttivo",
+    "designer": "Jules Durand",
+    "sourceUrl": "https://github.com/collletttivo/sneaky-times",
+    "version": "4.002",
+    "license": "OFL-1.1",
+    "licenseFile": "sneaky-times/LICENSE.txt",
+    "copyright": "Copyright © 2023, Collletttivo (https://www.collletttivo.it/ | collletttivo@gmail.com)",
+    "reservedNames": [],
+    "class": "serif",
+    "tags": ["newspaper", "odd"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 389,
+    "files": [
+      {
+        "file": "sneaky-times/Sneaky-Times.woff2",
+        "style": "Regular",
+        "bytes": 43088,
+        "sha256": "6b16f3b1499f9866b5cc4faffc4a25bfb195b7198493da8ac82052be6bca64f9",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "space-grotesk",
+    "family": "Space Grotesk",
+    "foundry": "Florian Karsten",
+    "designer": "Florian Karsten",
+    "sourceUrl": "https://github.com/floriankarsten/space-grotesk",
+    "version": "2.000",
+    "license": "OFL-1.1",
+    "licenseFile": "space-grotesk/LICENSE.txt",
+    "copyright": "Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)",
+    "reservedNames": [],
+    "class": "sans",
+    "tags": ["grotesque", "technical"],
+    "scripts": ["latin", "latin-ext", "vietnamese"],
+    "glyphs": 1001,
+    "files": [
+      {
+        "file": "space-grotesk/SpaceGrotesk-Variable.woff2",
+        "style": "Variable",
+        "bytes": 53096,
+        "sha256": "3d234e9bed1fd63d7a1a6bf7bde10b2af7559654805d66747cb8713b82b058be",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 300,
+            "default": 300,
+            "max": 700
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "space-mono",
+    "family": "Space Mono",
+    "foundry": "Colophon Foundry",
+    "designer": "Colophon Foundry",
+    "sourceUrl": "https://github.com/googlefonts/spacemono",
+    "version": "1.003",
+    "license": "OFL-1.1",
+    "licenseFile": "space-mono/LICENSE.txt",
+    "copyright": "Copyright 2016 The Space Mono Project Authors (https://github.com/googlefonts/spacemono)",
+    "reservedNames": [],
+    "class": "mono",
+    "tags": ["retro", "geometric"],
+    "scripts": ["latin", "latin-ext", "vietnamese"],
+    "glyphs": 763,
+    "files": [
+      {
+        "file": "space-mono/SpaceMono-Regular.woff2",
+        "style": "Regular",
+        "bytes": 39848,
+        "sha256": "7f341af13700281e19b370dc4a420788a2064fd5c932bf0c335a2192511348b7",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "space-mono/SpaceMono-Italic.woff2",
+        "style": "Italic",
+        "bytes": 47120,
+        "sha256": "607c73a91ad93b2857923feb24e3cf1a591c2db7e3196e468a932db5e44cb46d",
+        "weight": 400,
+        "width": 100,
+        "italic": true,
+        "axes": []
+      },
+      {
+        "file": "space-mono/SpaceMono-Bold.woff2",
+        "style": "Bold",
+        "bytes": 40112,
+        "sha256": "49016549c96a5b2f2265c13f04ab047b2ea6ab7a04b4a762ccdb3de90e739ad2",
+        "weight": 700,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "space-mono/SpaceMono-BoldItalic.woff2",
+        "style": "Bold Italic",
+        "bytes": 45824,
+        "sha256": "77f091bbb3fbad5d46b54c6b68660c8b490e67030a64f24f35747ec98d901bd3",
+        "weight": 700,
+        "width": 100,
+        "italic": true,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "sporting-grotesque",
+    "family": "Sporting Grotesque",
+    "foundry": "Velvetyne",
+    "designer": "Lucas Le Bihan",
+    "sourceUrl": "https://gitlab.com/velvetyne/Sporting-Grotesque",
+    "version": "2.001",
+    "license": "OFL-1.1",
+    "licenseFile": "sporting-grotesque/LICENSE.txt",
+    "copyright": "Copyright (c) 2016-2021 Lucas Le Bihan (http://bretagnebretagne.fr/), with Reserved Font Names \"Sporting Grotesque\".",
+    "reservedNames": ["Sporting Grotesque"],
+    "class": "sans",
+    "tags": ["grotesque", "wide", "quirky"],
+    "scripts": ["latin", "greek"],
+    "glyphs": 329,
+    "files": [
+      {
+        "file": "sporting-grotesque/SportingGrotesque-Regular.woff2",
+        "style": "Regular",
+        "bytes": 19860,
+        "sha256": "4397566e77aebdf82f3808ace84ca53825985b5d4870f709799f3c5b168570cb",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "sporting-grotesque/SportingGrotesque-Bold.woff2",
+        "style": "Bold",
+        "bytes": 19840,
+        "sha256": "9aa6fa20eeb9cdeb07b099531365cf17923d02e917b7e56264a7d755475e1d28",
+        "weight": 700,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "sprat",
+    "family": "Sprat",
+    "foundry": "Collletttivo",
+    "designer": "Ethan Nakache",
+    "sourceUrl": "https://github.com/collletttivo/sprat",
+    "version": "2.000",
+    "license": "OFL-1.1",
+    "licenseFile": "sprat/LICENSE.txt",
+    "copyright": "Copyright © 2023, Collletttivo (https://www.collletttivo.it/ | collletttivo@gmail.com)",
+    "reservedNames": [],
+    "class": "serif",
+    "tags": ["sharp", "width axis", "high contrast"],
+    "scripts": ["latin", "latin-ext"],
+    "glyphs": 359,
+    "files": [
+      {
+        "file": "sprat/SpratVF.woff2",
+        "style": "Variable",
+        "bytes": 76244,
+        "sha256": "0d6e2183fba685702a5f7436ffa34840494bc06075eab916a62c083c5159e7f6",
+        "weight": null,
+        "width": 75,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wdth",
+            "name": "Width",
+            "min": 100,
+            "default": 100,
+            "max": 200
+          },
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 10,
+            "default": 10,
+            "max": 200
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "syne",
+    "family": "Syne",
+    "foundry": "Bonjour Monde",
+    "designer": "Lucas Descroix, George Triantafyllakos",
+    "sourceUrl": "https://gitlab.com/bonjour-monde/fonderie/syne-typeface",
+    "version": "2.200",
+    "license": "OFL-1.1",
+    "licenseFile": "syne/LICENSE.txt",
+    "copyright": "Copyright 2017 The Syne Project Authors (https://gitlab.com/bonjour-monde/fonderie/syne-typeface)",
+    "reservedNames": [],
+    "class": "display",
+    "tags": ["wide", "art center", "heavy"],
+    "scripts": ["latin", "latin-ext", "greek"],
+    "glyphs": 711,
+    "files": [
+      {
+        "file": "syne/Syne-Variable.woff2",
+        "style": "Variable",
+        "bytes": 64228,
+        "sha256": "6ee9cf027af1ed5d13300023f6c4519b974021f9f29b28e3a5749200a609331a",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 400,
+            "default": 400,
+            "max": 800
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "texturina",
+    "family": "Texturina",
+    "foundry": "Omnibus-Type",
+    "designer": "Guillermo Torres Carreño",
+    "sourceUrl": "https://github.com/Omnibus-Type/Texturina",
+    "version": "1.004",
+    "license": "OFL-1.1",
+    "licenseFile": "texturina/LICENSE.txt",
+    "copyright": "Copyright 2020 The Texturina Project Authors (https://github.com/Omnibus-Type/Texturina)",
+    "reservedNames": [],
+    "class": "serif",
+    "tags": ["blackletter roots", "angular"],
+    "scripts": ["latin", "latin-ext", "vietnamese"],
+    "glyphs": 722,
+    "files": [
+      {
+        "file": "texturina/Texturina-Variable.woff2",
+        "style": "Variable",
+        "bytes": 127520,
+        "sha256": "a3de443190139d6da8332e69cd4bd55d6306384e006896300ffb42c8a70a7d1c",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 100,
+            "default": 500,
+            "max": 900
+          },
+          {
+            "tag": "opsz",
+            "name": "Optical size",
+            "min": 12,
+            "default": 12,
+            "max": 72
+          }
+        ]
+      },
+      {
+        "file": "texturina/Texturina-Italic-Variable.woff2",
+        "style": "Variable Italic",
+        "bytes": 129316,
+        "sha256": "4b82fc26ecee33b5bac2ba757bf3787696e91b0704e5f56b8d3060612daa5bdf",
+        "weight": null,
+        "width": 100,
+        "italic": true,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 100,
+            "default": 500,
+            "max": 900
+          },
+          {
+            "tag": "opsz",
+            "name": "Optical size",
+            "min": 12,
+            "default": 12,
+            "max": 72
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "tilt-warp",
+    "family": "Tilt Warp",
+    "foundry": "Andy Clymer",
+    "designer": "Andy Clymer",
+    "sourceUrl": "https://github.com/googlefonts/Tilt-Fonts",
+    "version": "1.000",
+    "license": "OFL-1.1",
+    "licenseFile": "tilt-warp/LICENSE.txt",
+    "copyright": "Copyright 2019 The Tilt Project Authors (https://github.com/googlefonts/Tilt-Fonts)",
+    "reservedNames": [],
+    "class": "experimental",
+    "tags": ["rotation axes", "signage", "heavy"],
+    "scripts": ["latin"],
+    "glyphs": 720,
+    "files": [
+      {
+        "file": "tilt-warp/TiltWarp-Variable.woff2",
+        "style": "Variable",
+        "bytes": 125648,
+        "sha256": "1587eb254ee77160f41da77613df5fc4e781e12fabd74271aebb2a1a8edea345",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "XROT",
+            "name": "Rotation in X",
+            "min": -45,
+            "default": 0,
+            "max": 45
+          },
+          {
+            "tag": "YROT",
+            "name": "Rotation in Y",
+            "min": -45,
+            "default": 0,
+            "max": 45
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "tourney",
+    "family": "Tourney",
+    "foundry": "Etcetera Type Company",
+    "designer": "Tyler Finck",
+    "sourceUrl": "https://github.com/Etcetera-Type-Co/Tourney",
+    "version": "1.015",
+    "license": "OFL-1.1",
+    "licenseFile": "tourney/LICENSE.txt",
+    "copyright": "Copyright 2020 The Tourney Project Authors (https://github.com/Etcetera-Type-Co/Tourney)",
+    "reservedNames": [],
+    "class": "display",
+    "tags": ["inline", "sport", "lines"],
+    "scripts": ["latin", "latin-ext", "vietnamese"],
+    "glyphs": 723,
+    "files": [
+      {
+        "file": "tourney/Tourney-Variable.woff2",
+        "style": "Variable",
+        "bytes": 52364,
+        "sha256": "4cbdf13a452908861ea6fac4c6a25cca3030e4a3bc1d50b06995940fffc74c74",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 100,
+            "default": 100,
+            "max": 900
+          },
+          {
+            "tag": "wdth",
+            "name": "Width",
+            "min": 75,
+            "default": 100,
+            "max": 125
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "unbounded",
+    "family": "Unbounded",
+    "foundry": "NaN",
+    "designer": "Luke Prowse, Jean-Baptiste Morizot, Fátima Lázaro, Florian Runge",
+    "sourceUrl": "https://github.com/googlefonts/unbounded",
+    "version": "1.701",
+    "license": "OFL-1.1",
+    "licenseFile": "unbounded/LICENSE.txt",
+    "copyright": "Copyright 2022 The Unbounded Project Authors (https://github.com/googlefonts/unbounded)",
+    "reservedNames": [],
+    "class": "display",
+    "tags": ["wide", "rounded", "heavy"],
+    "scripts": ["latin", "latin-ext", "vietnamese", "cyrillic"],
+    "glyphs": 1419,
+    "files": [
+      {
+        "file": "unbounded/Unbounded-Variable.woff2",
+        "style": "Variable",
+        "bytes": 269580,
+        "sha256": "08a03628b4fa9ad00d7caba1691150fe46e60e40b81f53048d157219b0e5d86a",
+        "weight": null,
+        "width": 100,
+        "italic": false,
+        "axes": [
+          {
+            "tag": "wght",
+            "name": "Weight",
+            "min": 200,
+            "default": 400,
+            "max": 900
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "unifraktur-maguntia",
+    "family": "UnifrakturMaguntia",
+    "foundry": "j. 'mach' wust",
+    "designer": "j. 'mach' wust, Peter Wiegel",
+    "sourceUrl": "https://github.com/google/fonts/tree/main/ofl/unifrakturmaguntia",
+    "version": "2010-11-24",
+    "license": "OFL-1.1",
+    "licenseFile": "unifraktur-maguntia/LICENSE.txt",
+    "copyright": "Copyright (c) 2010, j. 'mach' wust, with Reserved Font Name UnifrakturMaguntia.\nCopyright (c) 2009, Peter Wiegel.",
+    "reservedNames": ["UnifrakturMaguntia"],
+    "class": "blackletter",
+    "tags": ["fraktur", "historic"],
+    "scripts": ["latin"],
+    "glyphs": 270,
+    "files": [
+      {
+        "file": "unifraktur-maguntia/UnifrakturMaguntia-Book.woff2",
+        "style": "Book",
+        "bytes": 39276,
+        "sha256": "9d54455b31f92e71aeacb29bd441d01691da42689e838fc782394046e5294706",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  },
+  {
+    "slug": "yantramanav",
+    "family": "Yantramanav",
+    "foundry": "Erin McLaughlin",
+    "designer": "Erin McLaughlin",
+    "sourceUrl": "https://github.com/erinmclaughlin/Yantramanav",
+    "version": "1.001",
+    "license": "OFL-1.1",
+    "licenseFile": "yantramanav/LICENSE.txt",
+    "copyright": "Copyright 2014, Erin McLaughlin (hello@erinmclaughlin.com).\nCopyright 2010, Google Inc. All Rights Reserved.",
+    "reservedNames": [],
+    "class": "sans",
+    "tags": ["text", "neutral"],
+    "scripts": ["latin", "latin-ext", "devanagari"],
+    "glyphs": 687,
+    "files": [
+      {
+        "file": "yantramanav/Yantramanav-Light.woff2",
+        "style": "Light",
+        "bytes": 65776,
+        "sha256": "4cf96c5c65ac4b0508276d3a73c0132d7b77169b2cffeae1f8a40dc7a258de4b",
+        "weight": 300,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "yantramanav/Yantramanav-Regular.woff2",
+        "style": "Regular",
+        "bytes": 63956,
+        "sha256": "3b72cc87f9cc2d5fbb6bd649765cfc10584a8cb502f87ab950575dae93b87ed9",
+        "weight": 400,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "yantramanav/Yantramanav-Bold.woff2",
+        "style": "Bold",
+        "bytes": 65780,
+        "sha256": "b4528a95a8f02b0a987fa3ac815c1c4571f134e1138399780f58b78f52451899",
+        "weight": 700,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      },
+      {
+        "file": "yantramanav/Yantramanav-Black.woff2",
+        "style": "Black",
+        "bytes": 65964,
+        "sha256": "74cc6d5fc0f415d0f7af1fe70a69478159c4441641c7768ef28f7b2c2fd4360d",
+        "weight": 900,
+        "width": 100,
+        "italic": false,
+        "axes": []
+      }
+    ]
+  }
+]

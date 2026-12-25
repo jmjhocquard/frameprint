@@ -1,0 +1,332 @@
+[
+  {
+    "id": "night-edition",
+    "name": "Night Edition",
+    "display": {
+      "slug": "archivo",
+      "weight": 800,
+      "axes": {
+        "wdth": 62
+      },
+      "case": "upper",
+      "tracking": -10
+    },
+    "text": {
+      "slug": "newsreader",
+      "weight": 400,
+      "axes": {
+        "opsz": 14
+      }
+    },
+    "note": "A tight newspaper headline over a calm reading serif. Crime, politics, true stories."
+  },
+  {
+    "id": "repertory",
+    "name": "Repertory",
+    "display": {
+      "slug": "instrument-serif",
+      "weight": 400,
+      "axes": {},
+      "case": "as-typed",
+      "tracking": -20
+    },
+    "text": {
+      "slug": "ibm-plex-mono",
+      "weight": 400,
+      "axes": {}
+    },
+    "note": "A narrow, quiet serif with typed notes, like the program of a small cinema."
+  },
+  {
+    "id": "one-sheet",
+    "name": "One Sheet",
+    "display": {
+      "slug": "league-gothic",
+      "weight": 400,
+      "axes": {
+        "wdth": 75
+      },
+      "case": "upper",
+      "tracking": 10
+    },
+    "text": {
+      "slug": "junction",
+      "weight": 500,
+      "axes": {}
+    },
+    "note": "The tall narrow capitals of the classic American one sheet, with a warm sans below."
+  },
+  {
+    "id": "nerve",
+    "name": "Nerve",
+    "display": {
+      "slug": "bluunext",
+      "weight": 700,
+      "axes": {},
+      "case": "as-typed",
+      "tracking": -20
+    },
+    "text": {
+      "slug": "director",
+      "weight": 400,
+      "axes": {}
+    },
+    "note": "Knife-sharp serifs against a flat typewriter. Suspense with blood in it."
+  },
+  {
+    "id": "left-bank",
+    "name": "Left Bank",
+    "display": {
+      "slug": "syne",
+      "weight": 800,
+      "axes": {},
+      "case": "upper",
+      "tracking": 0
+    },
+    "text": {
+      "slug": "space-mono",
+      "weight": 400,
+      "axes": {}
+    },
+    "note": "Very wide capitals and an odd mono. Loud, young and a little wrong."
+  },
+  {
+    "id": "old-woods",
+    "name": "Old Woods",
+    "display": {
+      "slug": "grenze-gotisch",
+      "weight": 600,
+      "axes": {},
+      "case": "as-typed",
+      "tracking": 0
+    },
+    "text": {
+      "slug": "frank-ruhl-libre",
+      "weight": 400,
+      "axes": {}
+    },
+    "note": "Blackletter you can still read, over a bookish serif. Folk horror and legends."
+  },
+  {
+    "id": "orbit",
+    "name": "Orbit",
+    "display": {
+      "slug": "michroma",
+      "weight": 400,
+      "axes": {},
+      "case": "upper",
+      "tracking": 120
+    },
+    "text": {
+      "slug": "sligoil",
+      "weight": 90,
+      "axes": {}
+    },
+    "note": "Wide square capitals with a lot of air, and small technical text."
+  },
+  {
+    "id": "grand-affair",
+    "name": "Grand Affair",
+    "display": {
+      "slug": "bodoni-moda",
+      "weight": 500,
+      "axes": {
+        "opsz": 96
+      },
+      "case": "as-typed",
+      "tracking": -20
+    },
+    "text": {
+      "slug": "absans",
+      "weight": 400,
+      "axes": {}
+    },
+    "note": "Hairlines and heavy stems at full size. Fashion, money, betrayal."
+  },
+  {
+    "id": "labyrinth",
+    "name": "Labyrinth",
+    "display": {
+      "slug": "mourier",
+      "weight": 400,
+      "axes": {},
+      "case": "as-typed",
+      "tracking": 0
+    },
+    "text": {
+      "slug": "apfel-grotezk",
+      "weight": 400,
+      "axes": {}
+    },
+    "note": "Letters drawn as paths of parallel lines. Keep the title short and large."
+  },
+  {
+    "id": "cold-boot",
+    "name": "Cold Boot",
+    "display": {
+      "slug": "sixtyfour",
+      "weight": 400,
+      "axes": {
+        "SCAN": -20,
+        "BLED": 0
+      },
+      "case": "upper",
+      "tracking": 0
+    },
+    "text": {
+      "slug": "martian-mono",
+      "weight": 300,
+      "axes": {
+        "wdth": 87.5
+      }
+    },
+    "note": "Home computer pixels with visible scan lines, and a strict mono."
+  },
+  {
+    "id": "dust",
+    "name": "Dust",
+    "display": {
+      "slug": "bahiana",
+      "weight": 400,
+      "axes": {},
+      "case": "upper",
+      "tracking": 20
+    },
+    "text": {
+      "slug": "ibm-plex-serif",
+      "weight": 400,
+      "axes": {}
+    },
+    "note": "Rough hand-cut capitals and a sturdy serif. Heat, roads, borders."
+  },
+  {
+    "id": "fever",
+    "name": "Fever",
+    "display": {
+      "slug": "pilowlava",
+      "weight": 400,
+      "axes": {},
+      "case": "as-typed",
+      "tracking": 0
+    },
+    "text": {
+      "slug": "space-grotesk",
+      "weight": 400,
+      "axes": {}
+    },
+    "note": "A molten display face that needs an exact sans beside it."
+  },
+  {
+    "id": "picture-palace",
+    "name": "Picture Palace",
+    "display": {
+      "slug": "limelight",
+      "weight": 400,
+      "axes": {},
+      "case": "as-typed",
+      "tracking": 10
+    },
+    "text": {
+      "slug": "raleway",
+      "weight": 400,
+      "axes": {}
+    },
+    "note": "The lettering of a 1920s theater front with a slender geometric sans."
+  },
+  {
+    "id": "odd-sunday",
+    "name": "Odd Sunday",
+    "display": {
+      "slug": "fraunces",
+      "weight": 600,
+      "axes": {
+        "opsz": 144,
+        "SOFT": 100,
+        "WONK": 1
+      },
+      "case": "as-typed",
+      "tracking": -30
+    },
+    "text": {
+      "slug": "bricolage-grotesque",
+      "weight": 400,
+      "axes": {
+        "opsz": 14,
+        "wdth": 100
+      }
+    },
+    "note": "Soft, leaning and friendly. Comedies that end sadly."
+  },
+  {
+    "id": "last-train",
+    "name": "Last Train",
+    "display": {
+      "slug": "six-caps",
+      "weight": 400,
+      "axes": {},
+      "case": "upper",
+      "tracking": 30
+    },
+    "text": {
+      "slug": "league-mono",
+      "weight": 400,
+      "axes": {
+        "wdth": 100
+      }
+    },
+    "note": "Letters as tall as the page allows, with a timetable underneath."
+  },
+  {
+    "id": "hothouse",
+    "name": "Hothouse",
+    "display": {
+      "slug": "ouroboros",
+      "weight": 400,
+      "axes": {},
+      "case": "as-typed",
+      "tracking": 0
+    },
+    "text": {
+      "slug": "necto-mono",
+      "weight": 400,
+      "axes": {}
+    },
+    "note": "Art nouveau curves that bite their own tails, held in check by a plain mono."
+  },
+  {
+    "id": "photo-finish",
+    "name": "Photo Finish",
+    "display": {
+      "slug": "tourney",
+      "weight": 700,
+      "axes": {
+        "wdth": 100
+      },
+      "case": "upper",
+      "tracking": 0
+    },
+    "text": {
+      "slug": "league-spartan",
+      "weight": 400,
+      "axes": {}
+    },
+    "note": "Striped sports lettering with a clean geometric sans. Races and rivalries."
+  },
+  {
+    "id": "candlelight",
+    "name": "Candlelight",
+    "display": {
+      "slug": "mazius-display",
+      "weight": 400,
+      "axes": {},
+      "case": "as-typed",
+      "tracking": -10
+    },
+    "text": {
+      "slug": "goudy-bookletter-1911",
+      "weight": 400,
+      "axes": {}
+    },
+    "note": "Thin, sharp and theatrical over an old style book face. Period drama."
+  }
+]
