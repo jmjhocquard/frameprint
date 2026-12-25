@@ -20,6 +20,7 @@ import {
   panel,
   REEL,
   save,
+  settled,
   TOLERANCE,
   test,
 } from './support.ts';
@@ -194,6 +195,21 @@ test.describe('type in the production build', () => {
       await idle(page);
       await expect(page.locator('.poster text')).toHaveCount(0);
     }
+    // No bundled font has these. The system draws them, and the export says what that means.
+    const note = page.getByText('Some letters come from the fonts of this device');
+    const openSvg = async () => {
+      await page.getByRole('button', { name: 'Export', exact: true }).click();
+      const dialog = page.getByRole('dialog', { name: 'Export' });
+      await dialog.getByRole('radio', { name: 'SVG', exact: true }).click();
+    };
+    await openSvg();
+    await expect(page.getByText('so no fonts are needed')).toBeVisible();
+    await expect(note).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.getByLabel('Title', { exact: true }).fill('夜の船');
+    await expect(page.locator('.poster text')).not.toHaveCount(0);
+    await openSvg();
+    await expect(note).toBeVisible();
   });
 });
 
@@ -408,6 +424,23 @@ test.describe('working on a poster', () => {
     await expect.poll(height).toBeCloseTo(usual + 80, 0);
     await edge.press('ArrowUp');
     await expect.poll(height).toBeCloseTo(usual + 88, 0);
+    // A page that is left within a few milliseconds of the change takes the change along.
+    const stored = () =>
+      page.evaluate(
+        () =>
+          new Promise((resolve) => {
+            const opening = indexedDB.open('frameprint');
+            opening.onsuccess = () => {
+              const { result: db } = opening;
+              const reading = db.transaction('settings').objectStore('settings').get('film-height');
+              reading.onsuccess = () => {
+                db.close();
+                resolve(reading.result?.value);
+              };
+            };
+          }),
+      );
+    await expect.poll(stored).toBe(Math.round(usual + 88));
     await page.reload();
     await idle(page);
     await expect.poll(height).toBeCloseTo(usual + 88, 0);
@@ -606,6 +639,7 @@ test('has no accessibility problems a tool can find @mobile', async ({ page }) =
   for (const name of ['Looks', 'Artwork', 'Color', 'Type', 'Layout', 'Words', 'Layers']) {
     const tab = page.getByRole('tab', { name, exact: true });
     if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+    await settled(page);
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(
       violations.map(({ id, nodes }) => [id, nodes[0]?.html]),

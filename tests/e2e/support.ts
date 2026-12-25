@@ -66,6 +66,15 @@ export const test = base.extend<{ problems: string[] }>({
 export const idle = (page: Page) =>
   expect(page.locator('.workspace')).toHaveAttribute('data-activity', 'idle', { timeout: 20_000 });
 
+/** What fades in has other colors on its way, and a contrast that nobody has to read by. */
+export const settled = (page: Page) =>
+  page.waitForFunction(() =>
+    document.getAnimations().every((animation) => {
+      const isEndless = animation.effect?.getComputedTiming().endTime === Number.POSITIVE_INFINITY;
+      return isEndless || animation.playState === 'finished';
+    }),
+  );
+
 export async function open(page: Page) {
   await page.goto('./');
   await idle(page);

@@ -144,6 +144,11 @@ export function Timeline() {
     ? wordsFor(frame, used.has(frame.time), flags, frameHex(frame, doc.art.method))
     : '';
   const [zoom, setZoom] = useState(1);
+  // A film that has just been opened has no frame yet. The bar of the last one holds the place, or
+  // all that lies above would jump, and the button to cancel would leave the pointer.
+  const [last, setLast] = useState(frame);
+  if (frame && frame !== last) setLast(frame);
+  const barFrame = frame ?? last;
   return (
     <>
       <FilmSize />
@@ -197,9 +202,12 @@ export function Timeline() {
         </div>
       </div>
       <Strip {...{ zoom, used, index, isReading, frame }} />
-      {frame && (
-        <MomentBar {...{ frame, samples, isReading }} isUsed={used.has(frame.time)}>
-          <span className="chip" style={{ background: frameHex(frame, doc.art.method) }} />
+      {barFrame && (
+        <MomentBar
+          {...{ frame: barFrame, samples, isReading, isHidden: !frame }}
+          isUsed={used.has(barFrame.time)}
+        >
+          <span className="chip" style={{ background: frameHex(barFrame, doc.art.method) }} />
           <span className="number moment-words" title={words}>
             {words}
           </span>
@@ -575,9 +583,10 @@ function MomentBar(props: {
   samples: readonly Frame[];
   isUsed: boolean;
   isReading: boolean;
+  isHidden: boolean;
   children: ReactNode;
 }) {
-  const { frame, samples, isUsed, isReading, children } = props;
+  const { frame, samples, isUsed, isReading, isHidden, children } = props;
   const { time } = frame;
   const film = useFilm();
   const { selection } = useDoc();
@@ -612,7 +621,11 @@ function MomentBar(props: {
     );
 
   return (
-    <fieldset className="moment-bar" aria-label="Frame actions">
+    <fieldset
+      className="moment-bar"
+      aria-label="Frame actions"
+      style={isHidden ? { visibility: 'hidden' } : undefined}
+    >
       {children}
       <SceneSteps time={time} disabled={isReading} />
       <div className="moment-actions">

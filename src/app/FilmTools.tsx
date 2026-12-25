@@ -105,18 +105,16 @@ export function ModePicker(props: {
 export function SceneSteps({ time, disabled }: { time: number; disabled: boolean }) {
   const { scenes, frames } = useFilm();
   const { mode, from, to } = useDoc().selection;
-  if (scenes.length < 2) return null;
-  const here = sceneAt(scenes, time);
+  // A film that is still being opened has no scenes, and the controls keep their place for it.
+  const here = Math.max(0, sceneAt(scenes, time));
   const scene = scenes[here];
-  if (!scene) return null;
-  const [before, after] = [
-    sceneBeside(scenes, frames, time, -1),
-    sceneBeside(scenes, frames, time, 1),
-  ];
+  const [before, after] = scene
+    ? [sceneBeside(scenes, frames, time, -1), sceneBeside(scenes, frames, time, 1)]
+    : [null, null];
   const span = {
     // The film begins and ends by itself, so there is no limit to set.
-    from: here === 0 ? null : Number(scene.start.toFixed(3)),
-    to: here === scenes.length - 1 ? null : Number(scene.end.toFixed(3)),
+    from: !scene || here === 0 ? null : Number(scene.start.toFixed(3)),
+    to: !scene || here === scenes.length - 1 ? null : Number(scene.end.toFixed(3)),
   };
   // Back goes to the start of this scene first, unless the mark is there already.
   const isInside = before !== null && sceneAt(scenes, before) === here;
@@ -131,8 +129,8 @@ export function SceneSteps({ time, disabled }: { time: number; disabled: boolean
       >
         <Icon name="CaretLeft" size={14} />
       </IconButton>
-      <span className="number secondary">
-        Scene {here + 1} of {scenes.length}
+      <span className="number secondary scene-count">
+        Scene {here + 1} of {Math.max(1, scenes.length)}
       </span>
       <IconButton
         label="Scene after"
@@ -142,13 +140,13 @@ export function SceneSteps({ time, disabled }: { time: number; disabled: boolean
       >
         <Icon name="CaretRight" size={14} />
       </IconButton>
-      {mode !== 'manual' && !isOnly && (
+      {mode !== 'manual' && (
         <Button
           className="button quiet"
-          disabled={disabled}
+          disabled={disabled || isOnly}
           onClick={() => {
             editSelection('Only this scene', span);
-            // This button goes away with the change.
+            // This button is disabled by the change.
             focusFilm();
           }}
         >

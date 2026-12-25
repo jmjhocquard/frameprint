@@ -37,7 +37,7 @@ Every frame has seven colors to choose from, among them its average, its largest
 
 ### Set the type
 
-The library has 89 open font families from 34 foundries and designers, with 18 ready pairings. 33 of the families have a variable weight. Search by name, foundry, kind or script, mark favorites, or bring your own TTF, OTF or WOFF2 file. Fields for title, director, year, credits and more place themselves, and any text can be set by hand: size, spacing, alignment, case, direction and color. [The fonts and their makers](docs/FONTS.md)
+The library has 89 open font families from 34 foundries and designers, with 18 ready pairings. 33 of the families have a variable weight. Search by name, foundry, designer or kind, mark favorites, or bring your own TTF, OTF or WOFF2 file. Fields for title, director, year, credits and more place themselves, and any text can be set by hand: size, spacing, alignment, case, direction and color. [The fonts and their makers](docs/FONTS.md)
 
 ### Move everything
 
@@ -49,7 +49,7 @@ Nine layouts arrange the sheet. From there, every element can be moved, resized,
 | -------- | -------------------------------------------------------------------------------------------- |
 | **PDF**  | Print. Shapes and letters stay sharp at any size; bleed up to 10 mm and crop marks if needed |
 | **PNG**  | Every pixel as it is, up to 20,000 a side, with its resolution written in                    |
-| **SVG**  | Illustrator, Inkscape or Figma. Letters are outlines, so no fonts are needed                 |
+| **SVG**  | Illustrator, Inkscape or Figma. Letters are outlines, so fonts are rarely needed             |
 | **JPEG** | Photo labs and sharing                                                                       |
 | **WebP** | The web                                                                                      |
 
@@ -57,7 +57,7 @@ There are 18 sheet sizes, from A5 to A1 and from 8 × 10 inches to the 27 × 40 
 
 ### Come back later
 
-Projects save themselves in your browser and are there on your next visit. Save one as a file to move it to another device; the file holds small pictures and colors of the film, not the video.
+Projects save themselves in your browser and are there on your next visit. Save one as a file to move it to another device; the file holds small pictures and colors of the film, not the video. Fonts of your own have to be imported there again.
 
 <p>
   <img src="docs/screenshots/mobile.png" width="300" alt="Frameprint on a phone: a poster of Gran Dillama above a choice of looks">
@@ -96,7 +96,7 @@ Which films open depends on the codecs of your browser. H.264 in MP4 and VP9 in 
 
 ## Speed
 
-Reading a film took 6 to 12 seconds in Chromium and 11 to 18 in Firefox on a busy computer, for four films between one and twelve minutes; one of two hours took 6 in both. Another look or another choice of frames then shows within a tenth of a second. An A1 poster takes half a second as PDF, and 7 to 8 seconds as a PNG at 300 dpi.
+Reading a film took 6 to 12 seconds in Chromium and 11 to 18 in Firefox on a busy computer, for four films between one and twelve minutes; one of two hours took 6 in both. Another look then shows within a tenth of a second. An A1 poster takes half a second as PDF, and 6.5 to 8.5 seconds as a PNG at 300 dpi.
 
 [How this was measured](docs/PERFORMANCE.md)
 
@@ -138,9 +138,9 @@ To test in WebKit too, install it with `pnpm exec playwright install --with-deps
 
 ### Tests
 
-About 600 unit tests cover color, selection, the poster document, all artworks in several formats, type and the file writers. The browser tests run the production build in Chromium, Firefox and WebKit: they import numbered clips and check that every sample is the right frame, compare exported PNG and SVG files, open damaged files, and look for accessibility faults. Each of them also fails on any console error or request to another site. `tests/accuracy` compares frames and colors with FFmpeg.
+About 600 unit tests cover color, selection, the poster document, all artworks in several formats, type and the file writers. The browser tests run the production build in Chromium, Firefox and WebKit: they import numbered clips and check that every sample is the right frame (in WebKit, H.264 may be up to two frames off), compare exported PNG and SVG files, open damaged files, and look for accessibility faults. Each of them also fails on any console error or request to another site. `tests/accuracy` compares frames and colors with FFmpeg.
 
-Every pull request runs all of this. Only a push to `main` that passes is deployed.
+Every pull request runs the unit and browser tests; the comparison with FFmpeg is run by hand. Only a push to `main` that passes is deployed.
 
 ### Architecture
 

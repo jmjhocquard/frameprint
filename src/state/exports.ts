@@ -71,6 +71,13 @@ function* imagesOf(nodes: readonly Node[]): Generator<Extract<Node, { kind: 'ima
   }
 }
 
+/** Whether some letters are left to the fonts of the device, because no bundled font has them. */
+export function hasLiveText(scene: Scene): boolean {
+  const isLive = (node: Node): boolean =>
+    node.kind === 'text' || (node.kind === 'clip' && node.nodes.some(isLive));
+  return scene.layers.some(({ nodes }) => nodes.some(isLive));
+}
+
 /** A picture up to this much larger than its pixels still looks sharp in print. */
 const STRETCH = 1.15;
 

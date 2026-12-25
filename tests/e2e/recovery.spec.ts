@@ -70,7 +70,7 @@ test('keeps a title typed while a file is still opening', async ({ page }) => {
   await expect(titleField(page)).toHaveValue('Early Bird');
 });
 
-for (const width of [390, 1440]) {
+for (const width of [390, 768, 1024, 1440]) {
   test(`keeps the button to cancel in one place at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await playerOnly(page);
@@ -79,12 +79,25 @@ for (const width of [390, 1440]) {
     await open(page);
     await importFile(page, 'six-colors.webm');
     await expect(page.getByText('Opening six-colors.webm')).toBeVisible();
-    const before = await cancel(page).boundingBox();
-    await expectReading(page, 'six-colors.webm');
-    // Pressed on one text and let go on the next, it would not be a click.
-    expect(await cancel(page).boundingBox()).toEqual(before);
-    await expect(job(page)).toContainText(/ [1-9]\d of \d+/);
-    expect(await cancel(page).boundingBox()).toEqual(before);
+    const isPart = (text: RegExp) => expect(job(page)).toContainText(text);
+    // Pressed on one place and let go on another, it would not be a click. Every picture that the
+    // page draws counts, because the button once left for a tenth of a second only.
+    await cancel(page).evaluate((button) => {
+      const places = new Set<string>();
+      Object.assign(window, { places });
+      const look = () => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        if (button.isConnected) places.add([x, y, width, height].join());
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await isPart(/^Reading/);
+    await isPart(/ [1-9]\d of \d+/);
+    const places = await page.evaluate(() => [
+      ...(window as unknown as { places: Set<string> }).places,
+    ]);
+    expect(places).toHaveLength(1);
   });
 }
 

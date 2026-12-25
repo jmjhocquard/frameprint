@@ -20,6 +20,7 @@ import {
   exportSize,
   type FileKind,
   fileName,
+  hasLiveText,
   makePoster,
   posterName,
   stillsFor,
@@ -57,6 +58,10 @@ const NOTES: Record<FileKind, string> = {
   jpeg: 'A small file for sharing. Fine lines lose a little.',
   webp: 'Smaller than JPEG at the same quality, for the web.',
 };
+
+/** No bundled font has every letter there is. */
+const LIVE_TEXT =
+  'For Illustrator, Inkscape or Figma. Some letters come from the fonts of this device, so they can look different on another. PDF and PNG keep them as they are.';
 
 /** The choices of the last export, for the next one. */
 const settings = atom<ExportSettings>(DEFAULT_EXPORT);
@@ -298,7 +303,9 @@ export default function ExportDialog() {
             disabled={isWorking}
             onChange={(next) => change({ kind: next })}
           />
-          <p className="secondary">{NOTES[kind]}</p>
+          <p className="secondary">
+            {kind === 'svg' && hasLiveText(scene) ? LIVE_TEXT : NOTES[kind]}
+          </p>
           <dl className="facts number">
             <div>
               <dt>Size</dt>

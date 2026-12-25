@@ -28,16 +28,18 @@ import {
   readPixels,
   save,
   setFrames,
+  settled,
   slowSeeks,
   svgCells,
   test,
   titleField,
 } from './support.ts';
 
-const problemsOf = async (page: Page, without: string[] = []) =>
-  (await new AxeBuilder({ page }).disableRules(without).analyze()).violations.map(
-    ({ id, nodes }) => [id, nodes[0]?.html],
-  );
+const problemsOf = async (page: Page, without: string[] = []) => {
+  await settled(page);
+  const { violations } = await new AxeBuilder({ page }).disableRules(without).analyze();
+  return violations.map(({ id, nodes }) => [id, nodes[0]?.html]);
+};
 /** How far the page could be scrolled. It never should be. */
 const overflow = (page: Page) =>
   page.evaluate(() => {

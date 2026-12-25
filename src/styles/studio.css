@@ -1861,6 +1861,12 @@ progress::-moz-progress-bar {
   gap: 0.25rem;
 }
 
+/* As wide for the last scene as for the first. */
+.scene-count {
+  min-width: 6.5rem;
+  text-align: center;
+}
+
 .film-cut {
   position: absolute;
   top: 0;

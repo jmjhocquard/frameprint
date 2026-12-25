@@ -4,7 +4,7 @@
 
 Nothing. Frameprint is a set of static files. It has no server, no account, no analytics, no cookies and no service worker. GitHub Pages, which serves the files, sees the requests for them, as with any website.
 
-- The page has a content security policy with `default-src 'self'`. A request to another site is blocked by the browser itself. Two things are allowed on top: compiling WebAssembly from the same site, which sets the type, and pictures that the page writes itself.
+- The page has a content security policy with `default-src 'self'`. A request to another site is blocked by the browser itself. Four things are allowed on top: compiling WebAssembly from the same site, which sets the type, inline styles, and pictures and video that the page itself provides.
 - Every browser test fails if the page asks for anything outside its own address.
 - For version 2.0.0, the network log of Chromium was recorded while a film was imported, designed, saved and exported. It held requests to the app's own address only, all of them GET requests without content.
 
@@ -12,18 +12,18 @@ Nothing. Frameprint is a set of static files. It has no server, no account, no a
 
 IndexedDB, in the browser you use and for this site only:
 
-| Kept               | Contents                                                                                        |
-| ------------------ | ----------------------------------------------------------------------------------------------- |
-| Projects           | The design, and the words typed into it                                                         |
-| What was read      | Times, colors and small pictures (512 pixels or less) of up to 600 moments, and the file's name |
-| Imported fonts     | The font files                                                                                  |
-| Looks and settings | Your own looks, export presets, favorite fonts, and choices of the interface                    |
+| Kept               | Contents                                                                                                                                  |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Projects           | The design, the words typed into it, and a small picture of the poster                                                                    |
+| What was read      | Times, colors and small pictures (512 pixels or less) of up to 600 moments, and the name, size, dimensions, length and format of the file |
+| Imported fonts     | The font files                                                                                                                            |
+| Looks and settings | Your own looks, export presets, favorite and recent fonts, and choices of the interface                                                   |
 
 The video is not among them. What was read of a film goes when the last project that uses it is deleted. Clearing the data of the site removes everything.
 
 ## What is in the files you share
 
-- **Posters** show what you see. The file name comes from the title.
+- **Posters** show what you see. The file name comes from the title. SVG and PDF files also hold the title, and the whole of any picture that is shown cropped.
 - **Project files** hold the design, the name of the video file, and the small pictures and colors of the film.
 - **Look files** hold a design without the film.
 

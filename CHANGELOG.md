@@ -21,8 +21,8 @@ Frameprint is now a studio: every part of a poster can be designed, and projects
 
 ### Type and layout
 
-- 89 open font families with 18 pairings, and fonts of your own. Text is set with HarfBuzz, and every file has the same letters as the screen.
-- Fields for title, director, year, credits and more, and any number of free texts.
+- 89 open font families with 18 pairings, and fonts of your own. Text is set with HarfBuzz, and every file has the same letters as the screen. Only letters that no bundled font has can differ, in an SVG on another device.
+- Fields for title, director, year, credits and more, and free texts of your own.
 - Nine layouts. Every element can be moved, resized, turned, aligned, layered, locked and hidden, by pointer or keyboard.
 - 18 sheet sizes and your own, in millimeters, inches or pixels.
 
@@ -30,7 +30,7 @@ Frameprint is now a studio: every part of a poster can be designed, and projects
 
 - Projects save themselves in the browser, and can be saved as files. Another film begins a project of its own.
 - New: PDF with bleed and crop marks, JPEG and WebP. PNG goes up to 20,000 pixels a side. Presets for exports.
-- SVG files need no fonts: letters are outlines.
+- SVG files need no fonts, except for letters that no bundled font has: all others are outlines.
 
 ### Also changed
 

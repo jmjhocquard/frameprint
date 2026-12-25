@@ -55,7 +55,7 @@ PNG files are encoded by the app in strips, so the size of a canvas does not lim
 ## Type
 
 - HarfBuzz (MIT) shapes text and returns outlines, with any variable axis applied. Preview and all exports therefore share the same geometry, and exports need no fonts.
-- Letters that the chosen font lacks come from a bundled fallback, then from the fonts of the system. Those cannot be outlined: they stay live text, and are placed in a PDF as a picture. The interface says so.
+- Letters that the chosen font lacks come from a bundled fallback, then from the fonts of the system. Those cannot be outlined: they stay live text, and are placed in a PDF as a picture. The export dialog says so for SVG.
 - Bundled fonts are WOFF2 files on the same origin, loaded when they are used. Only fonts whose license allows redistribution are bundled. A font that reserves its name is not modified.
 - The app unpacks its own WOFF2 files, which are packed without table transforms (`scripts/build-fonts.py`, which also holds the source and checksum of every font).
 - The browser tests set type with the production build in Chromium, Firefox and WebKit for Linux. WebAssembly needs `'wasm-unsafe-eval'` in the content security policy; nothing else in it is relaxed for this.
@@ -64,4 +64,4 @@ PNG files are encoded by the app in strips, so the size of a canvas does not lim
 
 Projects, scans, own presets and imported fonts are kept in IndexedDB. Films are not. What was read of a film is stored under a key made from its moments, so a stored film never changes: undo, another tab or another project cannot write over it, and it goes with the last project that uses it.
 
-A project is saved shortly after every change, and at once when the page is hidden or closed. If it could not be kept, another project takes its place only after asking. Nothing is sent anywhere: the content security policy allows no other origin.
+A project is saved shortly after every change, and at once when the page is hidden or closed. If it could not be kept, opening or starting another project asks first. Importing a film does not, but undo brings the poster back. Nothing is sent anywhere: the content security policy allows no other origin.

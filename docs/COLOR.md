@@ -29,13 +29,14 @@ OKLab was chosen because equal distances in it look about equally large, which R
 The main colors of all samples are grouped again in OKLab, weighted by the area they cover. The settings change that step:
 
 - **Size**: 2 to 16 colors.
-- **Weight of color**: how much a difference in hue counts beside one in light. Above 1, small colorful areas survive next to large gray ones.
-- **Merge**: colors closer than this in OKLab become one.
-- **Leave out dark, leave out light**: lightness below 0.24, or above 0.9.
+- **Weight of colorful areas**: how much a difference in hue counts beside one in light. Above 1, small colorful areas survive next to large gray ones.
+- **Weight of light areas**: how much light areas count beside dark ones. At 0 only the area counts.
+- **Merge similar colors**: colors closer than this in OKLab become one.
+- **Without near black, without near white**: lightness below 0.24, or above 0.9.
 - **Lightness, saturation, contrast**: applied in OKLab after grouping. A color that a screen cannot show loses colorfulness until it can, and keeps its hue. Cutting off each channel by itself would turn a strong blue into purple.
 - **Order**: by light, hue, area, time, or by hand.
 - **Locked colors** stay as they are while the others are found again. A locked color stands for the film colors that look like it, so the film does not repeat them.
-- **Another choice** starts the grouping from another color, which leads to a different and equally fair answer.
+- **Other colors** starts the grouping from another color, which leads to a different and equally fair answer.
 
 Two papers are mixed from the film: a light and a dark one in the hue of its most telling color. Text is charcoal or off-white, whichever has the higher contrast on the paper.
 
