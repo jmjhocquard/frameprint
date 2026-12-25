@@ -1,7 +1,7 @@
 import { type Rgb, toLab } from '../../core/color.ts';
 import type { Frame } from '../../core/film.ts';
-import type { Box, Node } from '../scene.ts';
-import { circle, even } from '../shapes.ts';
+import { type Box, inset, type Node } from '../scene.ts';
+import { circle, even, rounded } from '../shapes.ts';
 import {
   AXIS,
   bands,
@@ -25,6 +25,28 @@ import {
 const aspectOf = ({ samples }: Studio) => samples[0]?.aspect ?? 16 / 9;
 const FOCUS = range('focus', 'Part in view', [0, 1, 0.01], 0.5, { unit: '%' });
 const GAP = range('gap', 'Space between', [0, 0.05, 0.001], 0.006, { unit: '%' });
+
+/** How each picture is cut and edged, for compositions that show pictures side by side. */
+const MOUNT = [
+  range('corners', 'Round corners', [0, 1, 0.02], 0, { unit: '%' }),
+  range('border', 'Border', [0, 0.12, 0.004], 0, { unit: '%' }),
+];
+
+/** Something that fills a box, with the corners and the border that `MOUNT` asks for. */
+function mounted(studio: Studio, box: Box, draw: (box: Box) => Node): Node[] {
+  const short = Math.min(box.w, box.h);
+  const [radius, border] = [(studio.num('corners') * short) / 2, studio.num('border') * short];
+  if (radius === 0 && border === 0) return [draw(box)];
+  const inner = inset(box, border);
+  const picture = draw(inner);
+  const inside = Math.max(0, radius - border);
+  const nodes: Node[] = [];
+  if (border > 0) nodes.push({ kind: 'path', d: rounded(box, radius), fill: studio.ink });
+  nodes.push(
+    inside > 0 ? { kind: 'clip', d: rounded(inner, inside), nodes: [picture] } : picture,
+  );
+  return nodes;
+}
 
 const zonesFor = (boxes: readonly Box[], chosen: readonly number[], studio: Studio) =>
   boxes.flatMap((box, i) => {
@@ -84,6 +106,7 @@ const contact: Composition = {
   controls: [
     range('columns', 'Columns', [0, 16, 1], 0, { least: 'Auto' }),
     GAP,
+    ...MOUNT,
     toggle('times', 'Times', false),
   ],
   draw(studio) {
@@ -103,11 +126,13 @@ const contact: Composition = {
         );
     const nodes = boxes.flatMap((box, i): Node[] => {
       const frame = samples[i] as Frame;
-      if (!label) return [studio.picture(frame, box)];
+      const show = (place: Box) =>
+        mounted(studio, place, (inner) => studio.picture(frame, inner));
+      if (!label) return show(box);
       const picture = { ...box, h: box.h - label * 1.5 };
       const y = box.y + box.h - label * 0.3;
       return [
-        studio.picture(frame, picture),
+        ...show(picture),
         ...studio.write(clock(frame.time), box.x, y, label, { color: studio.quiet }),
       ];
     });
@@ -228,6 +253,7 @@ const triptych: Composition = {
       ['time', 'By length of the part'],
     ]),
     range('gap', 'Space between', [0, 0.08, 0.002], 0.016, { unit: '%' }),
+    ...MOUNT,
     FOCUS,
   ],
   draw(studio) {
@@ -243,9 +269,10 @@ const triptych: Composition = {
     const chosen = parts.map(({ from, to }) => bestOf(samples, from, to));
     const focus = [studio.num('focus'), 0.5] as const;
     return {
-      nodes: boxes.map((box, i) =>
-        studio.picture(samples[chosen[i] as number] as Frame, box, focus),
-      ),
+      nodes: boxes.flatMap((box, i) => {
+        const frame = samples[chosen[i] as number] as Frame;
+        return mounted(studio, box, (inner) => studio.picture(frame, inner, focus));
+      }),
       zones: zonesFor(boxes, chosen, studio),
     };
   },
@@ -296,6 +323,7 @@ const modules: Composition = {
     range('empty', 'Empty fields', [0, 0.5, 0.05], 0.1, { unit: '%' }),
     range('layout', 'Arrangement', [1, 24, 1], 3),
     range('gap', 'Space between', [0, 0.04, 0.001], 0.012, { unit: '%' }),
+    ...MOUNT,
   ],
   draw(studio) {
     const { area, samples, short } = studio;
@@ -373,7 +401,11 @@ const modules: Composition = {
       boxes.push(box);
       shown.push(index);
       nodes.push(
-        isPhoto ? studio.picture(frame, box) : { kind: 'rect', ...box, fill: studio.tone(frame) },
+        ...mounted(studio, box, (inner) =>
+          isPhoto
+            ? studio.picture(frame, inner)
+            : { kind: 'rect', ...inner, fill: studio.tone(frame) },
+        ),
       );
     });
     return { nodes, zones: zonesFor(boxes, shown, studio) };
@@ -397,6 +429,7 @@ const interleave: Composition = {
       ['rows', 'Rows'],
     ]),
     range('gap', 'Space between', [0, 0.04, 0.001], 0, { unit: '%' }),
+    ...MOUNT,
   ],
   draw(studio) {
     const { area, samples, short } = studio;
@@ -407,7 +440,7 @@ const interleave: Composition = {
     const boxes = cells(area, columns * lines, studio.num('gap') * short, 1, columns);
     const chosen = thin(samples.length, pairs * rows);
     const shown: number[] = [];
-    const nodes = boxes.map((box, i): Node => {
+    const nodes = boxes.flatMap((box, i): Node[] => {
       const [column, row] = [i % columns, Math.floor(i / columns)];
       const pair = isRows
         ? Math.floor(row / 2) * columns + column
@@ -420,9 +453,11 @@ const interleave: Composition = {
         columns: column % 2 === 0,
         rows: row % 2 === 0,
       }[pattern as 'checker'];
-      return isPhoto
-        ? studio.picture(frame, box)
-        : { kind: 'rect', ...box, fill: studio.tone(frame) };
+      return mounted(studio, box, (inner) =>
+        isPhoto
+          ? studio.picture(frame, inner)
+          : { kind: 'rect', ...inner, fill: studio.tone(frame) },
+      );
     });
     return { nodes, zones: zonesFor(boxes, shown, studio) };
   },

@@ -191,6 +191,29 @@ describe('compositions', () => {
     },
   );
 
+  it.each(['contact', 'triptych', 'modules', 'interleave'])(
+    '%s rounds and edges its pictures within their places',
+    (id) => {
+      const base = doc({}, id);
+      const draw = (params: Record<string, number>) =>
+        artOf(compose({ ...base, art: { ...base.art, params: { [id]: params } } }, film(12), book));
+      const pictures = (nodes: readonly Node[]): number =>
+        nodes.reduce(
+          (sum, n) => sum + (n.kind === 'image' ? 1 : n.kind === 'clip' ? pictures(n.nodes) : 0),
+          0,
+        );
+      const plain = draw({});
+      const both = draw({ corners: 0.4, border: 0.04 });
+      expect(both.box).toEqual(plain.box);
+      expect(pictures(both.nodes)).toBe(pictures(plain.nodes));
+      expect(both.nodes.some(({ kind }) => kind === 'clip')).toBe(true);
+      // A border wider than the corners are round leaves square pictures inside, and no empty clip.
+      const thick = draw({ corners: 0.1, border: 0.12 });
+      expect(thick.nodes.every(({ kind }) => kind !== 'clip')).toBe(true);
+      expect(pictures(thick.nodes)).toBe(pictures(plain.nodes));
+    },
+  );
+
   it('ignores settings that a composition does not accept', () => {
     const base = doc({}, 'barcode');
     const params = { barcode: { axis: 'diagonal', gap: 'wide', blend: 3 } };
