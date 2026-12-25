@@ -100,9 +100,13 @@ export function posterFacts(
   input: Pick<PosterInput, 'samples' | 'duration' | 'method' | 'layout' | 'synthetic'>,
 ): string[] {
   const { samples, duration, method, layout, synthetic } = input;
-  const [first, second] = samples;
+  const [first, last] = [samples[0], samples.at(-1)];
   // Not always an even part of the running time: a film's picture can start late.
-  const interval = first && second ? second.time - first.time : duration / samples.length;
+  // On average: the frames of a film stand at whole steps, so single distances jump.
+  const interval =
+    first && last && first !== last
+      ? (last.time - first.time) / (samples.length - 1)
+      : duration / samples.length;
   const colors: Partial<Record<Layout, string>> = {
     horizon: 'Average colors, top to bottom',
     strata: 'Main colors by share over time',

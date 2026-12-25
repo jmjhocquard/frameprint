@@ -30,6 +30,19 @@ function gridOf(pixels, offset) {
   return [...sums].map((v) => Number(encoded(v / CELL ** 2).toFixed(2)));
 }
 
+/** The color matrix that players use: the one the film names, or else the usual one for its size. */
+async function matrixOf(file) {
+  const { stdout } = await run('ffprobe', [
+    ...['-v', 'error', '-select_streams', 'v:0'],
+    ...['-show_entries', 'stream=width,height,color_space', '-of', 'json', file],
+  ]);
+  const { width, height, color_space: named } = JSON.parse(stdout).streams[0];
+  if (named === 'bt709') return 'bt709';
+  if (['smpte170m', 'bt470bg'].includes(named)) return 'bt601';
+  if (named && named !== 'unknown') throw new Error(`No rule for the color matrix ${named}`);
+  return width >= 1280 || height > 576 ? 'bt709' : 'bt601';
+}
+
 /** The time at which the container starts. */
 async function startOf(file) {
   const args = ['-v', 'error', '-show_entries', 'format=start_time', '-of', 'csv=p=0', file];
@@ -53,8 +66,9 @@ export async function firstPicture(file) {
 export async function around(file, time, reach, cache) {
   const [from, to] = [Math.max(0, time - reach), time + reach];
   const { size, mtimeMs } = statSync(file);
+  const matrix = await matrixOf(file);
   const key = createHash('sha1')
-    .update(JSON.stringify([file, size, mtimeMs, from.toFixed(5), to.toFixed(5), 'bt709', CELL]))
+    .update(JSON.stringify([file, size, mtimeMs, from.toFixed(5), to.toFixed(5), matrix, CELL]))
     .digest('hex');
   mkdirSync(cache, { recursive: true });
   const kept = join(cache, `${key}.json`);
@@ -84,7 +98,7 @@ export async function around(file, time, reach, cache) {
       ...['-threads', '2', '-i', file, '-an', '-sn', '-dn', '-frames:v', `${times.length}`],
       '-vf',
       `select='between(t,${from},${to})',` +
-        `scale=${WIDTH}:${HEIGHT}:flags=area:in_color_matrix=bt709`,
+        `scale=${WIDTH}:${HEIGHT}:flags=area:in_color_matrix=${matrix}`,
       ...['-fps_mode', 'passthrough', '-pix_fmt', 'rgb24', '-f', 'rawvideo', 'pipe:1'],
     ],
     OUTPUT,

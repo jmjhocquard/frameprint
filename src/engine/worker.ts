@@ -4,6 +4,8 @@ import {
   EncodedPacketSink,
   Input,
   type InputVideoTrack,
+  Logging,
+  LogLevel,
   MATROSKA,
   MP4,
   QTFF,
@@ -13,10 +15,14 @@ import {
 import type { Region } from '../core/color.ts';
 import { midpoints } from '../core/sampling.ts';
 import { VideoError, videoError } from './errors.ts';
+import { completeColors } from './matrix.ts';
 import type { FilmInfo, Moment, Reply, Request } from './protocol.ts';
 import { Easel, MEASURE_SIDE, type Shown, scanFrames, shrink } from './scan.ts';
 
 declare const self: DedicatedWorkerGlobalScope;
+
+// A file that cannot be read is an answer for the user, not a warning for the console.
+Logging.level = LogLevel.Errors;
 
 /** Packets looked at to tell the frame rate. */
 const RATE_PACKETS = 300;
@@ -48,6 +54,13 @@ async function open(file: Blob): Promise<FilmInfo> {
   if (!(await input.canRead())) throw videoError('codec');
   const track = await input.getPrimaryVideoTrack();
   if (!track) throw videoError('not-video', 'There is no picture in this file. Choose a video.');
+  const config = await track.getDecoderConfig();
+  if (config) {
+    const { codedWidth = 0, codedHeight = 0, colorSpace } = config;
+    const colors = completeColors(colorSpace ?? {}, codedWidth, codedHeight);
+    // The library would take every video without a color matrix for high definition.
+    track.getDecoderConfig = async () => ({ ...config, colorSpace: colors });
+  }
   const tracks = await input.getTracks();
   const starts = await Promise.all(tracks.map((t) => t.getFirstTimestamp()));
   const zero = Math.max(0, Math.min(...starts));

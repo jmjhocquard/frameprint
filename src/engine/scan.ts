@@ -1,6 +1,7 @@
 import { findPicture, holds, litRegion } from '../core/bars.ts';
 import { measureFrame, type Region } from '../core/color.ts';
 import type { Frame } from '../core/film.ts';
+import { videoError } from './errors.ts';
 
 /** Frames are measured at full size up to this many pixels on the longest side. */
 export const MEASURE_SIDE = 1920;
@@ -55,6 +56,8 @@ export type Paint = (context: Context, width: number, height: number) => void;
 export class Easel {
   readonly width: number;
   readonly height: number;
+  /** Whether anything at all has been painted yet. */
+  hasDrawn = false;
   private readonly full: Context;
   private readonly small: Context;
 
@@ -68,6 +71,12 @@ export class Easel {
 
   /** On black, as players show it, or earlier frames would shine through a transparent video. */
   read(paint: Paint): Uint8ClampedArray {
+    if (!this.hasDrawn) {
+      this.full.clearRect(0, 0, this.width, this.height);
+      paint(this.full, this.width, this.height);
+      const { data } = this.full.getImageData(0, 0, this.width, this.height);
+      this.hasDrawn = data.some((value, i) => i % 4 === 3 && value > 0);
+    }
     this.full.fillStyle = '#000';
     this.full.fillRect(0, 0, this.width, this.height);
     paint(this.full, this.width, this.height);
@@ -153,7 +162,11 @@ export async function scanFrames(
         frames.push(frame);
         onFrame(frame, frames.length - 1);
       }
-      if (isWhole) return { frames, crop };
+      if (isWhole) {
+        // Better no poster than a black one that looks like a measurement.
+        if (!easel.hasDrawn) throw videoError('codec');
+        return { frames, crop };
+      }
       crop = null;
     }
   } finally {

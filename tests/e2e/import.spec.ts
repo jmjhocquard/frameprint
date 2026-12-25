@@ -3,7 +3,6 @@ import {
   allow,
   CELLS,
   chooseColor,
-  durationOf,
   engineOf,
   expect,
   expectIdle,
@@ -16,6 +15,7 @@ import {
   liveObjectUrls,
   open,
   openBarcode,
+  playerOnly,
   REEL,
   type Rgb,
   setDemoSamples,
@@ -60,6 +60,13 @@ for (const file of ['six-colors.mp4', 'six-colors.webm', 'no-duration.webm']) {
   });
 }
 
+/** Where the last frame ends, which is not always what the header of the file says. */
+const LENGTHS: Record<string, number> = {
+  // The header says 7.375 s, before the last frame is over.
+  'variable-rate.mp4': 7.4583,
+  // 290 frames at 24 per second, in whole milliseconds.
+  'no-index.webm': 12.084,
+};
 const NUMBERED = {
   // 120 frames at 24 per second, one keyframe, stored out of order in the MP4.
   'numbered.mp4': (time: number) => Math.floor(time * 24),
@@ -74,16 +81,10 @@ const NUMBERED = {
     return (Math.round((next * 1000) / 24) / 1000 <= time ? next : next - 1) % 125;
   },
 };
-/** 290 frames at 24 per second, in whole milliseconds. */
-const RECORDED = 12.083;
 for (const [file, frameAt] of Object.entries(NUMBERED)) {
   test(`reads exactly the right frames of ${file}`, async ({ page }) => {
     await trackObjectUrls(page);
-    await page.goto('about:blank');
-    await page.setContent('<input type="file" id="probe">');
-    await page.locator('#probe').setInputFiles(fixture(file));
-    // Browsers can only guess the length of a recording. The app reads it from the file.
-    const duration = file === 'no-index.webm' ? RECORDED : await durationOf(page);
+    const duration = LENGTHS[file] ?? 5;
     await openBarcode(page);
     await importFile(page, file);
     await expectImported(page, file);
@@ -114,6 +115,7 @@ test('shows nothing of earlier frames through a transparent video', async ({ pag
 
 test('reports a browser that draws nothing, and prints no black poster', async ({ page }) => {
   // WebKit does this, without an error, if the video is not part of the page.
+  await playerOnly(page);
   await page.addInitScript(() => {
     const { drawImage } = CanvasRenderingContext2D.prototype;
     CanvasRenderingContext2D.prototype.drawImage = function (...args: unknown[]) {
@@ -131,13 +133,16 @@ test('reports a browser that draws nothing, and prints no black poster', async (
 const NO_FIRST_PICTURE = 'WebKit on Linux shows nothing before the first picture (see README).';
 
 for (const delay of [0, 80]) {
-  const opened = delay ? 'that opens slowly' : 'that opens at once';
+  const opened = delay ? 'in a slow player' : 'directly';
   test(`reads all of a late-starting film ${opened}, and its first frame once`, async ({
     page,
   }) => {
     test.skip(engineOf(page) === 'webkit', NO_FIRST_PICTURE);
-    // The slow variant answers the first seek long after the file has opened.
-    if (delay) await slowSeeks(page, delay);
+    if (delay) {
+      // It answers the first seek long after the file has opened.
+      await playerOnly(page);
+      await slowSeeks(page, delay);
+    }
     await openBarcode(page);
     await importFile(page, 'late-start.mp4');
     await expectImported(page, 'late-start.mp4');
@@ -147,7 +152,7 @@ for (const delay of [0, 80]) {
     expect(cells.map((cell) => frameNumber(cell.rgb))).toEqual(
       Array.from({ length: 72 }, (_, i) => Math.floor(((i + 0.5) * 5 * 24) / 72)),
     );
-    await expect(page.locator('.poster')).toContainText('one every 0.069 s');
+    await expect(page.locator('.poster')).toContainText('one every 0.070 s');
     await expect(page.locator('.poster')).toContainText('Running time 0:05.0');
     // The times shown are those of the picture, as in Firefox.
     await page.getByLabel(strip).focus();
@@ -341,15 +346,17 @@ test('draws Strata from the first samples of an import', async ({ page }) => {
 });
 
 test('gives up on a seek that never settles', async ({ page }) => {
+  await playerOnly(page);
   await slowSeeks(page, Number.POSITIVE_INFINITY);
   await trackObjectUrls(page);
   await page.clock.install();
   await openBarcode(page);
   await importFile(page, 'six-colors.webm');
-  await expect(page.getByText('Sampling 0 of 72')).toBeVisible();
+  await expect(page.getByText('Opening…')).toBeVisible();
+  await expect(page.locator('video')).toHaveJSProperty('readyState', 4);
   await page.clock.fastForward(10_500);
   await expect(page.getByRole('alert')).toHaveText(
-    'The video stopped responding at 0:00.0. Try fewer samples or a shorter file.',
+    'The video stopped responding. Try a shorter file.',
   );
   expect(await liveObjectUrls(page)).toBe(0);
   await expect(page.locator(CELLS)).toHaveCount(72);

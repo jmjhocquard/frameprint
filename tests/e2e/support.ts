@@ -286,22 +286,6 @@ export function frameNumber(rgb: Rgb): number {
   }, 0);
 }
 
-/** The length of a fixture as this browser reports it, once it has seen the end of it. */
-export const durationOf = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise<number>((resolve) => {
-        const input = document.querySelector<HTMLInputElement>('#probe');
-        const video = document.createElement('video');
-        video.onseeked = () => resolve(video.duration);
-        video.onloadedmetadata = () => {
-          if (Number.isFinite(video.duration)) resolve(video.duration);
-          else video.currentTime = 1e9;
-        };
-        video.src = URL.createObjectURL(input?.files?.[0] as File);
-      }),
-  );
-
 export function expectNear(actual: Rgb, wanted: Rgb, tolerance = TOLERANCE) {
   const distance = Math.max(...actual.map((v, i) => Math.abs(v - (wanted[i] as number))));
   expect(distance, `${actual} should be close to ${wanted}`).toBeLessThanOrEqual(tolerance);
@@ -321,9 +305,45 @@ export const slowOpening = (page: Page, delay: number) =>
     });
   }, delay);
 
-/** Slows every seek down, so a test can act while sampling is under way. */
+/**
+ * Leaves the pictures to a video player, as in a browser that opens the container but has no
+ * decoder of its own for what is in it.
+ */
+export const playerOnly = (page: Page) =>
+  page.addInitScript(() => {
+    const own = Object.getOwnPropertyDescriptor(Worker.prototype, 'onmessage');
+    if (!own?.set) throw new Error('No onmessage accessor');
+    const { set } = own;
+    Object.defineProperty(Worker.prototype, 'onmessage', {
+      ...own,
+      set(this: Worker, handler: (event: MessageEvent) => void) {
+        set.call(this, (event: MessageEvent) => {
+          const { result } = event.data;
+          if (result && 'decodable' in result) result.decodable = false;
+          handler.call(this, event);
+        });
+      },
+    });
+  });
+
+/** Slows down the reading of every frame, so a test can act while sampling is under way. */
 export const slowSeeks = (page: Page, delay: number) =>
   page.addInitScript((ms) => {
+    const messages = Object.getOwnPropertyDescriptor(Worker.prototype, 'onmessage');
+    if (!messages?.set) throw new Error('No onmessage accessor');
+    const { set: listen } = messages;
+    Object.defineProperty(Worker.prototype, 'onmessage', {
+      ...messages,
+      set(this: Worker, handler: (event: MessageEvent) => void) {
+        let turn = Promise.resolve();
+        listen.call(this, (event: MessageEvent) => {
+          turn = turn.then(async () => {
+            if (event.data.kind === 'frame') await new Promise((next) => setTimeout(next, ms));
+            handler.call(this, event);
+          });
+        });
+      },
+    });
     const own = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
     if (!own?.set || !own.get) throw new Error('No currentTime accessor');
     const { get, set } = own;
