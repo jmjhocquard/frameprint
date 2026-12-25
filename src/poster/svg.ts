@@ -91,10 +91,14 @@ export class SvgWriter {
       case 'image':
         return this.image(node, faint);
       case 'text':
-        return `<text x="${f(node.x)}" y="${f(node.y)}" textLength="${f(node.width)}" lengthAdjust="spacingAndGlyphs" font-family="${escapeXml(LIVE_FONTS)}" font-size="${f(node.size)}" fill="${node.color}">${escapeXml(node.text)}</text>`;
+        return `<text${this.turn(node)} x="${f(node.x)}" y="${f(node.y)}" textLength="${f(node.width)}" lengthAdjust="spacingAndGlyphs" font-family="${escapeXml(LIVE_FONTS)}" font-size="${f(node.size)}" fill="${node.color}">${escapeXml(node.text)}</text>`;
       case 'clip':
         return `<g clip-path="url(#${this.clip(node.d)})">${node.nodes.map((n) => this.node(n)).join('')}</g>`;
     }
+  }
+
+  private turn({ turn, x, y }: { turn?: 'up' | 'down'; x: number; y: number }): string {
+    return turn ? ` transform="rotate(${turn === 'up' ? -90 : 90} ${f(x)} ${f(y)})"` : '';
   }
 
   layer(layer: Layer): string {

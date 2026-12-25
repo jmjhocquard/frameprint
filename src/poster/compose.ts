@@ -2,6 +2,7 @@ import { findScenes } from '../core/acts.ts';
 import { fromLab, type Rgb, SAME_COLOR, toHex, toLab } from '../core/color.ts';
 import type { Frame } from '../core/film.ts';
 import type { Element, PosterDoc, TextElement, TextStyle, Voice } from '../doc/document.ts';
+import { isBuiltIn } from '../doc/edit.ts';
 import { sceneSize } from '../doc/format.ts';
 import type { TypeBook } from '../type/library.ts';
 import { compositionOf } from './compositions/index.ts';
@@ -19,7 +20,7 @@ import {
 import type { Box, Layer, Node, Scene } from './scene.ts';
 import { type Item, type Placed, type Plan, type Stack, schemeOf } from './schemes.ts';
 import { boxPath, circle, f } from './shapes.ts';
-import { type Block, type BlockStyle, paintBlock, setBlock } from './text.ts';
+import { type Block, type BlockStyle, cleanText, inCase, paintBlock, setBlock } from './text.ts';
 
 /** What was read from the film, as far as a poster needs it. */
 export interface Film {
@@ -92,10 +93,11 @@ function factsOf(doc: PosterDoc, film: Film): string {
       ? 'Colors matched to the palette'
       : METHOD_FACTS[doc.art.method]
     : composition.note;
+  const remark = composition.remark?.(doc.art.params[composition.id] as ParamValues | undefined);
   return [
     `Running time ${clock(duration)}`,
     `${count}, ${how}`,
-    read,
+    remark ? `${read}, ${remark}` : read,
     ...(isSynthetic ? ['Synthetic demo'] : []),
   ].join('\n');
 }
@@ -145,10 +147,19 @@ export function compose(doc: PosterDoc, film: Film, book: TypeBook): Composed {
   const colorFor = (style: Pick<TextStyle, 'color'>, on = { ink, quiet }) =>
     style.color === 'ink' ? on.ink : style.color === 'quiet' ? on.quiet : style.color;
 
-  // Text that the layout places: everything visible that has not been moved by hand.
+  // Text that the layout makes room for: everything visible that is part of every poster. What has
+  // been moved by hand keeps its room too, or the rest would fall into the gap and lie below it.
   const texts = doc.elements.filter((e) => e.kind === 'text' && e.visible) as TextElement[];
-  const isDrawn = (e: TextElement) => composition.drawsTitle && e.source === 'title';
-  const automatic = texts.filter((e) => !e.place && !isDrawn(e) && textOf(e, doc, film).trim());
+  // Letters that only the system has cannot become a window, so the layout sets such a title.
+  const isOutlined = (e: TextElement) => {
+    const style = styleOf(e, doc.type);
+    return book.set(inCase(cleanText(textOf(e, doc, film)), style.case), style).live.length === 0;
+  };
+  const isDrawn = (e: TextElement) =>
+    composition.drawsTitle && e.source === 'title' && isOutlined(e);
+  const automatic = texts.filter(
+    (e) => (!e.place || isBuiltIn(e)) && !isDrawn(e) && textOf(e, doc, film).trim(),
+  );
   const byId = new Map(automatic.map((e) => [e.id, e]));
   const labelOf = (e: TextElement) => (doc.layout.labels ? LABELS[e.source] : undefined);
   const itemOf = (e: TextElement): Item => ({ id: e.id, isTitle: e.source === 'title' });
@@ -160,7 +171,12 @@ export function compose(doc: PosterDoc, film: Film, book: TypeBook): Composed {
     const element = byId.get(id) as TextElement;
     const { size } = element.style;
     const style = styleOf(element, doc.type) as BlockStyle;
-    const own = size ? { size: size * short, fits: false } : {};
+    // Moved by hand it may have been made larger than the layout has room for.
+    const own = !size
+      ? {}
+      : element.place
+        ? { size: Math.min(size * short, room.size) }
+        : { size: size * short, fits: false };
     return setBlock(
       textOf(element, doc, film),
       style,
@@ -289,9 +305,10 @@ export function compose(doc: PosterDoc, film: Film, book: TypeBook): Composed {
       picture: (frame, target, focus = [0.5, 0.5], zoom = 1) =>
         pictureNode(frame, target, focus, zoom, color),
       write,
+      capital: book.metrics(doc.type.display).capital,
       lettering(target, isJustified, repeats) {
         const element = texts.find((e) => e.source === 'title');
-        return element ? letters(element, target, isJustified, repeats) : [];
+        return element && isDrawn(element) ? letters(element, target, isJustified, repeats) : [];
       },
       num,
       str: (id) => params.get(id) as string,
@@ -486,6 +503,7 @@ function stand(node: Node, box: Box, block: Block, turn: 'up' | 'down'): Node[] 
   const depth = block.height;
   const x = (v: number) => (isUp ? box.x + v : box.x + depth - v);
   const y = (v: number) => (isUp ? box.y + box.h - v : box.y + v);
+  if (node.kind === 'text') return [{ ...node, x: x(node.y), y: y(node.x), turn }];
   if (node.kind !== 'path') return [];
   const d = node.d.replace(
     /(-?[\d.]+) (-?[\d.]+)/g,

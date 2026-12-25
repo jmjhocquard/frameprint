@@ -138,6 +138,7 @@ export function paintScene(context: Context, scene: Scene, options: PaintOptions
         target.font = `100px ${LIVE_FONTS}`;
         const natural = target.measureText(node.text).width || 1;
         target.translate(node.x, node.y);
+        if (node.turn) target.rotate(((node.turn === 'up' ? -1 : 1) * Math.PI) / 2);
         target.scale(node.width / natural, node.size / 100);
         target.fillText(node.text, 0, 0);
         target.restore();

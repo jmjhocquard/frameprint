@@ -1,7 +1,8 @@
 import { frameHex } from '../core/film.ts';
 import { formatTime } from '../core/sampling.ts';
 import { nearestIndex } from '../core/selection.ts';
-import { addElement, duplicate, removeElements, reorder } from '../doc/edit.ts';
+import { addElement, duplicate, hasRoom, removeElements, reorder } from '../doc/edit.ts';
+import { LIMITS } from '../doc/validate.ts';
 import { docOf, filmOf, selectedElements } from '../state/studio.ts';
 import { keeper, studio } from './context.ts';
 import { chooseFile, openFile, VIDEO_TYPES } from './files.ts';
@@ -65,8 +66,15 @@ export function selectAll() {
   const { elements } = docOf(studio.getState());
   studio.select(elements.filter((e) => e.visible && !e.locked).map(({ id }) => id));
 }
+const sayFull = () =>
+  studio.notify(
+    'info',
+    `A poster can have ${LIMITS.elements} elements. Remove some to add others.`,
+  );
+
 export function duplicateSelected() {
   const { selected } = studio.getState();
+  if (!hasRoom(docOf(studio.getState()), selected.length)) return sayFull();
   let made: string[] = [];
   studio.edit('Duplicate', (doc) => {
     const copy = duplicate(doc, selected, (id) => placesNow([id])[0]?.place ?? null);
@@ -85,6 +93,7 @@ export function removeSelected() {
   );
 }
 export function add(what: Parameters<typeof addElement>[1], label: string) {
+  if (!hasRoom(docOf(studio.getState()))) return sayFull();
   let id = '';
   studio.edit(label, (doc) => {
     const added = addElement(doc, what);

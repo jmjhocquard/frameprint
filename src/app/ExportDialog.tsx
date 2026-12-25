@@ -65,7 +65,8 @@ type Work =
   | { step: 'idle' }
   | { step: 'pictures'; done: number; total: number }
   | { step: 'writing'; done: number }
-  | { step: 'done'; name: string; size: number }
+  /** Soft if the video could not give its sharp pictures. */
+  | { step: 'done'; name: string; size: number; isSoft: boolean }
   /** `why` if the reason is known, in words for the user. */
   | { step: 'failed'; why: string | null };
 
@@ -232,16 +233,22 @@ export default function ExportDialog() {
       const current = posterView.get();
       if (!current || !fonts.isReady(now)) throw new Error('The fonts did not arrive.');
       let picture: Scene = current.scene;
+      let isSoft = false;
       const { scale } = exportSize(now.format, picture, withBleed);
       const large = stillsFor(picture, scale, longest);
       if (large.length > 0 && isReadable) {
         const total = large.length;
         setWork({ step: 'pictures', done: 0, total });
-        const stills = await studio.stills(large, signal, (done) =>
-          setWork({ step: 'pictures', done, total }),
-        );
+        try {
+          const stills = await studio.stills(large, signal, (done) =>
+            setWork({ step: 'pictures', done, total }),
+          );
+          picture = withStills(picture, stills);
+        } catch {
+          // The video may have been moved since. The small pictures are still there.
+          isSoft = true;
+        }
         signal.throwIfAborted();
-        picture = withStills(picture, stills);
         setWork({ step: 'writing', done: 0 });
       }
       const blob = await makePoster(picture, now, chosen, signal, (done) =>
@@ -250,7 +257,7 @@ export default function ExportDialog() {
       signal.throwIfAborted();
       const name = posterName(now, kind);
       download(blob, name);
-      setWork({ step: 'done', name, size: blob.size });
+      setWork({ step: 'done', name, size: blob.size, isSoft });
       studio.announce(`Saved ${name}`);
     } catch (error) {
       const why = error instanceof ExportError ? error.message : null;
@@ -384,6 +391,12 @@ export default function ExportDialog() {
             <p className="problem" role="alert">
               {work.why ??
                 'The file could not be made. Close other tabs or lower the resolution, then try again.'}
+            </p>
+          )}
+          {work.step === 'done' && work.isSoft && (
+            <p className="problem" role="alert">
+              The video could not be read again, so the file has the small pictures. If it was moved
+              or changed, import it again for sharp ones.
             </p>
           )}
           <div className="export-actions">

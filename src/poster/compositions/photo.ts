@@ -472,7 +472,7 @@ const mosaic: Composition = {
     PICK,
     MOMENT,
     range('across', 'Pictures across', [10, 44, 1], 24),
-    range('tint', 'Tint', [0, 0.9, 0.05], 0.45, { unit: '%' }),
+    range('tint', 'Tint', [0, 0.9, 0.05], 0.6, { unit: '%' }),
   ],
   draw(studio) {
     const { area, samples } = studio;

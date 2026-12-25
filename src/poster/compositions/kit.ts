@@ -1,5 +1,5 @@
 import type { Rgb } from '../../core/color.ts';
-import { chroma, toLab } from '../../core/color.ts';
+import { chroma, contrast, fromLab, parseHex, toHex, toLab } from '../../core/color.ts';
 import type { Frame } from '../../core/film.ts';
 import type { Param } from '../../doc/document.ts';
 import type { PaletteColor } from '../palette.ts';
@@ -64,10 +64,12 @@ export interface Studio {
   colorsOf(frames: readonly Frame[], count: number): { hex: string; share: number }[];
   /** A picture that fills a box. `focus` is the part that stays in view, 0 to 1. */
   picture(frame: Frame, box: Box, focus?: readonly [number, number], zoom?: number): Node;
+  /** The height of capitals in the font of the title, in ems. */
+  capital: number;
   write(text: string, x: number, y: number, size: number, options?: TextOptions): Node[];
   /**
    * Outlines of the title as large as fits a box, line by line, over and over if there is room.
-   * Empty without a title.
+   * Empty without a title, or if only the system has its letters.
    */
   lettering(box: Box, isJustified: boolean, repeats: boolean): { d: string; box: Box }[];
   num(id: string): number;
@@ -92,6 +94,8 @@ export interface Composition {
   bleeds: boolean;
   /** Whether each sample shows as one color, so that the choice of reading changes it. */
   usesMethod: boolean;
+  /** What the small print has to add about the colors, for some settings. */
+  remark?(values: ParamValues | undefined): string | null;
   /** Whether it draws the title itself, so that the layout leaves it out. */
   drawsTitle?: boolean;
   /** Whether pictures of the film are part of it. */
@@ -259,6 +263,20 @@ export const PICK = choice('pick', 'Moment', [
   ['hand', 'Chosen by hand'],
 ]);
 export const MOMENT = range('moment', 'Place in the film', [0, 1, 0.01], 0.5, { unit: '%' });
+
+/** A color moved away from the paper, only as far as it takes to tell it from it. */
+export function setOff(hex: string, paper: string, least: number): string {
+  const under = parseHex(paper) as Rgb;
+  const [light, a, b] = toLab(parseHex(hex) as Rgb);
+  const isUp = contrast([255, 255, 255], under) > contrast([0, 0, 0], under);
+  let shown = hex;
+  for (let l = light; contrast(parseHex(shown) as Rgb, under) < least; ) {
+    l += isUp ? 0.02 : -0.02;
+    if (l < 0 || l > 1) break;
+    shown = toHex(fromLab([l, a, b]));
+  }
+  return shown;
+}
 
 /** How well a single picture would carry a poster: light and dark, color, and something in it. */
 function strength(frame: Frame): number {

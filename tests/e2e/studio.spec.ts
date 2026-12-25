@@ -1,11 +1,15 @@
-import { readFile } from 'node:fs/promises';
+import { copyFile, readFile, rm } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import {
   allow,
+  chooseArtwork,
+  engineOf,
   expect,
+  expectImported,
   FOLLOWS_SCROLL,
+  fixture,
   idle,
   importFilm,
   layer,
@@ -508,6 +512,48 @@ test.describe('working on a poster', () => {
     await page.reload();
     await idle(page);
     await expect(page.locator('.project-name')).toContainText('Night Ferry');
+  });
+
+  test('gives another film a project of its own, and keeps the last one', async ({ page }) => {
+    await open(page);
+    await importFilm(page, 'six-colors.webm');
+    await panel(page, 'Words');
+    await page.getByLabel('Title', { exact: true }).fill('First poster');
+    // At once, before the change has been stored.
+    await importFilm(page, 'reversed.webm');
+    await expect(page.getByText('“First poster” is kept as a project of its own.')).toBeVisible();
+    await expect(page.locator('.project-name')).toContainText('Reversed');
+    await expect(page.getByText('Saved in this browser')).toBeVisible();
+    await menu(page, 'Projects');
+    const entries = page.getByRole('dialog', { name: 'Projects' }).getByRole('listitem');
+    await expect(entries).toHaveCount(2);
+    await entries.filter({ hasText: 'First poster' }).locator('.project-open').click();
+    await expect(page.locator('.project-name')).toContainText('First poster');
+  });
+
+  test('exports with small pictures if the video is gone', async ({ page, problems }, testInfo) => {
+    // What WebKit itself writes about a file that it can no longer read.
+    if (engineOf(page) === 'webkit') allow(problems, /^Failed to load resource$/);
+    const path = testInfo.outputPath('large.webm');
+    await copyFile(fixture('large.webm'), path);
+    await open(page);
+    await page.getByTestId('file-input').setInputFiles(path);
+    await expectImported(page, 'large.webm');
+    await chooseArtwork(page, 'Single frame');
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Export' });
+    const write = async () => {
+      const pending = page.waitForEvent('download');
+      await dialog.getByRole('button', { name: 'Save PNG' }).click();
+      return (await readFile(await (await pending).path())).length;
+    };
+    const gone = dialog.getByText('The video could not be read again');
+    await write();
+    await expect(dialog.getByText(/^Saved /)).toBeVisible();
+    await expect(gone).toHaveCount(0);
+    await rm(path);
+    expect(await write()).toBeGreaterThan(10_000);
+    await expect(gone).toBeVisible();
   });
 
   test('opens a film again that undo went away from and came back to', async ({ page }) => {

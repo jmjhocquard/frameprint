@@ -117,6 +117,9 @@ export interface Room {
   maxLines?: number;
 }
 
+/** The most that the space beside the first and the last letter of a line comes to, in ems. */
+const BEARINGS = 0.3;
+
 /** Sets text in a box. `null` if there is nothing to show. */
 export function setBlock(raw: string, style: BlockStyle, room: Room, book: TypeBook): Block | null {
   const text = inCase(cleanText(raw), style.case);
@@ -153,16 +156,23 @@ export function setBlock(raw: string, style: BlockStyle, room: Room, book: TypeB
       overflows: width * size > w * 1.002 || height * size > h * 1.002,
     };
   };
-  const at = (size: number) =>
+  const broken = (size: number, limit: number) =>
     build(
       paragraphs.flatMap((p, i) => {
-        const lines = wrap(p, w / size, i === 0 ? indent : 0);
+        const lines = wrap(p, limit, i === 0 ? indent : 0);
         // As many lines, but of about the same length, so that no word is left alone at the end.
         if (lines.length === 1 || (i === 0 && indent > 0)) return lines;
         return wrap(p, narrowest(p, lines.length) * 1.0001, 0);
       }),
       size,
     );
+  const at = (size: number) => {
+    const block = broken(size, w / size);
+    // Words are measured with the space around their letters. Ink alone may have room on fewer
+    // lines, as in a box that was drawn around it.
+    const tight = broken(size, w / size + BEARINGS);
+    return tight.lines.length < block.lines.length && tight.width <= w * 1.002 ? tight : block;
+  };
   if (!fits) return at(most);
 
   // For every number of lines, the narrowest way to break them is the one that can be largest.

@@ -23,8 +23,14 @@ export type Node =
   | { kind: 'line'; d: string; color: string; width: number; round?: boolean; opacity?: number }
   /** A moment of the film. `crop` is the part that shows, in fractions of the picture. */
   | ({ kind: 'image'; time: number; href: string; crop: Box; opacity?: number } & Box)
-  /** Letters that no bundled font has. The system draws them, `width` holds them in place. */
-  | { kind: 'text'; text: string; x: number; y: number; size: number; width: number; color: string }
+  /**
+   * Letters that no bundled font has. The system draws them, `width` holds them in place. With a
+   * `turn` they read up or down from their beginning at `x` and `y`.
+   */
+  | ({ kind: 'text'; text: string; x: number; y: number; size: number; width: number } & {
+      color: string;
+      turn?: 'up' | 'down';
+    })
   /** Shows its nodes only inside the path. */
   | { kind: 'clip'; d: string; nodes: readonly Node[] };
 

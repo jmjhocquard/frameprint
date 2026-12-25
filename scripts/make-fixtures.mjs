@@ -96,6 +96,11 @@ ffmpeg(
   ...['-itsoffset', '1.5', '-i', 'numbered.mp4', '-c', 'copy', '-avoid_negative_ts', 'disabled'],
   ...['-movflags', '+faststart', 'late-start.mp4'],
 );
+// The same clip cut without encoding it again. It opens in the middle of its frame 24, so that one
+// starts a little before the clip does.
+ffmpeg(
+  ...['-ss', '1.02', '-i', 'numbered.mp4', '-c', 'copy', '-movflags', '+faststart', 'trimmed.mp4'],
+);
 // The same again, but with sound from the start.
 ffmpeg(
   ...['-itsoffset', '1.5', '-i', 'numbered.mp4', '-f', 'lavfi', '-i', 'sine=frequency=220'],
@@ -107,6 +112,13 @@ ffmpeg(
   ...['-i', 'numbered.mp4', '-vf', "setpts='if(lt(N,60),N,2*N-60)/24/TB'", '-fps_mode', 'vfr'],
   ...[...h264, ...bt709, '-video_track_timescale', '24000', '-movflags', '+faststart'],
   'variable-rate.mp4',
+);
+
+// Larger than the small pictures of the app, so that an export has to read it again.
+ffmpeg(
+  ...['-f', 'lavfi', '-i', 'color=c=0x1e8c3c:s=1280x720:r=12:d=2,format=gbrp'],
+  ...['-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', ...bt709],
+  ...['-c:v', 'libvpx-vp9', '-crf', '12', '-b:v', '0', '-g', '6', 'large.webm'],
 );
 
 // The six colors between black bars. In the second clip the picture fills the screen for one

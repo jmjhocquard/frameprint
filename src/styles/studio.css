@@ -2075,7 +2075,14 @@ progress::-moz-progress-bar {
   color: var(--muted);
 }
 
+/* Within reach however low the window is, and down to the edge, so that nothing shows below it. */
 .export-actions {
+  position: sticky;
+  bottom: -1.25rem;
+  margin-bottom: -0.75rem;
+  padding-bottom: 0.75rem;
+  z-index: 1;
+  background: var(--panel);
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -2225,9 +2232,8 @@ progress::-moz-progress-bar {
 }
 
 @media (max-width: 1099px) {
-  /* Still read out: whether the poster is saved, and which field is which. */
-  .project-status,
-  .film-span .secondary {
+  /* Still read out: whether the poster is saved. */
+  .project-status {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -2278,8 +2284,9 @@ progress::-moz-progress-bar {
     border-top: 1px solid var(--line);
   }
 
+  /* Half a tab at the edge shows that there are more of them. */
   .rail-tab {
-    flex: 1 0 4rem;
+    flex: 1 0 calc(100% / 6.5);
   }
 
   .rail-tab[data-active]::after {
@@ -2347,6 +2354,29 @@ progress::-moz-progress-bar {
   }
 }
 
+@media (max-width: 767px) {
+  .film-span .secondary {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 419px) and (min-height: 400px) {
+  .rail-tab {
+    flex-basis: calc(100% / 5.5);
+  }
+}
+
+@media (max-width: 339px) and (min-height: 400px) {
+  .rail-tab {
+    flex-basis: calc(100% / 4.5);
+  }
+}
+
 /* Beside a panel there is no room for the note, and the poster itself says that it is a demo. */
 @media (max-height: 399px) and (max-width: 759px) {
   .demo-note {
@@ -2393,7 +2423,12 @@ progress::-moz-progress-bar {
   }
 
   .toolbar .actions {
+    gap: 0.125rem;
     margin-left: auto;
+  }
+
+  .toolbar .button.primary {
+    padding-inline: 0.5rem;
   }
 }
 

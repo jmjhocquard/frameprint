@@ -124,6 +124,8 @@ export class Studio {
   private readonly now: () => number;
   private running: { controller: AbortController; undo: () => void } | null = null;
   private notices = 0;
+  /** Stores the open project. Whoever keeps projects sets it. */
+  keep: (() => Promise<unknown>) | null = null;
   /** Whether a pointer is held down, so that everything until it is let go is one change. */
   private isHeld = false;
 
@@ -295,7 +297,15 @@ export class Studio {
     };
   }
 
-  importFile = (file: File): Promise<void> => this.read(file, false, 'Import film');
+  importFile = (file: File): Promise<void> =>
+    this.afterKeeping(() => this.read(file, false, 'Import film'));
+
+  /** Another film begins another project, so the last changes of this one are stored first. */
+  private afterKeeping(go: () => Promise<void>): Promise<void> {
+    const { project, job } = this.state;
+    const isNeeded = project.status === 'unsaved' && !job && !isDemo(filmOf(this.state));
+    return isNeeded && this.keep ? this.keep().then(go, go) : go();
+  }
 
   /** Reads the video again, with its black bars as part of the picture or without them. */
   setKeepBars = (keepBars: boolean): Promise<void> => {
@@ -304,11 +314,11 @@ export class Studio {
     return this.read(file, keepBars, keepBars ? 'Keep black bars' : 'Leave out black bars');
   };
 
-  /** Goes back to the demo. The poster keeps its design. */
+  /** Goes back to the demo with the same design. */
   closeFilm = (): Promise<void> => {
     if (this.state.job?.kind === 'import') this.cancel();
     if (isDemo(filmOf(this.state))) return Promise.resolve();
-    return this.read(null, false, 'Close film');
+    return this.afterKeeping(() => this.read(null, false, 'Close film'));
   };
 
   private stop() {
@@ -345,12 +355,14 @@ export class Studio {
     /** What the poster was when the film took its place. */
     let replaced: Partial<StudioState> = {};
     let projectThen: Project | null = null;
+    /** Whether the film got a project of its own, because there was one for the film before it. */
+    let isNext = false;
     const undo = () => {
       let { project } = this.state;
       if (projectThen) {
         // It can have been renamed or duplicated in the meantime. That stays.
         const isSame = project.id === projectThen.id && project.name === projectThen.name;
-        project = isSame ? projectThen : { ...project, status: 'unsaved' };
+        project = isSame || isNext ? projectThen : { ...project, status: 'unsaved' };
       }
       this.set({ ...replaced, project });
     };
@@ -369,6 +381,7 @@ export class Studio {
           const { history, films, files, project, marked } = this.state;
           replaced = { history, films, files, marked };
           projectThen = project;
+          isNext = !isAgain && !isDemo(filmOf(this.state));
           const { doc } = designOf(this.state);
           // A title typed while the file was opening is meant for it.
           const typed = doc.fields.title;
@@ -381,6 +394,7 @@ export class Studio {
             files: file ? new Map(this.state.files).set(id, file) : this.state.files,
             job: { kind: 'import', name, done: 0, total: expected },
             marked: null,
+            project: isNext ? newProject(this.now()) : project,
           };
           show = this.shower(id, facts, expected);
           this.commit({ doc: adopted, filmId: id }, label);
@@ -388,9 +402,27 @@ export class Studio {
         onFrame: (frame, index) => isCurrent() && show(frame, index),
       });
       if (!isCurrent()) return;
+      let film = completeFilm(id, facts, frames);
+      if (isAgain) {
+        // Moments that were added later are part of the poster too.
+        const missing = old.frames
+          .map(({ time }) => time)
+          .filter((time) => !frames.some((frame) => Math.abs(frame.time - time) <= 0.002))
+          .slice(0, MAX_FRAMES - frames.length);
+        if (missing.length > 0) {
+          const more = await this.reader.more(film, file, { times: missing }, controller.signal);
+          if (!isCurrent()) return;
+          film = completeFilm(id, facts, mergeFrames(frames, more));
+        }
+      }
       this.running = null;
-      this.setFilm(completeFilm(id, facts, frames));
-      this.set({ job: null, summary: `Read ${frames.length} moments from ${name}` });
+      this.setFilm(film);
+      this.set({ job: null, summary: `Read ${film.frames.length} moments from ${name}` });
+      if (isNext && projectThen) {
+        const { name: given, status } = projectThen as Project;
+        const title = given ?? (before.doc.fields.title || 'Untitled');
+        if (status === 'saved') this.notify('info', `“${title}” is kept as a project of its own.`);
+      }
     } catch (error) {
       if (!isCurrent()) return;
       this.running = null;

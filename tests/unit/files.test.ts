@@ -50,6 +50,9 @@ describe('file names', () => {
     ['a\nb\u0000c', 'a b c.png'],
     ['夜の船', '夜の船.png'],
     ['x'.repeat(300), `${'x'.repeat(80)}.png`],
+    // Read from right to left, this one would seem to end in `.svg`.
+    ['Ferry\u202egvs', 'Ferrygvs.png'],
+    ['🎞'.repeat(90), `${'🎞'.repeat(80)}.png`],
   ])('%j becomes %j', (title, name) => {
     expect(fileName(title, 'png')).toBe(name);
   });

@@ -91,6 +91,22 @@ for (const [file, count] of Object.entries(NUMBERED)) {
   });
 }
 
+test('opens a trimmed clip again that begins in the middle of a frame', async ({ page }) => {
+  await openBarcode(page);
+  await setFrames(page, 240);
+  await importFilm(page, 'trimmed.mp4');
+  const read = (await readCells(page)).map((cell) => frameNumber(cell.rgb));
+  // Cut at 1.02 s: frame 24 is on screen from the beginning.
+  if (!isLoose(page, 'trimmed.mp4')) {
+    expect(read).toEqual(Array.from({ length: 96 }, (_, i) => i + 24));
+  }
+  await expect(page.getByText('Saved in this browser')).toBeVisible();
+  await page.reload();
+  await idle(page);
+  await expect(projectName(page)).toContainText('Trimmed');
+  expect((await readCells(page)).map((cell) => frameNumber(cell.rgb))).toEqual(read);
+});
+
 test('reads the right frames of a film without a length or an index', async ({ page }) => {
   // As browsers record: 290 frames at 24 per second, in whole milliseconds, with four keyframes.
   // Firefox alone would answer most seeks with a later keyframe.

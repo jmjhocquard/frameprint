@@ -106,6 +106,12 @@ function opened(): Open {
   return film;
 }
 
+/**
+ * A time of the container on the film's own clock. A clip that was cut without encoding it again can
+ * open in the middle of a frame, which is then on screen from the beginning.
+ */
+const onFilm = (timestamp: number) => Math.max(0, timestamp - opened().zero);
+
 /** The frame on screen at `time`: the latest one that does not start after it. */
 async function momentAt(time: number): Promise<Moment> {
   const { packets, zero } = opened();
@@ -114,7 +120,7 @@ async function momentAt(time: number): Promise<Moment> {
     (await packets.getPacket(at, METADATA)) ?? (await packets.getFirstPacket(METADATA));
   if (!packet) throw videoError('damaged');
   // The duration of a packet is often missing or rounded, so it serves only the last frame.
-  return { start: packet.timestamp - zero, end: packet.timestamp + packet.duration - zero };
+  return { start: onFilm(packet.timestamp), end: packet.timestamp + packet.duration - zero };
 }
 
 async function moments(count: number, from?: number, to?: number): Promise<Moment[]> {
@@ -146,7 +152,7 @@ async function* decode(times: readonly number[]): AsyncGenerator<Shown> {
   for await (const sample of new VideoSampleSink(track).samplesAtTimestamps(wanted)) {
     if (!sample) throw videoError('damaged');
     try {
-      const time = sample.timestamp - zero;
+      const time = onFilm(sample.timestamp);
       // A decoder that hands out another frame than was asked for must not go unnoticed.
       if (Math.abs(time - (times[index++] as number)) > 0.002) throw videoError('inexact');
       yield {

@@ -28,14 +28,16 @@ const EXTENSIONS: Record<FileKind, string> = {
 
 /** A name that every system accepts, made from the title. */
 export function fileName(title: string, extension: string): string {
-  const plain = title
+  const whole = title
     .normalize('NFC')
     // Not allowed in names on Windows, or special in paths.
     .replace(/[<>:"/\\|?*\p{Cc}]+/gu, ' ')
+    // Marks that turn the direction of reading could make `gpj.svg` look like another kind of file.
+    .replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
     .replace(/\s+/g, ' ')
-    .replace(/^[.\s]+|[.\s]+$/g, '')
-    .slice(0, 80)
-    .trim();
+    .replace(/^[.\s]+|[.\s]+$/g, '');
+  // By characters, or an emoji could be cut in half.
+  const plain = [...whole].slice(0, 80).join('').trim();
   return `${plain || 'Frameprint poster'}.${extension}`;
 }
 export const posterName = (doc: PosterDoc, kind: FileKind): string =>

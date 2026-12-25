@@ -31,7 +31,7 @@ Pure modules live in `src/core` and know nothing of React or the DOM. State live
 
 `PosterDoc` is plain, versioned JSON: composition and its parameters, format, layout scheme, palette, paper, and a list of elements with stable ids.
 
-- Places and sizes are stored relative to the sheet, so a change of format keeps them. An element is placed by the layout scheme until it is moved by hand; from then on its own box counts. Either can be reset.
+- Places and sizes are stored relative to the sheet, so a change of format keeps them. An element is placed by the layout scheme until it is moved by hand; from then on its own box counts. The scheme keeps its room free, so nothing else moves. Either can be reset.
 - The scan is not part of the document and not of the undo history. Editor state (selection, zoom, panels) is in neither.
 - Files that are opened are validated field by field, with limits on sizes and counts, and older versions are migrated.
 

@@ -260,6 +260,23 @@ describe('importing a film', () => {
     expect(docOf(studio.getState())).toBe(doc);
   });
 
+  it('measures moments again that were added by hand', async () => {
+    const film = file('a.mp4');
+    await importAll(film);
+    reader.extra = [frame(1, { time: 33.4 })];
+    await studio.addMoment(33.4);
+    const { id } = studio.getState().project;
+    const done = studio.setKeepBars(true);
+    reader.open(film);
+    reader.last.end();
+    await done;
+    expect(reader.asked).toEqual({ times: [33.4] });
+    const times = filmOf(studio.getState()).frames.map(({ time }) => time);
+    expect(times).toContain(33.4);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    expect(studio.getState().project.id).toBe(id);
+  });
+
   it('moves pictures on the poster to the same part of the new film', async () => {
     studio.edit('Add', (doc) => addElement(doc, { kind: 'picture', time: 48 }).doc);
     await importAll(file('a.mp4'));

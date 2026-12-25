@@ -12,6 +12,7 @@ import {
   type TextStyle,
   type Voice,
 } from './document.ts';
+import { LIMITS } from './validate.ts';
 
 /**
  * Changes of a document. Each returns a new one and shares every part that stays the same. If
@@ -110,6 +111,10 @@ export type NewElement =
   | { kind: 'swatches' }
   | { kind: 'figure'; figure: FigureElement['figure'] };
 
+/** Whether more elements fit into a poster that can still be stored and opened again. */
+export const hasRoom = (doc: PosterDoc, more = 1): boolean =>
+  doc.elements.length + more <= LIMITS.elements;
+
 /** Adds an element in front of the others and returns its id with the new document. */
 export function addElement(doc: PosterDoc, what: NewElement): { doc: PosterDoc; id: string } {
   const id = freshId(doc, what.kind === 'figure' ? what.figure : what.kind);
@@ -142,7 +147,10 @@ export function addElement(doc: PosterDoc, what: NewElement): { doc: PosterDoc; 
   return { doc: { ...doc, elements: [...doc.elements, make()] }, id };
 }
 
-/** Copies elements a little further down and to the right. The artwork is there only once. */
+/**
+ * Copies elements a little further down and to the right. The artwork is there only once. If there is
+ * no room for all of them, none is copied.
+ */
 export function duplicate(
   doc: PosterDoc,
   ids: readonly string[],
@@ -150,12 +158,13 @@ export function duplicate(
 ): { doc: PosterDoc; ids: string[] } {
   let next = doc;
   const made: string[] = [];
-  for (const source of doc.elements) {
-    if (!ids.includes(source.id) || source.kind === 'art') continue;
+  const sources = doc.elements.filter(({ id, kind }) => ids.includes(id) && kind !== 'art');
+  if (!hasRoom(doc, sources.length)) return { doc, ids: [] };
+  for (const source of sources) {
     const id = freshId(next, source.id.replace(/-\d+$/, ''));
     const place = source.place ?? placeOf(source.id) ?? spot(0.3, 0.1);
     const copy = { ...source, id, locked: false };
-    const moved = { ...copy, place: { ...place, x: place.x + 0.02, y: place.y + 0.02 } };
+    const moved = { ...copy, place: tidy({ ...place, x: place.x + 0.02, y: place.y + 0.02 }) };
     next = { ...next, elements: [...next.elements, moved as Element] };
     made.push(id);
   }
@@ -213,13 +222,19 @@ export const resetPlaces =
       return patch(element, { rotation: 0, ...(isPlaced && { place: null }) } as Partial<Element>);
     })(doc);
 
-/** Everything as a new poster has it, except the words, the film and what was picked from it. */
+/**
+ * Everything as a new poster has it, except the words, the film and what was picked from it. Texts and
+ * pictures that were added are words and picks too.
+ */
 export const resetDesign =
   (fresh: PosterDoc): Edit =>
   (doc) => ({
     ...fresh,
     ...{ format: doc.format, fields: doc.fields, selection: doc.selection },
-    elements: [artElement(), ...FIELDS.map(fieldElement), fieldElement('facts')],
+    elements: [
+      ...[artElement(), ...FIELDS.map(fieldElement), fieldElement('facts')],
+      ...doc.elements.filter((e) => !isBuiltIn(e) && (e.kind === 'text' || e.kind === 'picture')),
+    ],
   });
 
 /* Places */

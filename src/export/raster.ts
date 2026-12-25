@@ -117,16 +117,18 @@ export async function drawLetters(
   node: Extract<Node, { kind: 'text' }>,
   scale: number,
 ): Promise<Coverage> {
-  const box = {
-    x: node.x - node.size * 0.2,
-    y: node.y - node.size * 1.2,
-    w: node.width + node.size * 0.4,
-    h: node.size * 1.7,
-  };
+  const { x, y, size, turn } = node;
+  const [long, high] = [node.width + size * 0.4, size * 1.7];
+  const box = !turn
+    ? { x: x - size * 0.2, y: y - size * 1.2, w: long, h: high }
+    : turn === 'up'
+      ? { x: x - size * 1.2, y: y + size * 0.2 - long, w: high, h: long }
+      : { x: x - size * 0.5, y: y - size * 0.2, w: high, h: long };
   const [width, height] = [Math.ceil(box.w * scale), Math.ceil(box.h * scale)];
   const context = makeContext(width, height);
   context.setTransform(width / box.w, 0, 0, height / box.h, 0, 0);
-  context.translate(node.x - box.x, node.y - box.y);
+  context.translate(x - box.x, y - box.y);
+  if (turn) context.rotate(((turn === 'up' ? -1 : 1) * Math.PI) / 2);
   context.fillStyle = node.color;
   context.font = `100px ${LIVE_FONTS}`;
   const natural = context.measureText(node.text).width || 1;

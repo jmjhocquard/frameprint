@@ -200,6 +200,17 @@ describe('sceneToPdf', () => {
     expect(content).toContain('32.1732 0 m 32.1732 14.1732 l S');
   });
 
+  it('stops between two layers if it is canceled', async () => {
+    const layers = [layer([]), layer([]), layer([])];
+    const seen: number[] = [];
+    const cancel = (done: number) => {
+      seen.push(done);
+      if (seen.length === 2) throw new Error('canceled');
+    };
+    await expect(sceneToPdf(scene(layers), options, cancel)).rejects.toThrow('canceled');
+    expect(seen).toEqual([0, 1 / 3]);
+  });
+
   it('gives crop marks the same length whatever the bleed is', async () => {
     // Up to 10 mm, the most that a format can have.
     for (const bleed of [0, 20, 55, 78]) {

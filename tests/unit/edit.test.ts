@@ -7,6 +7,7 @@ import {
   distribute,
   duplicate,
   elementOf,
+  hasRoom,
   type NewElement,
   removeElements,
   reorder,
@@ -90,6 +91,20 @@ describe('elements', () => {
     expect(copy.source).toBe('title');
     expect(copy.place?.x).toBeCloseTo(0.12);
     expect(duplicate(next, ['title-1'], () => null).ids).toEqual(['title-2']);
+  });
+
+  it('never copy so much or so far that the poster could not be opened again', () => {
+    let next = doc;
+    for (let i = 0; i < 150; i++) {
+      const copy = duplicate(next, [next.elements.at(-1)?.id ?? ''], () => place);
+      next = copy.doc;
+    }
+    expect(next.elements.at(-1)?.place?.x).toBeLessThan(3);
+    expect(readDoc(JSON.parse(JSON.stringify(next)))).toEqual(next);
+    const all = next.elements.map(({ id }) => id);
+    expect(hasRoom(next, all.length)).toBe(false);
+    // All of them or none: some without the others would be a riddle.
+    expect(duplicate(next, all, () => place)).toEqual({ doc: next, ids: [] });
     expect(readDoc(JSON.parse(JSON.stringify(next)))).toEqual(next);
   });
 
@@ -167,6 +182,11 @@ describe('whole posters', () => {
     const next = resetDesign(defaultDoc())(changed);
     expect(next.art.composition).toBe('strata');
     expect(next.elements).toEqual(doc.elements);
+    // What somebody wrote or picked is no design, and stays.
+    const text = addElement(changed, { kind: 'text', text: 'With thanks' });
+    const picture = addElement(text.doc, { kind: 'picture', time: 3 });
+    const kept = resetDesign(defaultDoc())(picture.doc).elements;
+    expect(kept.slice(doc.elements.length).map(({ id }) => id)).toEqual([text.id, picture.id]);
     expect(next.fields).toBe(changed.fields);
     expect(next.selection.count).toBe(30);
     expect(next.format.width).toBe(210);

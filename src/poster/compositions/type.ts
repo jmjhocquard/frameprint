@@ -11,10 +11,15 @@ import {
   clock,
   MOMENT,
   PICK,
+  paramOf,
   pickSample,
   range,
+  setOff,
   toggle,
 } from './kit.ts';
+
+/** Colors that sink into the paper would take letters with them. */
+const CLEAR = toggle('clear', 'Set colors off from the paper', true);
 
 const lettering: Composition = {
   id: 'lettering',
@@ -33,20 +38,28 @@ const lettering: Composition = {
     ]),
     toggle('justify', 'Every line at full width', true),
     toggle('repeat', 'Repeat down the sheet', true),
+    CLEAR,
     PICK,
     MOMENT,
   ],
+  remark: (values) =>
+    paramOf(CLEAR, values) && (values?.fill ?? 'colors') === 'colors'
+      ? 'set off from the paper'
+      : null,
   draw(studio) {
     const { area, samples } = studio;
     const lines = studio.lettering(area, studio.on('justify'), studio.on('repeat'));
     const fill = studio.str('fill');
+    const isClear = studio.on('clear');
     const stripes = (box: Box, from: number, to: number) => {
       const boxes = bands(box, 'x', even(to - from));
       return {
         nodes: boxes.map(
           (own, i): Node => ({
             ...{ kind: 'rect', ...own },
-            fill: studio.tone(samples[from + i] as Frame),
+            fill: isClear
+              ? setOff(studio.tone(samples[from + i] as Frame), studio.paper, 1.7)
+              : studio.tone(samples[from + i] as Frame),
           }),
         ),
         zones: boxes.map((own, i): Zone => ({ kind: 'box', index: from + i, ...own })),
@@ -181,7 +194,7 @@ const timecodes: Composition = {
     ]),
   ],
   draw(studio) {
-    const { area, samples, short } = studio;
+    const { area, samples, short, capital } = studio;
     const scenes = studio.passages(studio.num('scenes'));
     const least = studio.str('height') === 'time' ? 0.45 / scenes.length : 1;
     const parts = scenes.map(({ part }) => (least === 1 ? 1 : least + part));
@@ -197,16 +210,16 @@ const timecodes: Composition = {
       const apart = ({ hex }: { hex: string }) => contrast(parseHex(hex) as Rgb, under);
       const other = colors.reduce((best, c) => (apart(c) > apart(best) ? c : best));
       // A scene in one color has nothing to read its time in, so ink steps in.
-      const isReadable = apart(other) >= 1.8;
+      const isReadable = apart(other) >= 3;
       const isDark = toLab(under)[0] < 0.6;
       const color = isReadable ? other.hex : isDark ? '#f4f3ee' : '#1b1b1c';
       const high = area.h * ((parts[i] as number) / parts.reduce((sum, p) => sum + p, 0));
-      const size = Math.min(high * 1.12, area.w * 0.36);
+      const size = Math.min((high * 0.78) / capital, area.w * 0.36);
       const x = { left: area.x + pad, center: area.x + area.w / 2, right: area.x + area.w - pad };
       const text = clock((samples[from] as Frame).time);
       return [
         { kind: 'rect', ...row, fill: ground.hex },
-        ...studio.write(text, x[align], row.y + high / 2 + size * 0.35, size, {
+        ...studio.write(text, x[align], row.y + high / 2 + (size * capital) / 2, size, {
           ...{ align, color, isDisplay: true },
         }),
       ];

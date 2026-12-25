@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Frame } from '../../src/core/film.ts';
 import { defaultDoc } from '../../src/doc/document.ts';
-import { setField } from '../../src/doc/edit.ts';
+import { setField, setIn } from '../../src/doc/edit.ts';
 import { completeFilm, DEMO_FACTS, type FilmFacts } from '../../src/state/film.ts';
 import {
   filmKey,
   Keeper,
   projectFile,
   readProject,
+  UNSOUND,
   UnkeptError,
 } from '../../src/state/projects.ts';
 import type { FilmReader, WholeOptions } from '../../src/state/reader.ts';
@@ -117,6 +118,53 @@ describe('the keeper', () => {
     studio.redo();
     await keeper.save();
     expect(filmOf((await openPage()).studio.getState()).name).toBe('ferry.mp4');
+  });
+
+  it('begins another project for another film, and keeps the last one as it was', async () => {
+    const { studio, keeper } = await openPage();
+    await studio.importFile(video('ferry.mp4'));
+    rename(studio, 'First poster');
+    const { id } = studio.getState().project;
+    // Not stored yet: the import has to see to that itself.
+    expect(status(studio)).toBe('unsaved');
+    await studio.importFile(video('tide.mp4'));
+    expect(studio.getState().project.id).not.toBe(id);
+    expect(studio.getState().notice?.text).toContain('First poster');
+    await keeper.save();
+    expect(store.projects.size).toBe(2);
+    expect(await keeper.open(id)).toBe(true);
+    expect([title(studio), filmOf(studio.getState()).name]).toEqual(['First poster', 'ferry.mp4']);
+    await studio.closeFilm();
+    await keeper.save();
+    expect(store.projects.get(id)).toMatchObject({ doc: { fields: { title: 'First poster' } } });
+  });
+
+  it('goes on with the last project if the next film is canceled', async () => {
+    const { studio, keeper } = await openPage();
+    await studio.importFile(video('ferry.mp4'));
+    await keeper.save();
+    const { project } = studio.getState();
+    void studio.importFile(video('slow.mp4'));
+    expect(studio.getState().project.id).not.toBe(project.id);
+    studio.cancel();
+    expect(studio.getState().project).toEqual(project);
+    rename(studio, 'Still the first');
+    expect(await keeper.save()).toBe(true);
+    expect([...store.projects.keys()]).toEqual([project.id]);
+  });
+
+  it('says so instead of storing what it could not open again', async () => {
+    const { studio, keeper } = await openPage();
+    rename(studio, 'Sound');
+    await keeper.save();
+    studio.edit('Fault', setIn('layout', { margin: Number.NaN }));
+    expect(await keeper.save()).toBe(false);
+    expect(status(studio)).toBe('failed');
+    expect(studio.getState().notice).toMatchObject({ tone: 'error', text: UNSOUND });
+    const { project } = studio.getState();
+    expect(store.projects.get(project.id)).toMatchObject({ doc: { fields: { title: 'Sound' } } });
+    studio.undo();
+    expect(await keeper.save()).toBe(true);
   });
 
   it('puts a project back whole that another tab has deleted', async () => {

@@ -581,7 +581,7 @@ const contours: Composition = {
     const nodes: Node[] = isLine ? [] : [{ kind: 'rect', ...area, fill: colorAt(0) }];
     for (let i = 1; i < levels; i++) {
       const loops = outlines(map, cuts[i] as number).map((loop) => loop.map(toSheet));
-      const d = loops.map((loop) => smooth(loop, area)).join('');
+      const d = loops.map((loop) => smooth(loop, area, isLine)).join('');
       if (!d) continue;
       if (isLine) {
         const width = short * (0.0012 + 0.0022 * (i / levels));
@@ -599,10 +599,14 @@ const contours: Composition = {
 const turn = (rows: readonly (readonly number[])[]): number[][] =>
   (rows[0] ?? []).map((_, c) => rows.map((row) => row[c] as number));
 
-/** Rounds a closed line through the middles of its sides. Along the edge of the art it stays put. */
+/**
+ * Rounds a closed line through the middles of its sides. Along the edge of the art it stays put, or is
+ * left out if it is drawn as a line: there it would look like a broken frame.
+ */
 function smooth(
   loop: readonly Point[],
   area: { x: number; y: number; w: number; h: number },
+  isOpen: boolean,
 ): string {
   const isEdge = ([x, y]: Point) =>
     x <= area.x + 0.5 ||
@@ -613,12 +617,14 @@ function smooth(
   const start = mid(loop.at(-1) as Point, loop[0] as Point);
   let d = `M${f(start[0])} ${f(start[1])}`;
   loop.forEach((point, i) => {
-    const to = mid(point, loop[(i + 1) % loop.length] as Point);
+    const [before, after] = [loop.at(i - 1) as Point, loop[(i + 1) % loop.length] as Point];
+    const to = mid(point, after);
+    const go = (other: Point) => (isOpen && isEdge(other) ? 'M' : 'L');
     d += isEdge(point)
-      ? `L${f(point[0])} ${f(point[1])}L${f(to[0])} ${f(to[1])}`
+      ? `${go(before)}${f(point[0])} ${f(point[1])}${go(after)}${f(to[0])} ${f(to[1])}`
       : `Q${f(point[0])} ${f(point[1])} ${f(to[0])} ${f(to[1])}`;
   });
-  return `${d}Z`;
+  return isOpen && loop.some(isEdge) ? d : `${d}Z`;
 }
 
 export const ABSTRACT = [rings, dial, orbits, ridges, contours, planets, arches, pleats, dots];

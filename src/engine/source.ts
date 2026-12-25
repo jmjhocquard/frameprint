@@ -166,6 +166,17 @@ export class FilmSource {
     return this.client.call('at', { times }, signal);
   }
 
+  /** Goes on with a video element, which may still play a film that a decoder gave up on. */
+  private async play(error: unknown, signal: AbortSignal): Promise<void> {
+    signal.throwIfAborted();
+    try {
+      this.reader = await ElementReader.open(this.file, this.info, signal);
+    } catch {
+      signal.throwIfAborted();
+      throw error instanceof VideoError ? error : videoError('damaged');
+    }
+  }
+
   async scan(
     moments: readonly Moment[],
     options: ScanOptions & { signal: AbortSignal },
@@ -186,17 +197,10 @@ export class FilmSource {
         const { crop } = await client.call('scan', { times, keepBars, ...own }, signal, collect);
         return { frames, crop };
       } catch (error) {
-        signal.throwIfAborted();
-        // A decoder that gave up half way may still play the film in a video element.
-        try {
-          this.reader = await ElementReader.open(this.file, this.info, signal);
-        } catch {
-          signal.throwIfAborted();
-          throw error instanceof VideoError ? error : videoError('damaged');
-        }
+        await this.play(error, signal);
       }
     }
-    const { reader } = this;
+    const reader = this.reader as ElementReader;
     const byTime = new Map(moments.map((moment) => [moment.start, moment]));
     return scanFrames(
       this.info,
@@ -213,12 +217,17 @@ export class FilmSource {
   /** One frame at up to `side` pixels, without the bars that the scan found. */
   async still(time: number, crop: Region | null, side: number, signal: AbortSignal) {
     if (!this.reader) {
-      return (this.client as WorkerClient).call('still', { time, crop, side }, signal);
+      try {
+        return await (this.client as WorkerClient).call('still', { time, crop, side }, signal);
+      } catch (error) {
+        await this.play(error, signal);
+      }
     }
+    const reader = this.reader as unknown as ElementReader;
     const easel = new Easel(this.info, MEASURE_SIDE);
     try {
       const [moment] = await this.at([time], signal);
-      for await (const { paint } of this.reader.decode([moment as Moment], signal)) {
+      for await (const { paint } of reader.decode([moment as Moment], signal)) {
         easel.read(paint);
       }
       const whole = { x: 0, y: 0, w: easel.width, h: easel.height };

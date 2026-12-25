@@ -10,7 +10,8 @@ export type ExportTask =
 export const runTask = (task: ExportTask, onProgress?: OnProgress): Promise<Blob> =>
   task.kind === 'raster'
     ? sceneToRaster(task.scene, task.spec, onProgress)
-    : sceneToPdf(task.scene, {
-        ...task.options,
-        drawText: (node) => drawLetters(node, task.letterScale),
-      });
+    : sceneToPdf(
+        task.scene,
+        { ...task.options, drawText: (node) => drawLetters(node, task.letterScale) },
+        onProgress,
+      );

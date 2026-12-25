@@ -101,7 +101,7 @@ export function LayersPanel() {
               >
                 <Icon name={iconOf(element)} size={16} />
                 <span>{name}</span>
-                {isEmpty && <span className="secondary">empty</span>}
+                {isEmpty && <span className="visually-hidden">empty</span>}
               </Button>
               <span className="layer-moves">
                 <IconButton

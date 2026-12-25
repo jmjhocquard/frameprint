@@ -319,6 +319,83 @@ describe('what the artwork says about the film', () => {
   );
 });
 
+describe('artwork that can be read', () => {
+  it('keeps the times of Timecodes in their own rows, whatever font they are set in', () => {
+    // A font with capitals as high as its size, like the narrowest of the library.
+    const tall: TypeBook = {
+      ...book,
+      metrics: (style) => ({ ...book.metrics(style), capital: 1 }),
+    };
+    for (const [type, share] of [
+      [book, 1],
+      [tall, 0.7],
+    ] as const) {
+      const { nodes } = artOf(compose(doc({}, 'timecodes'), film(60), type));
+      const rows = nodes.filter((node) => node.kind === 'rect');
+      const times = nodes.filter((node) => node.kind === 'path').map(({ d }) => bounds(d));
+      expect(times).toHaveLength(rows.length);
+      rows.forEach((row, i) => {
+        const { top, bottom } = times[i] as ReturnType<typeof bounds>;
+        expect(top).toBeGreaterThanOrEqual(row.y);
+        expect(bottom).toBeLessThanOrEqual(row.y + row.h);
+        expect(bottom - top).toBeLessThanOrEqual(row.h * share);
+      });
+    }
+  });
+
+  it('sets the colors of Lettering off from the paper, unless told not to', () => {
+    const dark = film(24, {
+      samples: film(24).samples.map((f) => ({ ...(f as Frame), vivid: [4, 3, 3] as const })),
+    });
+    const least = (params: Record<string, boolean>) => {
+      const base = doc({ paper: '#2a1a0c' }, 'lettering');
+      const art = { ...base.art, method: 'vivid' as const, params: { lettering: params } };
+      const scene = compose({ ...base, art }, dark, book);
+      const facts = textOf(
+        base.elements.find((e) => e.id === 'facts') as TextElement,
+        { ...base, art },
+        dark,
+      );
+      const fills = flat(artOf(scene).nodes).flatMap((n) =>
+        n.kind === 'rect' ? [n.fill as string] : [],
+      );
+      const paper = parseHex('#2a1a0c') as Rgb;
+      return {
+        least: Math.min(...fills.map((fill) => contrast(parseHex(fill) as Rgb, paper))),
+        isSaid: facts.includes('set off from the paper'),
+      };
+    };
+    const usual = least({});
+    expect(usual.least).toBeGreaterThanOrEqual(1.69);
+    expect(usual.isSaid).toBe(true);
+    const plain = least({ clear: false });
+    expect(plain.least).toBeLessThan(1.4);
+    expect(plain.isSaid).toBe(false);
+  });
+
+  it('draws no frame around the lines of Contours', () => {
+    const base = doc({}, 'contours');
+    const art = { ...base.art, params: { contours: { style: 'line' } } };
+    const { box, nodes } = artOf(compose({ ...base, art }, film(48), book));
+    const isEdge = (x: number, y: number) =>
+      x <= box.x + 0.5 || y <= box.y + 0.5 || x >= box.x + box.w - 0.5 || y >= box.y + box.h - 0.5;
+    let drawn = 0;
+    for (const node of nodes) {
+      if (node.kind !== 'line') continue;
+      let from = [0, 0] as readonly [number, number];
+      for (const [, command, rest = ''] of node.d.matchAll(/([MLQ])([^MLQZ]*)/g)) {
+        const to = rest.trim().split(' ').slice(-2).map(Number) as [number, number];
+        if (command === 'L') {
+          drawn++;
+          expect(isEdge(...from) && isEdge(...to), `${from} to ${to}`).toBe(false);
+        }
+        from = to;
+      }
+    }
+    expect(drawn).toBeGreaterThan(0);
+  });
+});
+
 describe('compose', () => {
   it('is repeatable', () => {
     const input = [doc({}, 'modules'), film(40)] as const;
@@ -471,6 +548,45 @@ describe('layout schemes', () => {
     });
   }
 
+  for (const { id } of SCHEMES) {
+    it(`${id} keeps everything else where it is when the title is moved a little`, () => {
+      const base = doc({ layout: { ...doc().layout, scheme: id } });
+      const before = compose(base, film(24), book);
+      const layer = before.layers.find((l) => l.id === 'title');
+      if (!layer) return expect(id).toBe('bare');
+      // What the editor does with an arrow key: the text keeps its size, its side and its turn.
+      const { width, height } = before;
+      const { x, y, w, h } = layer.box;
+      const place = { x: (x + 3) / width, y: y / height, w: w / width, h: h / height };
+      const { size, align = 'left', turn = 'none' } = layer;
+      const style = { size: Number(size?.toFixed(5)), align, turn };
+      const elements = base.elements.map((e) =>
+        e.id === 'title' ? ({ ...e, place, style } as Element) : e,
+      );
+      const after = compose({ ...base, elements }, film(24), book);
+      for (const own of before.layers.filter((l) => l.id !== 'title')) {
+        const now = after.layers.find((l) => l.id === own.id);
+        for (const side of ['x', 'y', 'w', 'h'] as const) {
+          expect(now?.box[side], `${own.id} ${side}`).toBeCloseTo(own.box[side], 0);
+        }
+      }
+      // And it breaks into the same lines.
+      expect(after.layers.find((l) => l.id === 'title')?.nodes).toHaveLength(layer.nodes.length);
+    });
+  }
+
+  it('does not give a title more room that was made larger after it was moved', () => {
+    const at = (size: number) => {
+      const base = doc();
+      const place = { x: 0.1, y: 0.3, w: 0.8, h: 0.5 };
+      const elements = base.elements.map((e) =>
+        e.id === 'title' ? ({ ...e, place, style: { size } } as Element) : e,
+      );
+      return artOf(compose({ ...base, elements }, film(24), book)).box;
+    };
+    expect(at(0.6)).toEqual(at(1.2));
+  });
+
   it('leaves an element where it was put by hand, whatever the layout does', () => {
     const base = doc();
     const place = { x: 0.5, y: 0.1, w: 0.4, h: 0.1 };
@@ -485,6 +601,50 @@ describe('layout schemes', () => {
     });
     expect(boxes[0]?.x).toBeCloseTo(0.5 * 2143, 0);
     expect(new Set(boxes.map((box) => JSON.stringify(box))).size).toBe(1);
+  });
+});
+
+describe('letters that only the system has', () => {
+  const written = (over: Partial<PosterDoc>, composition: string) =>
+    compose(
+      { ...doc(over, composition), fields: { ...doc().fields, title: '夜の港' } },
+      film(24),
+      book,
+    );
+  const titleOf = (scene: Scene) => scene.layers.find(({ id }) => id === 'title');
+
+  it('are set by the layout where the artwork would have cut a window from them', () => {
+    const scene = written({}, 'lettering');
+    expect(titleOf(scene)?.nodes.map((node) => node.kind)).toContain('text');
+    expect(flat(artOf(scene).nodes).filter(({ kind }) => kind === 'rect').length).toBe(24);
+    // Other titles are the artwork, and are not set twice.
+    expect(titleOf(compose(doc({}, 'lettering'), film(24), book))).toBeUndefined();
+  });
+
+  it('stand where a title does, inside the same box', () => {
+    for (const turn of ['up', 'down'] as const) {
+      const elements = doc().elements.map((e) =>
+        e.id === 'title'
+          ? ({ ...e, style: { turn }, place: { x: 0.1, y: 0.1, w: 0.2, h: 0.7 } } as Element)
+          : e,
+      );
+      const scene = written({ elements }, 'barcode');
+      const { box, nodes = [] } = titleOf(scene) as Scene['layers'][number];
+      const texts = nodes.filter((node) => node.kind === 'text');
+      expect(texts.length).toBeGreaterThan(0);
+      for (const { x, y, width, turn: own } of texts) {
+        expect(own).toBe(turn);
+        const end = turn === 'up' ? y - width : y + width;
+        expect(x).toBeGreaterThanOrEqual(box.x - 1);
+        expect(x).toBeLessThanOrEqual(box.x + box.w + 1);
+        for (const at of [y, end]) {
+          expect(at).toBeGreaterThanOrEqual(box.y - 1);
+          expect(at).toBeLessThanOrEqual(box.y + box.h + 1);
+        }
+      }
+      const angle = turn === 'up' ? -90 : 90;
+      expect(sceneToSvg(scene, { title: 'x' })).toContain(`transform="rotate(${angle} `);
+    }
   });
 });
 

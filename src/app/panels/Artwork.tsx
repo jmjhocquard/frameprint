@@ -11,7 +11,9 @@ import {
   type Control,
   type Group,
   isCounted,
+  MOMENT,
   type ParamValues,
+  PICK,
   paramOf,
 } from '../../poster/compositions/kit.ts';
 import { studio, useDoc } from '../context.ts';
@@ -62,7 +64,15 @@ function ParamField({ control, values }: { control: Control; values: ParamValues
   const value = paramOf(control, values);
   const { id, label } = control;
   const change = (next: number | string | boolean) =>
-    studio.edit(label, setParam(composition, id, next), `param-${composition}-${id}`);
+    studio.edit(
+      label,
+      (doc) => {
+        const changed = setParam(composition, id, next)(doc);
+        // Whoever looks for a place in the film wants the picture from there.
+        return id === MOMENT.id ? setParam(composition, PICK.id, 'hand')(changed) : changed;
+      },
+      `param-${composition}-${id}`,
+    );
   switch (control.kind) {
     case 'range': {
       const { min, max, step, unit, least } = control;

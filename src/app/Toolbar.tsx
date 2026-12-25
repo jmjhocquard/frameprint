@@ -5,7 +5,7 @@ import { defaultDoc } from '../doc/document.ts';
 import { resetDesign } from '../doc/edit.ts';
 import { download, fileName } from '../state/exports.ts';
 import { redoLabel, undoLabel } from '../state/history.ts';
-import { projectFile } from '../state/projects.ts';
+import { projectFile, UNSOUND } from '../state/projects.ts';
 import { docOf, filmOf, type Project } from '../state/studio.ts';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
@@ -34,7 +34,11 @@ export function saveProjectFile() {
   }
   const doc = docOf(state);
   const name = state.project.name ?? doc.fields.title;
-  download(projectFile(state.project.name, doc, filmOf(state)), fileName(name, 'frameprint'));
+  try {
+    download(projectFile(state.project.name, doc, filmOf(state)), fileName(name, 'frameprint'));
+  } catch {
+    studio.notify('error', UNSOUND);
+  }
 }
 
 const STATUS: Record<Project['status'], string> = {
@@ -205,7 +209,7 @@ export function Toolbar() {
         </IconButton>
         {isCompact ? (
           <IconButton label="Import film" onClick={() => void importFilm()}>
-            <Icon name="UploadSimple" size={18} />
+            <Icon name="FilmStrip" size={18} />
           </IconButton>
         ) : (
           <Button className="button" onClick={() => void importFilm()}>

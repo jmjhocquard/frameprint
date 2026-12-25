@@ -28,20 +28,25 @@ export const MAX_PROJECT_BYTES = 200_000_000;
 /** A name that is not too long. The end that tells two projects apart is never cut off. */
 const nameOf = (base: string, end = '') => `${base.slice(0, MAX_NAME - end.length)}${end}`;
 
+/** Films that have been checked. They never change, and hold a lot. */
+const sound = new WeakSet<FilmScan>();
+/** Throws a `DocError` if something could be written but not opened again. */
+function check(doc: PosterDoc, film: FilmScan) {
+  readDoc(doc);
+  if (sound.has(film)) return;
+  readFilm(storedFilm(film), film.id);
+  sound.add(film);
+}
+
 /** A project as a file: the design and what was read of the film, but not the video. */
-export const projectFile = (name: string | null, doc: PosterDoc, film: FilmScan): Blob =>
-  new Blob(
-    [
-      JSON.stringify({
-        type: PROJECT_TYPE,
-        version: FILE_VERSION,
-        name: name && nameOf(name),
-        doc,
-        film: storedFilm(film),
-      }),
-    ],
-    { type: 'application/json' },
-  );
+export function projectFile(name: string | null, doc: PosterDoc, film: FilmScan): Blob {
+  check(doc, film);
+  const content = {
+    ...{ type: PROJECT_TYPE, version: FILE_VERSION },
+    ...{ name: name && nameOf(name), doc, film: storedFilm(film) },
+  };
+  return new Blob([JSON.stringify(content)], { type: 'application/json' });
+}
 
 export interface ProjectContent {
   name: string | null;
@@ -102,6 +107,9 @@ export function filmKey(film: FilmScan): string {
   return `${isDemo(film) ? 'demo' : film.id}~${film.frames.length}-${hash}`;
 }
 
+/** For a fault of ours. Without it, the project would be lost with the next visit. */
+export const UNSOUND = 'The last change cannot be stored. Undo it, and the project is kept again.';
+
 /** The poster on screen would be lost, because it could not be kept. */
 export class UnkeptError extends Error {}
 
@@ -121,8 +129,8 @@ export class Keeper {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private saving: Promise<boolean> = Promise.resolve(true);
   private writing: Promise<boolean> = Promise.resolve(true);
-  /** When the open project was last stored by this page, to notice changes from other tabs. */
-  private seen: number | null = null;
+  /** When this page last stored or opened each project, to notice changes from other tabs. */
+  private readonly seen = new Map<string, number>();
   /** The last small picture of the poster, and whether the poster has changed since. */
   private thumb = { id: '', url: '', isOld: false };
   private hasFailed = false;
@@ -133,6 +141,7 @@ export class Keeper {
   constructor(studio: Studio, draw: () => Promise<string>) {
     this.studio = studio;
     this.draw = draw;
+    studio.keep = () => this.save();
     studio.subscribe(() => this.plan());
   }
 
@@ -202,7 +211,9 @@ export class Keeper {
     if (!this.isAtRisk()) return true;
     if (film.expected !== null) return false;
     try {
-      const savedAt = Math.max(Date.now(), (this.seen ?? 0) + 1);
+      check(doc, film);
+      const seen = this.seen.get(project.id) ?? null;
+      const savedAt = Math.max(Date.now(), (seen ?? 0) + 1);
       const filmId = filmKey(film);
       const about = {
         ...{ title: doc.fields.title, film: film.name },
@@ -213,7 +224,7 @@ export class Keeper {
       const thumb = this.thumb.url;
       let entry: StoredProject = { id, name, createdAt, savedAt, filmId, doc, thumb, about };
       const kept = { ...storedFilm(film), id: filmId };
-      if ((await saveProject(entry, kept, this.seen)) === 'conflict') {
+      if ((await saveProject(entry, kept, seen)) === 'conflict') {
         // Another tab has worked on it. Neither version may be lost, so this one becomes a copy.
         const copy = {
           id: crypto.randomUUID(),
@@ -228,9 +239,9 @@ export class Keeper {
         }
       }
       this.hasFailed = false;
+      this.seen.set(entry.id, savedAt);
       const now = studio.getState();
       if (now.project.id !== entry.id) return false;
-      this.seen = savedAt;
       void writeSetting(LAST, entry.id);
       const isSame = now.project.name === entry.name && designOf(now).doc === doc;
       if (isSame && filmOf(now) === film) {
@@ -244,6 +255,7 @@ export class Keeper {
       if (studio.getState().project.id === project.id) studio.setProject({ status: 'failed' });
       // Said once. The state stays visible beside the name of the project.
       if (!this.hasFailed && error instanceof StorageError) studio.notify('error', error.message);
+      if (!this.hasFailed && error instanceof DocError) studio.notify('error', UNSOUND);
       this.hasFailed = true;
       return false;
     }
@@ -276,7 +288,7 @@ export class Keeper {
 
   private show({ entry, doc, film }: NonNullable<Awaited<ReturnType<Keeper['load']>>>) {
     const { id, name, createdAt, savedAt, thumb } = entry;
-    this.seen = savedAt;
+    this.seen.set(id, savedAt);
     this.thumb = { id, url: thumb, isOld: false };
     this.studio.open({ id, name, createdAt, status: 'saved' }, doc, film);
     void writeSetting(LAST, id);
@@ -311,7 +323,6 @@ export class Keeper {
   /** Puts the content of a project file on screen, as a project of its own. */
   async take({ name, doc, film }: ProjectContent, isForced = false): Promise<void> {
     await this.leave(isForced);
-    this.seen = null;
     const project: Project = {
       ...{ id: crypto.randomUUID(), name, createdAt: Date.now(), status: 'unsaved' },
     };
@@ -320,7 +331,6 @@ export class Keeper {
 
   async create(isForced = false): Promise<void> {
     await this.leave(isForced);
-    this.seen = null;
     await this.forgetLast();
     await this.studio.create();
   }
@@ -330,7 +340,6 @@ export class Keeper {
     await this.save();
     const { project, history } = this.studio.getState();
     const name = project.name ?? (history.present.state.doc.fields.title || 'Untitled');
-    this.seen = null;
     this.studio.setProject({
       ...{ id: crypto.randomUUID(), name: nameOf(name, ' copy'), createdAt: Date.now() },
       status: 'unsaved',

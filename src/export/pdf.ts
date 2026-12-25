@@ -178,7 +178,11 @@ function shading({ from, to, stops }: Exclude<Paint, string>): string {
  * Writes a scene as a PDF with one page. Shapes and letters stay shapes, photographs keep the JPEG
  * data they came with, and colors are plain RGB: this is not a certified format for prepress.
  */
-export async function sceneToPdf(scene: Scene, options: PdfOptions): Promise<Blob> {
+export async function sceneToPdf(
+  scene: Scene,
+  options: PdfOptions,
+  onProgress: (done: number) => void | Promise<void> = () => undefined,
+): Promise<Blob> {
   const { withMarks, isTransparent, drawText } = options;
   const objects = new Objects();
   const [width, height] = [options.width * 72, options.height * 72];
@@ -281,7 +285,8 @@ export async function sceneToPdf(scene: Scene, options: PdfOptions): Promise<Blo
   // Nothing may be printed beyond the bleed, where the crop marks are.
   page.push(pdfPath(boxPath(sheet)), 'W n');
   if (!isTransparent) page.push(`${channels(scene.paper)} rg`, pdfPath(boxPath(sheet)), 'f');
-  for (const layer of scene.layers) {
+  for (const [index, layer] of scene.layers.entries()) {
+    await onProgress(index / scene.layers.length);
     page.push('q');
     if (layer.rotation) {
       const [cx, cy] = center(layer.box);
