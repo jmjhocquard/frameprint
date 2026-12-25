@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Scene } from '../../src/core/scan.ts';
-import { sceneAt, sceneBeside, timeMarks } from '../../src/editor/ruler.ts';
+import { sceneAt, sceneBeside, spread, timeMarks } from '../../src/editor/ruler.ts';
 
 describe('times along the film', () => {
   it('are round, and as many as there is room for', () => {
@@ -46,5 +46,18 @@ describe('scenes around a moment', () => {
   it('has nowhere to go without scenes', () => {
     expect(sceneBeside([], [], 3, 1)).toBeNull();
     expect(sceneBeside([], [], 3, -1)).toBeNull();
+  });
+});
+
+describe('a few of many', () => {
+  it('go from the first to the last, each once', () => {
+    const items = Array.from({ length: 72 }, (_, i) => i);
+    expect(spread(items, 8)).toEqual([0, 10, 20, 30, 41, 51, 61, 71]);
+    expect(new Set(spread(items.slice(0, 9), 8)).size).toBe(8);
+  });
+  it('are all of them if there are not that many', () => {
+    expect(spread([1, 2, 3], 8)).toEqual([1, 2, 3]);
+    expect(spread([], 8)).toEqual([]);
+    expect(spread([1, 2, 3], 1)).toEqual([1]);
   });
 });

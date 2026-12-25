@@ -4,8 +4,7 @@ import { Popover } from '@base-ui/react/popover';
 import { type PointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { type Frame, frameHex } from '../core/film.ts';
 import { formatTime, parseTime } from '../core/sampling.ts';
-import { indexAt, type Mode, nearestIndex } from '../core/selection.ts';
-import { setIn } from '../doc/edit.ts';
+import { indexAt, nearestIndex } from '../core/selection.ts';
 import {
   freeNeighbor,
   moveSample,
@@ -15,6 +14,7 @@ import {
   swappedFrom,
   swapSample,
 } from '../editor/moments.ts';
+import { timeMarks } from '../editor/ruler.ts';
 import { MAX_FRAMES } from '../state/film.ts';
 import { canRead, docOf } from '../state/studio.ts';
 import { Icon } from '../ui/Icon.tsx';
@@ -28,22 +28,13 @@ import {
   usePoster,
   useStudio,
 } from './context.ts';
-import { NumberInput, Picker, Toggle } from './fields.tsx';
+import { AddByTime, editSelection, ModePicker, SceneSteps } from './FilmTools.tsx';
+import { NumberInput, Toggle } from './fields.tsx';
 import { hoverTime, useAtom } from './ui.ts';
 
-const MODES: readonly { value: Mode; label: string }[] = [
-  { value: 'even', label: 'Evenly in time' },
-  { value: 'scenes', label: 'Every scene' },
-  { value: 'change', label: 'Where it changes' },
-  { value: 'color', label: 'Most different colors' },
-  { value: 'manual', label: 'By hand' },
-];
 const MAX_ZOOM = 16;
 /** Moments that one press reads around the marked frame. */
 const CLOSER = 24;
-
-const edit = (label: string, change: Parameters<typeof setIn<'selection'>>[1], key?: string) =>
-  studio.edit(label, setIn('selection', change), key ?? null);
 
 /** Where a moment is on the film, for CSS. */
 const at = (time: number, duration: number) => `${((time / duration) * 100).toFixed(3)}%`;
@@ -89,18 +80,15 @@ export function Timeline() {
   return (
     <>
       <div className="film-bar">
-        <Picker
-          isBare
-          label="How frames are chosen"
-          value={selection.mode}
-          options={MODES}
+        <ModePicker
+          samples={samples}
           disabled={isReading}
           onChange={(mode) => {
             // By hand begins with what is there, instead of an empty poster.
             if (mode === 'manual') studio.pickByHand(samples.map(({ time }) => time));
             // What was picked by hand would otherwise all stay in the poster.
-            else if (selection.mode === 'manual') edit('Choose frames', { mode, included: [] });
-            else edit('Choose frames', { mode });
+            else if (selection.mode === 'manual') editSelection('Choose frames', { mode, included: [] });
+            else editSelection('Choose frames', { mode });
           }}
         />
         {selection.mode === 'manual' ? (
@@ -111,14 +99,14 @@ export function Timeline() {
               label="Frames"
               value={selection.count}
               {...{ min: 1, max: 240, step: 1 }}
-              onChange={(count) => edit('Number of frames', { count }, 'count')}
+              onChange={(count) => editSelection('Number of frames', { count }, 'count')}
             />
             {!isReading && samples.length < selection.count && (
               <span className="secondary number">{samples.length} found</span>
             )}
           </div>
         )}
-        <LeaveOut />
+        <LeaveOut used={used} />
         <OrderMenu samples={samples} />
         <Span />
         <div className="toolbar-group push">
@@ -168,15 +156,17 @@ function Strip({ zoom, used, index, isReading, frame }: StripProps) {
   const hovered = useAtom(hoverTime);
   const { frames, scenes, duration } = film;
   const view = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ width: 800, height: 60 });
+  /** The width of the strip, and the height of the pictures in it. */
+  const [size, setSize] = useState({ width: 800, height: 40 });
   const aspect = Math.max(0.8, frames[0]?.aspect ?? 16 / 9);
 
   useEffect(() => {
     const element = view.current;
     if (!element) return;
-    const observer = new ResizeObserver(() =>
-      setSize({ width: element.clientWidth, height: element.clientHeight }),
-    );
+    const observer = new ResizeObserver(() => {
+      const pictures = element.querySelector('.film-pictures');
+      setSize({ width: element.clientWidth, height: pictures?.clientHeight ?? 40 });
+    });
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
@@ -199,8 +189,13 @@ function Strip({ zoom, used, index, isReading, frame }: StripProps) {
     () => bandOf(frames, duration, (f) => frameHex(f, art.method)),
     [frames, duration, art.method],
   );
-  const pictureHeight = Math.max(20, size.height - 26);
+  const pictureHeight = Math.max(20, size.height);
   const slots = Math.max(1, Math.round((size.width * zoom) / (pictureHeight * aspect)));
+  const length = size.width * zoom;
+  // A label needs about 72 pixels, and half of one at the end of the film.
+  const labels = timeMarks(0, duration, Math.floor(length / 72)).filter(
+    (mark) => ((duration - mark) / duration) * length > 24,
+  );
   const timeAt = (event: PointerEvent) => {
     const { left, width } = event.currentTarget.getBoundingClientRect();
     return Math.min(1, Math.max(0, (event.clientX - left) / width)) * duration;
@@ -262,6 +257,13 @@ function Strip({ zoom, used, index, isReading, frame }: StripProps) {
             ))}
           {selection.excluded.map((t) => (
             <i key={`x${t}`} className="excluded" style={{ left: at(t, duration) }} />
+          ))}
+        </div>
+        <div className="film-times number" aria-hidden="true">
+          {labels.map((mark) => (
+            <span key={mark} style={{ left: at(mark, duration) }}>
+              {formatTime(mark).replace(/\.0$/, '')}
+            </span>
           ))}
         </div>
         {scenes.slice(1).map(({ start }) => (
@@ -335,10 +337,10 @@ function setLimit(side: 'from' | 'to', time: number, duration: number) {
   const label = side === 'from' ? 'Start of the part' : 'End of the part';
   if (side === 'from') {
     const next = Math.min(time, (to ?? duration) - least);
-    edit(label, { from: next <= least / 4 ? null : Number(next.toFixed(3)) }, 'from');
+    editSelection(label, { from: next <= least / 4 ? null : Number(next.toFixed(3)) }, 'from');
   } else {
     const next = Math.max(time, (from ?? 0) + least);
-    edit(label, { to: next >= duration - least / 4 ? null : Number(next.toFixed(3)) }, 'to');
+    editSelection(label, { to: next >= duration - least / 4 ? null : Number(next.toFixed(3)) }, 'to');
   }
 }
 
@@ -393,7 +395,7 @@ function Span() {
           className="reset"
           aria-label="Use the whole film"
           title="Use the whole film"
-          onClick={() => edit('Whole film', { from: null, to: null })}
+          onClick={() => editSelection('Whole film', { from: null, to: null })}
         >
           <Icon name="ArrowCounterClockwise" size={12} />
         </Button>
@@ -402,13 +404,20 @@ function Span() {
   );
 }
 
-function LeaveOut() {
+function LeaveOut({ used }: { used: ReadonlySet<number> }) {
   const film = useFilm();
   const { mode, skipDark, skipFlat, skipRepeats, excluded } = useDoc().selection;
   if (mode === 'manual') return null;
   const count = [skipDark, skipFlat, skipRepeats].filter(Boolean).length;
-  const many = (pick: (trait: (typeof film.traits)[number]) => boolean) =>
-    `${film.traits.filter(pick).length} of ${film.frames.length} moments`;
+  const many = (pick: (trait: (typeof film.traits)[number]) => boolean) => {
+    const found = film.frames.filter((_, i) => {
+      const trait = film.traits[i];
+      return trait !== undefined && pick(trait);
+    });
+    const shown = found.filter(({ time }) => used.has(time)).length;
+    const all = `${found.length} of ${film.frames.length} moments`;
+    return shown > 0 ? `${all}, ${shown} in the poster` : all;
+  };
   return (
     <Popover.Root>
       <Popover.Trigger className="button quiet">
@@ -422,24 +431,24 @@ function LeaveOut() {
               label="Dark frames"
               note={many(({ dark }) => dark)}
               value={skipDark}
-              onChange={(on) => edit('Dark frames', { skipDark: on })}
+              onChange={(on) => editSelection('Dark frames', { skipDark: on })}
             />
             <Toggle
               label="Even tones, such as fades"
               note={many(({ flat }) => flat)}
               value={skipFlat}
-              onChange={(on) => edit('Even tones', { skipFlat: on })}
+              onChange={(on) => editSelection('Even tones', { skipFlat: on })}
             />
             <Toggle
               label="Frames like the one before"
               note={many(({ repeat }) => repeat)}
               value={skipRepeats}
-              onChange={(on) => edit('Repeated frames', { skipRepeats: on })}
+              onChange={(on) => editSelection('Repeated frames', { skipRepeats: on })}
             />
             {excluded.length > 0 && (
               <Button
                 className="button"
-                onClick={() => edit('Bring frames back', { excluded: [] })}
+                onClick={() => editSelection('Bring frames back', { excluded: [] })}
               >
                 Bring back {excluded.length} left out by hand
               </Button>
@@ -457,7 +466,7 @@ let shuffles = 0;
 function OrderMenu({ samples }: { samples: readonly Frame[] }) {
   const { selection, art } = useDoc();
   const choose = (order: Order) =>
-    edit('Order of frames', { order: orderSamples(samples, order, art.method, ++shuffles) });
+    editSelection('Order of frames', { order: orderSamples(samples, order, art.method, ++shuffles) });
   return (
     <Menu.Root>
       <Menu.Trigger className="button quiet">
@@ -503,11 +512,11 @@ function MomentBar(props: {
   );
   const swap = (shown: number | null | undefined) => {
     if (shown == null) return;
-    edit('Swap frame', swapSample(selection, time, shown));
+    editSelection('Swap frame', swapSample(selection, time, shown));
     studio.mark(shown);
   };
   const original = swappedFrom(selection, time);
-  const move = (step: -1 | 1) => edit('Move frame', { order: moveSample(samples, time, step) });
+  const move = (step: -1 | 1) => editSelection('Move frame', { order: moveSample(samples, time, step) });
   // The part around the marked frame, about a tenth of the film but not less than two seconds.
   const reach = Math.max(1, film.duration / 20);
   const readCloser = () =>
@@ -523,6 +532,7 @@ function MomentBar(props: {
   return (
     <fieldset className="moment-bar" aria-label="Frame actions">
       {children}
+      <SceneSteps time={time} disabled={isReading} />
       <div className="moment-actions">
         {isUsed ? (
           <Button className="button quiet" onClick={() => studio.setMoment(time, 'never')}>
@@ -583,9 +593,12 @@ function MomentBar(props: {
             </IconButton>
           </>
         )}
+        <div className="toolbar-group push">
+          <AddByTime disabled={isReading} />
+        </div>
         {canReadMore && (
           <Button
-            className="button quiet push"
+            className="button quiet"
             disabled={isReading || film.frames.length + CLOSER > MAX_FRAMES}
             onClick={() => void readCloser()}
           >

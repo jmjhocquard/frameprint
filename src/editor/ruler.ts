@@ -43,3 +43,12 @@ export function sceneBeside(
   if (step < 0 && start !== undefined && time > start + 0.002) return start;
   return firstOf(scenes[here + step]) ?? null;
 }
+
+/** At most `count` of the items, evenly from the first to the last. */
+export function spread<T>(items: readonly T[], count: number): T[] {
+  if (items.length <= count) return [...items];
+  if (count < 2) return items.slice(0, Math.max(0, count));
+  return Array.from({ length: count }, (_, i) => {
+    return items[Math.round((i * (items.length - 1)) / (count - 1))] as T;
+  });
+}
