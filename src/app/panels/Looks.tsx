@@ -17,8 +17,8 @@ import { download, fileName } from '../../state/exports.ts';
 import { erase, readAll, write } from '../../state/storage.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { studio, useDoc } from '../context.ts';
-import { chooseFile, openFile, storePresets } from '../files.ts';
 import { Section, TextInput } from '../fields.tsx';
+import { chooseFile, openFile, storePresets } from '../files.ts';
 import { Thumb } from '../Thumb.tsx';
 import { atom, presetsChanged, useAtom } from '../ui.ts';
 
@@ -70,7 +70,9 @@ function LookButton({ preset, base }: { preset: Preset; base: PosterDoc }) {
   return (
     <Button
       className="look"
-      onClick={() => studio.edit(`Look ${preset.name}`, (doc) => applyParts(doc, preset.parts, parts))}
+      onClick={() =>
+        studio.edit(`Look ${preset.name}`, (doc) => applyParts(doc, preset.parts, parts))
+      }
     >
       <Thumb doc={shown} />
       <span className="look-name">{preset.name}</span>

@@ -44,7 +44,8 @@ function Entry(props: { entry: ProjectEntry; onChange: () => Promise<void> }) {
         <span className="project-words">
           <span className="project-title">{label}</span>
           <span className="secondary">
-            {entry.about.film ?? 'Demo film'}, {isOpen ? 'open now' : dateText.format(entry.savedAt)}
+            {entry.about.film ?? 'Demo film'},{' '}
+            {isOpen ? 'open now' : dateText.format(entry.savedAt)}
           </span>
         </span>
       </Button>
@@ -65,10 +66,7 @@ function Entry(props: { entry: ProjectEntry; onChange: () => Promise<void> }) {
       ) : isDeleting ? (
         <div className="row">
           <span>Delete for good?</span>
-          <Button
-            className="button danger"
-            onClick={() => void run(() => keeper.remove(entry.id))}
-          >
+          <Button className="button danger" onClick={() => void run(() => keeper.remove(entry.id))}>
             Delete
           </Button>
           <Button className="button" onClick={() => setDeleting(false)}>

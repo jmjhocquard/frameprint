@@ -2,9 +2,9 @@ import { Button } from '@base-ui/react/button';
 import { Menu } from '@base-ui/react/menu';
 import { useRef, useState } from 'react';
 import { download, fileName } from '../state/exports.ts';
+import { redoLabel, undoLabel } from '../state/history.ts';
 import { projectFile } from '../state/projects.ts';
 import { docOf, filmOf, type Project } from '../state/studio.ts';
-import { redoLabel, undoLabel } from '../state/history.ts';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { COMPACT, useMedia } from '../ui/useMedia.ts';
@@ -185,7 +185,12 @@ export function Toolbar() {
         </IconButton>
       </div>
       <div className="toolbar-group actions">
-        <IconButton data-preview label="Show the poster alone" shortcut="P" onClick={() => isPreview.set(true)}>
+        <IconButton
+          data-preview
+          label="Show the poster alone"
+          shortcut="P"
+          onClick={() => isPreview.set(true)}
+        >
           <Icon name="CornersOut" size={18} />
         </IconButton>
         {isCompact ? (

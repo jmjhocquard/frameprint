@@ -75,7 +75,9 @@ export function editField(field: string) {
   openPanel.set('words');
   isPreview.set(false);
   requestAnimationFrame(() => {
-    const input = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-field="${CSS.escape(field)}"]`);
+    const input = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+      `[data-field="${CSS.escape(field)}"]`,
+    );
     input?.focus();
     input?.select();
   });

@@ -42,9 +42,7 @@ function mounted(studio: Studio, box: Box, draw: (box: Box) => Node): Node[] {
   const inside = Math.max(0, radius - border);
   const nodes: Node[] = [];
   if (border > 0) nodes.push({ kind: 'path', d: rounded(box, radius), fill: studio.ink });
-  nodes.push(
-    inside > 0 ? { kind: 'clip', d: rounded(inner, inside), nodes: [picture] } : picture,
-  );
+  nodes.push(inside > 0 ? { kind: 'clip', d: rounded(inner, inside), nodes: [picture] } : picture);
   return nodes;
 }
 
@@ -126,8 +124,7 @@ const contact: Composition = {
         );
     const nodes = boxes.flatMap((box, i): Node[] => {
       const frame = samples[i] as Frame;
-      const show = (place: Box) =>
-        mounted(studio, place, (inner) => studio.picture(frame, inner));
+      const show = (place: Box) => mounted(studio, place, (inner) => studio.picture(frame, inner));
       if (!label) return show(box);
       const picture = { ...box, h: box.h - label * 1.5 };
       const y = box.y + box.h - label * 0.3;

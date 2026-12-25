@@ -19,9 +19,9 @@ import {
   patch,
   reorder,
   resetPlaces,
+  type Shift,
   setElement,
   setStyle,
-  type Shift,
   turnSheet,
 } from '../doc/edit.ts';
 import {
@@ -40,14 +40,7 @@ import { isDemo } from '../state/film.ts';
 import { canRead, fileOf, selectedElements } from '../state/studio.ts';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
-import {
-  markedFrame,
-  studio,
-  useDoc,
-  useFilm,
-  usePoster,
-  useStudio,
-} from './context.ts';
+import { markedFrame, studio, useDoc, useFilm, usePoster, useStudio } from './context.ts';
 import {
   ColorField,
   copyText,
@@ -247,7 +240,10 @@ function TextSettings({ element }: { element: TextElement }) {
           options={ALIGNS}
           onChange={(next) => change('Alignment', { align: next })}
         />
-        <InkField value={full.color} onChange={(color, key) => change('Text color', { color }, key)} />
+        <InkField
+          value={full.color}
+          onChange={(color, key) => change('Text color', { color }, key)}
+        />
         {element.place && (
           <>
             <Segments
@@ -417,7 +413,11 @@ function PlaceSection({ elements }: { elements: readonly Element[] }) {
           {placed.length > 1 ? 'Line up with each other' : 'Line up with the sheet'}
         </legend>
         {EDGES.map(([edge, label, icon]) => (
-          <IconButton key={edge} label={label} onClick={() => movePlaces('Align', align(placed, edge))}>
+          <IconButton
+            key={edge}
+            label={label}
+            onClick={() => movePlaces('Align', align(placed, edge))}
+          >
             <Icon name={icon} size={16} />
           </IconButton>
         ))}

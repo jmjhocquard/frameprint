@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, fixture, REEL, test, TOLERANCE } from './support.ts';
+import { expect, fixture, REEL, TOLERANCE, test } from './support.ts';
 
 /** The new studio beside the old workspace. Every test waits for the page to say it is idle. */
 const idle = (page: Page) =>
@@ -44,7 +44,10 @@ test.describe('type in the production build', () => {
     // One with several axes, one whose name is reserved, and one with a single weight.
     for (const name of ['Fraunces', 'Bluu Next', 'Anton']) {
       await page.getByRole('combobox', { name: 'Font' }).first().click();
-      await page.getByRole('combobox', { name: 'Search fonts' }).or(page.getByLabel('Search fonts')).fill(name);
+      await page
+        .getByRole('combobox', { name: 'Search fonts' })
+        .or(page.getByLabel('Search fonts'))
+        .fill(name);
       await page.getByRole('option', { name }).first().click();
       await idle(page);
       await expect.poll(async () => seen.has(await outline(page, 'title'))).toBe(false);
@@ -168,7 +171,9 @@ test.describe('working on a poster', () => {
       await marked.fill(String(Math.round(((second + 0.5) / 6) * last)));
       const found = await colorOf();
       for (const [i, value] of color.entries()) {
-        expect(Math.abs((found[i] as number) - value), `second ${second}`).toBeLessThanOrEqual(TOLERANCE);
+        expect(Math.abs((found[i] as number) - value), `second ${second}`).toBeLessThanOrEqual(
+          TOLERANCE,
+        );
       }
     }
     await page.keyboard.press('Control+z');
@@ -211,7 +216,10 @@ test('has no accessibility problems a tool can find @mobile', async ({ page }) =
     const tab = page.getByRole('tab', { name, exact: true });
     if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
     const { violations } = await new AxeBuilder({ page }).analyze();
-    expect(violations.map(({ id, nodes }) => [id, nodes[0]?.html]), name).toEqual([]);
+    expect(
+      violations.map(({ id, nodes }) => [id, nodes[0]?.html]),
+      name,
+    ).toEqual([]);
   }
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   expect(wide).toBeLessThanOrEqual(0);

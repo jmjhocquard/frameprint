@@ -264,7 +264,16 @@ describe('moments', () => {
   });
 
   it('are left out together with the frame that they were swapped for', () => {
-    studio.edit('Swap', setIn('selection', { replaced: [[5, 6], [20, 21]], included: [5] }));
+    studio.edit(
+      'Swap',
+      setIn('selection', {
+        replaced: [
+          [5, 6],
+          [20, 21],
+        ],
+        included: [5],
+      }),
+    );
     studio.useMoment(6, 'never');
     expect(selection()).toMatchObject({ included: [], excluded: [5, 6], replaced: [[20, 21]] });
   });

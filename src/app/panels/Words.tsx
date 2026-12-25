@@ -1,3 +1,4 @@
+import { Button } from '@base-ui/react/button';
 import type { Field, TextElement } from '../../doc/document.ts';
 import { FIELDS } from '../../doc/document.ts';
 import { setElement, setField } from '../../doc/edit.ts';
@@ -7,7 +8,6 @@ import { IconButton } from '../../ui/IconButton.tsx';
 import { studio, useDoc } from '../context.ts';
 import { Section, TextInput } from '../fields.tsx';
 import { FIELD_NAMES } from '../names.ts';
-import { Button } from '@base-ui/react/button';
 import { add } from '../shortcuts.ts';
 
 const HINTS: Partial<Record<Field, string>> = {
@@ -22,7 +22,10 @@ function Eye({ element, name }: { element: TextElement; name: string }) {
     <IconButton
       label={visible ? `Hide ${name.toLowerCase()}` : `Show ${name.toLowerCase()}`}
       onClick={() =>
-        studio.edit(visible ? `Hide ${name}` : `Show ${name}`, setElement(id, { visible: !visible }))
+        studio.edit(
+          visible ? `Hide ${name}` : `Show ${name}`,
+          setElement(id, { visible: !visible }),
+        )
       }
     >
       <Icon name={visible ? 'Eye' : 'EyeSlash'} size={16} />
@@ -75,7 +78,10 @@ export function WordsPanel() {
         )}
       </div>
       <Section title="More text">
-        <Button className="button" onClick={() => add({ kind: 'text', text: 'New text' }, 'Add text')}>
+        <Button
+          className="button"
+          onClick={() => add({ kind: 'text', text: 'New text' }, 'Add text')}
+        >
           <Icon name="Plus" size={14} /> Add text
         </Button>
       </Section>

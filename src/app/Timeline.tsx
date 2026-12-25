@@ -12,8 +12,8 @@ import {
   ORDERS,
   type Order,
   orderSamples,
-  swapSample,
   swappedFrom,
+  swapSample,
 } from '../editor/moments.ts';
 import { MAX_FRAMES } from '../state/film.ts';
 import { canRead, docOf } from '../state/studio.ts';
@@ -267,7 +267,9 @@ function Strip({ zoom, used, index, isReading, frame }: StripProps) {
         {scenes.slice(1).map(({ start }) => (
           <i key={start} className="film-cut" style={{ left: at(start, duration) }} />
         ))}
-        {from !== null && <div className="film-out" style={{ left: 0, width: at(from, duration) }} />}
+        {from !== null && (
+          <div className="film-out" style={{ left: 0, width: at(from, duration) }} />
+        )}
         {to !== null && <div className="film-out" style={{ left: at(to, duration), right: 0 }} />}
         {hovered !== null && hovered !== time && (
           <div className="gate hovered" style={{ left: at(hovered, duration) }} />
@@ -505,8 +507,7 @@ function MomentBar(props: {
     studio.mark(shown);
   };
   const original = swappedFrom(selection, time);
-  const move = (step: -1 | 1) =>
-    edit('Move frame', { order: moveSample(samples, time, step) });
+  const move = (step: -1 | 1) => edit('Move frame', { order: moveSample(samples, time, step) });
   // The part around the marked frame, about a tenth of the film but not less than two seconds.
   const reach = Math.max(1, film.duration / 20);
   const readCloser = () =>

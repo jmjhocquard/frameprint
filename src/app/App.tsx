@@ -12,8 +12,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { filmOf } from '../state/studio.ts';
 import { readSetting } from '../state/storage.ts';
+import { filmOf } from '../state/studio.ts';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { roomLight } from '../ui/room.ts';
@@ -39,9 +39,9 @@ import { LooksPanel } from './panels/Looks.tsx';
 import { TypePanel } from './panels/Type.tsx';
 import { WordsPanel } from './panels/Words.tsx';
 import { Stage } from './Stage.tsx';
-import { saveProjectFile, Toolbar } from './Toolbar.tsx';
-import { Timeline } from './Timeline.tsx';
 import { shortcutFor } from './shortcuts.ts';
+import { Timeline } from './Timeline.tsx';
+import { saveProjectFile, Toolbar } from './Toolbar.tsx';
 import {
   dialog,
   isPreview,

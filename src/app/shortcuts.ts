@@ -69,7 +69,11 @@ export function duplicateSelected() {
 export function removeSelected() {
   const { selected } = studio.getState();
   studio.edit('Remove', removeElements(selected));
-  studio.select(selected.filter((id) => docOf(studio.getState()).elements.some((e) => e.id === id && e.visible)));
+  studio.select(
+    selected.filter((id) =>
+      docOf(studio.getState()).elements.some((e) => e.id === id && e.visible),
+    ),
+  );
 }
 export function add(what: Parameters<typeof addElement>[1], label: string) {
   let id = '';
@@ -86,7 +90,8 @@ export const markedTime = () => {
   return marked ?? frames[Math.floor(frames.length / 2)]?.time ?? 0;
 };
 
-const TYPING = 'textarea, select, [contenteditable], input:not([type=range], [type=checkbox], [type=radio])';
+const TYPING =
+  'textarea, select, [contenteditable], input:not([type=range], [type=checkbox], [type=radio])';
 /** Controls that need the arrow keys for themselves. */
 const ARROWS =
   'input, [role=slider], [role=radio], [role=tab], [role=menu], [role=menuitem], [role=listbox], [role=combobox], [role=toolbar], .strip';

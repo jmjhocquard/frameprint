@@ -23,10 +23,9 @@ export function Thumb({ doc, side = 132 }: { doc: PosterDoc; side?: number }) {
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => entry?.isIntersecting && setSeen(true),
-      { rootMargin: '120px' },
-    );
+    const observer = new IntersectionObserver(([entry]) => entry?.isIntersecting && setSeen(true), {
+      rootMargin: '120px',
+    });
     observer.observe(element);
     return () => observer.disconnect();
   }, []);

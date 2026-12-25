@@ -15,10 +15,7 @@ const change = (label: string, layout: Partial<Layout>, key?: string) =>
 
 function SchemeOption({ scheme, base }: { scheme: Scheme; base: PosterDoc }) {
   const { id, label, note } = scheme;
-  const shown = useMemo(
-    () => ({ ...base, layout: { ...base.layout, scheme: id } }),
-    [base, id],
-  );
+  const shown = useMemo(() => ({ ...base, layout: { ...base.layout, scheme: id } }), [base, id]);
   return (
     <Radio.Root value={id} className="art-option" title={note}>
       <Thumb doc={shown} side={96} />
@@ -35,10 +32,7 @@ export function LayoutPanel() {
     (e) => e.place && (e.kind === 'art' || (e.kind === 'text' && e.source !== 'free')),
   );
   // The layouts show themselves, so nothing that was moved by hand stands in their way.
-  const base = useMemo(
-    () => resetPlaces(doc.elements.map(({ id }) => id))(doc),
-    [doc],
-  );
+  const base = useMemo(() => resetPlaces(doc.elements.map(({ id }) => id))(doc), [doc]);
   return (
     <>
       <RadioGroup
@@ -57,9 +51,7 @@ export function LayoutPanel() {
           and will not follow the layout.{' '}
           <Button
             className="link"
-            onClick={() =>
-              studio.edit('Reset places', resetPlaces(moved.map(({ id }) => id)))
-            }
+            onClick={() => studio.edit('Reset places', resetPlaces(moved.map(({ id }) => id)))}
           >
             Put them back
           </Button>

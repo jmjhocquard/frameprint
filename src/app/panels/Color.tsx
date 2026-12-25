@@ -41,11 +41,7 @@ function fix(fixed: PaletteSettings['fixed'], at: number, hex: string | null) {
   return next;
 }
 
-function PaletteEntry(props: {
-  color: PaletteColor;
-  at: number;
-  colors: readonly PaletteColor[];
-}) {
+function PaletteEntry(props: { color: PaletteColor; at: number; colors: readonly PaletteColor[] }) {
   const { color, at, colors } = props;
   const { palette } = useDoc();
   const { hex, share, isFixed } = color;
@@ -63,7 +59,12 @@ function PaletteEntry(props: {
           <span className="number">{hex.toUpperCase()}</span>
         </Popover.Trigger>
         <Popover.Portal>
-          <Popover.Positioner className="positioner" side="right" sideOffset={8} collisionPadding={8}>
+          <Popover.Positioner
+            className="positioner"
+            side="right"
+            sideOffset={8}
+            collisionPadding={8}
+          >
             <Popover.Popup className="popover" aria-label={`Color ${at + 1}`}>
               <ColorPad
                 value={hex}
@@ -156,10 +157,7 @@ export function ColorPanel() {
           value={palette.order}
           options={ORDERS}
           onChange={(order) =>
-            edit(
-              'Order of colors',
-              order === 'custom' ? { order, fixed: film } : { order },
-            )
+            edit('Order of colors', order === 'custom' ? { order, fixed: film } : { order })
           }
         />
       </Section>
@@ -173,7 +171,13 @@ export function ColorPanel() {
           }
         >
           {PAPERS.map(([value, label]) => (
-            <Radio.Root key={value} value={value} className="paper-option" aria-label={label} title={label}>
+            <Radio.Root
+              key={value}
+              value={value}
+              className="paper-option"
+              aria-label={label}
+              title={label}
+            >
               <span className="chip" style={{ background: paperHex(value, frames) }} />
             </Radio.Root>
           ))}

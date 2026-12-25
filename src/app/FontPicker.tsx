@@ -90,7 +90,9 @@ export function FontPicker(props: {
                   aria-label="Search fonts"
                   placeholder="A name, or a word such as condensed"
                 />
-                <Select.Empty className="secondary font-empty">No font fits these words.</Select.Empty>
+                <Select.Empty className="secondary font-empty">
+                  No font fits these words.
+                </Select.Empty>
                 <Select.List className="font-list">
                   {groups.map((group) => (
                     <Select.Group key={group.kind}>

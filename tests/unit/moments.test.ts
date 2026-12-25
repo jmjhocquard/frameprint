@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { Rgb } from '../../src/core/color.ts';
 import { drawSample, type Frame } from '../../src/core/film.ts';
 import { DEFAULT_SELECTION } from '../../src/core/selection.ts';
-import { freeNeighbor, moveSample, orderSamples, swapSample, swappedFrom } from '../../src/editor/moments.ts';
+import {
+  freeNeighbor,
+  moveSample,
+  orderSamples,
+  swappedFrom,
+  swapSample,
+} from '../../src/editor/moments.ts';
 
 const base = drawSample(1, () => '');
 const frame = (time: number, vivid: Rgb): Frame => ({ ...base, time, vivid });
@@ -58,7 +64,9 @@ describe('ordering samples', () => {
     const once = orderSamples(reel, 'shuffle', 'vivid', 3) as number[];
     expect(orderSamples(reel, 'shuffle', 'vivid', 3)).toEqual(once);
     expect(once.toSorted((a, b) => a - b)).toEqual([1, 2, 3, 4, 5]);
-    const many = Array.from({ length: 6 }, (_, seed) => orderSamples(reel, 'shuffle', 'vivid', seed));
+    const many = Array.from({ length: 6 }, (_, seed) =>
+      orderSamples(reel, 'shuffle', 'vivid', seed),
+    );
     expect(new Set(many.map(String)).size).toBeGreaterThan(3);
   });
   it('moves one sample a step, but not over the ends', () => {

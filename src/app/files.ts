@@ -73,8 +73,7 @@ async function openJson(file: File): Promise<void> {
         const text = count === 1 ? `Added the preset ${only?.name}.` : `Added ${count} presets.`;
         studio.notify('info', text, {
           label: 'Use it',
-          run: () =>
-            only && studio.edit('Apply preset', (doc) => applyParts(doc, only.parts)),
+          run: () => only && studio.edit('Apply preset', (doc) => applyParts(doc, only.parts)),
         });
       }
       return;

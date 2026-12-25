@@ -94,9 +94,7 @@ export function LayersPanel() {
               <Button
                 className="layer-name"
                 aria-pressed={selected.includes(id)}
-                onClick={(event) =>
-                  choose(id, event.shiftKey || event.ctrlKey || event.metaKey)
-                }
+                onClick={(event) => choose(id, event.shiftKey || event.ctrlKey || event.metaKey)}
               >
                 <Icon name={iconOf(element)} size={16} />
                 <span>{name}</span>

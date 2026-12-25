@@ -507,8 +507,7 @@ export class Studio {
       const times = [time, ...swaps.map(([chosen]) => chosen)];
       const without = (all: readonly number[]) =>
         all.filter((t) => !times.some((own) => isSame(own, t)));
-      const joined = (all: readonly number[]) =>
-        [...without(all), ...times].sort((a, b) => a - b);
+      const joined = (all: readonly number[]) => [...without(all), ...times].sort((a, b) => a - b);
       return setIn('selection', {
         included: use === 'always' ? joined(included) : without(included),
         excluded: use === 'never' ? joined(excluded) : without(excluded),
