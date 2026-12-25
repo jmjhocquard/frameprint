@@ -1,4 +1,6 @@
 import { readFile } from 'node:fs/promises';
+import { basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { allow, expect, fixture, REEL, TOLERANCE, test } from './support.ts';
@@ -114,10 +116,12 @@ test.describe('files', () => {
         await expect(dialog.getByText('1969 × 2756 px')).toBeVisible();
       }
       const problem = dialog.getByRole('alert');
-      const pending = Promise.race([
-        page.waitForEvent('download'),
-        problem.waitFor({ timeout: 30_000 }).then(() => null),
-      ]);
+      // Firefox saves a WebP and then shows it in a tab, which takes the place of the event.
+      const saved =
+        browserName === 'firefox' && kind === 'WebP'
+          ? page.context().waitForEvent('page', (tab) => tab.url().startsWith('file:'))
+          : page.waitForEvent('download');
+      const pending = Promise.race([saved, problem.waitFor({ timeout: 30_000 }).then(() => null)]);
       await dialog.getByRole('button', { name: `Save ${kind}` }).click();
       const file = await pending;
       if (!file) {
@@ -126,8 +130,12 @@ test.describe('files', () => {
         await expect(problem).toContainText("can't write WebP");
         return;
       }
-      const bytes = await readFile(await file.path());
-      await expect(dialog.getByText(/^Saved /)).toBeVisible();
+      const path = 'path' in file ? await file.path() : fileURLToPath(file.url());
+      const name = 'path' in file ? file.suggestedFilename() : basename(path);
+      expect(name).toBe(`Low Light Ferry.${kind === 'JPEG' ? 'jpg' : kind.toLowerCase()}`);
+      const bytes = await readFile(path);
+      // Playwright takes that tab for a navigation that never ends, so the text is read directly.
+      await expect.poll(() => dialog.innerText()).toContain(`Saved ${name}`);
       const start = bytes.subarray(0, 16).toString('latin1');
       if (kind === 'PNG') {
         expect(start).toContain('PNG');
@@ -155,37 +163,57 @@ test.describe('files', () => {
     const pending = page.waitForEvent('download');
     await dialog.getByRole('button', { name: 'Save PNG' }).click();
     const png = await readFile(await (await pending).path());
-    // The browser draws the poster in the page once more, and both are compared cell by cell.
+    // The browser draws the poster in the page once more, and both are compared at full size. Browsers
+    // shrink pictures and drawings each in their own way, so nothing is scaled before it is read.
     const apart = await page.evaluate(async (data) => {
-      const size = [100, 140] as const;
+      const [width, height] = [1417, 1984];
       const pixels = async (href: string) => {
         const image = new Image();
         image.src = href;
         await image.decode();
-        const canvas = document.createElement('canvas');
-        [canvas.width, canvas.height] = size;
-        const context = canvas.getContext('2d') as CanvasRenderingContext2D;
-        context.imageSmoothingQuality = 'high';
-        context.drawImage(image, 0, 0, ...size);
-        return context.getImageData(0, 0, ...size).data;
+        const canvas = Object.assign(document.createElement('canvas'), { width, height });
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        if (!context) throw new Error('No canvas');
+        context.drawImage(image, 0, 0, width, height);
+        return { data: context.getImageData(0, 0, width, height).data, of: image.naturalWidth };
       };
       const svg = document.querySelector('.poster') as SVGSVGElement;
       const copy = svg.cloneNode(true) as SVGSVGElement;
       copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-      copy.setAttribute('width', '1417');
-      copy.setAttribute('height', '1984');
+      copy.setAttribute('width', String(width));
+      copy.setAttribute('height', String(height));
       const source = new XMLSerializer().serializeToString(copy);
       const [file, screen] = await Promise.all([
         pixels(`data:image/png;base64,${data}`),
         pixels(`data:image/svg+xml,${encodeURIComponent(source)}`),
       ]);
-      let sum = 0;
-      for (let i = 0; i < file.length; i++) {
-        sum += Math.abs((file[i] as number) - (screen[i] as number));
+      const [a, b] = [file.data, screen.data];
+      const around = [-8, 8, -8 * width, 8 * width];
+      const colors = new Set<string>();
+      let [sum, flat, worst] = [0, 0, 0];
+      for (let i = 0; i < a.length; i++) sum += Math.abs((a[i] as number) - (b[i] as number));
+      for (let y = 2; y < height - 2; y += 4) {
+        for (let x = 2; x < width - 2; x += 4) {
+          const at = (y * width + x) * 4;
+          // Away from every edge, only the color itself can differ.
+          const isFlat = [a, b].every((of) =>
+            around.every((next) => [0, 1, 2].every((c) => of[at + next + c] === of[at + c])),
+          );
+          if (!isFlat) continue;
+          flat++;
+          colors.add([a[at], a[at + 1], a[at + 2]].join());
+          for (let c = 0; c < 3; c++) {
+            worst = Math.max(worst, Math.abs((a[at + c] as number) - (b[at + c] as number)));
+          }
+        }
       }
-      return sum / file.length;
+      return { of: file.of, mean: sum / a.length, flat, worst, colors: colors.size };
     }, png.toString('base64'));
-    expect(apart).toBeLessThan(2);
+    expect(apart.of).toBe(1417);
+    expect(apart.flat).toBeGreaterThan(50_000);
+    expect(apart.colors).toBeGreaterThan(5);
+    expect(apart.worst).toBeLessThanOrEqual(1);
+    expect(apart.mean).toBeLessThan(0.2);
   });
 });
 
