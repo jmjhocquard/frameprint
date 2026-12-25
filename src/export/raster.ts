@@ -1,7 +1,7 @@
 import type { Node, Scene } from '../poster/scene.ts';
 import { LIVE_FONTS } from '../poster/svg.ts';
-import { bytesOf } from './bytes.ts';
-import { type Context, hrefsOf, type Pictures, paintScene, type Tile } from './canvas.ts';
+import { bytesOf, jpegInfo } from './bytes.ts';
+import { type Context, type Picture, paintScene, picturesOf, type Tile } from './canvas.ts';
 import type { Coverage } from './pdf.ts';
 import { PngWriter, withDensity } from './png.ts';
 
@@ -17,6 +17,9 @@ export interface RasterSpec {
   /** For JPEG and WebP, 0 to 1. */
   quality: number;
 }
+/** An export that cannot be made, with the reason in words for the user. */
+export class ExportError extends Error {}
+
 export type OnProgress = (done: number) => void;
 
 /** Rows drawn at a time: enough to be fast, little enough to fit in every browser. */
@@ -30,15 +33,31 @@ export const fitsCanvas = (width: number, height: number) =>
 function makeContext(width: number, height: number): Context {
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context) throw new Error('This browser gave no canvas for the export.');
+  if (!context) throw new ExportError('This browser gave no canvas for the export.');
   return context;
 }
 
-export async function loadPictures(scene: Scene): Promise<Pictures> {
-  const pictures = new Map<string, ImageBitmap>();
-  for (const href of hrefsOf(scene)) {
-    const blob = new Blob([bytesOf(href) as BlobPart], { type: 'image/jpeg' });
-    pictures.set(href, await createImageBitmap(blob));
+/**
+ * Decodes the pictures of a scene, and keeps only the part of each that is seen. Seventy frames of
+ * a large film would not fit into memory whole.
+ */
+export async function loadPictures(scene: Scene): Promise<Map<string, Picture>> {
+  const pictures = new Map<string, Picture>();
+  for (const [href, seen] of picturesOf(scene)) {
+    const bytes = bytesOf(href);
+    const { width, height } = jpegInfo(bytes);
+    // A pixel more on every side, for smoothing at the edges.
+    const [left, top] = [
+      Math.max(0, Math.floor(seen.x * width) - 1),
+      Math.max(0, Math.floor(seen.y * height) - 1),
+    ];
+    const right = Math.min(width, Math.ceil((seen.x + seen.w) * width) + 1);
+    const bottom = Math.min(height, Math.ceil((seen.y + seen.h) * height) + 1);
+    const image = await createImageBitmap(
+      new Blob([bytes as BlobPart], { type: 'image/jpeg' }),
+      ...([left, top, right - left, bottom - top] as const),
+    );
+    pictures.set(href, { image, left, top, width, height });
   }
   return pictures;
 }
@@ -50,21 +69,28 @@ export async function sceneToRaster(
 ): Promise<Blob> {
   const { type, width, height, bleed, dpi, isTransparent, quality } = spec;
   const pictures = await loadPictures(scene);
-  const scale = width / (scene.width + bleed * 2);
+  const scale = [
+    width / (scene.width + bleed * 2),
+    height / (scene.height + bleed * 2),
+  ] as const;
   const paint = (context: Context, tile: Tile) =>
     paintScene(context, scene, { pictures, scale, bleed, isTransparent, tile, makeContext });
   try {
     if (type !== 'png') {
-      if (!fitsCanvas(width, height)) throw new Error('This size is only possible as PNG or PDF.');
+      if (!fitsCanvas(width, height)) {
+        throw new ExportError('This size is only possible as PNG or PDF.');
+      };
       const canvas = new OffscreenCanvas(width, height);
       const context = canvas.getContext('2d');
-      if (!context) throw new Error('This browser gave no canvas for the export.');
+      if (!context) throw new ExportError('This browser gave no canvas for the export.');
       paint(context, { left: 0, top: 0, width, height });
       onProgress(0.7);
       const mime = `image/${type}`;
       const blob = await canvas.convertToBlob({ type: mime, quality });
       // Browsers that cannot write a format answer with a PNG instead of an error.
-      if (blob.type !== mime) throw new Error(`This browser can't write ${type.toUpperCase()}.`);
+      if (blob.type !== mime) {
+        throw new ExportError("This browser can't write WebP files. Choose PNG or JPEG instead.");
+      }
       if (type !== 'jpeg') return blob;
       const data = withDensity(new Uint8Array(await blob.arrayBuffer()), dpi);
       return new Blob([data as BlobPart], { type: mime });
@@ -84,7 +110,7 @@ export async function sceneToRaster(
       throw error;
     }
   } finally {
-    for (const picture of pictures.values()) picture.close();
+    for (const { image } of pictures.values()) image.close();
   }
 }
 
@@ -103,11 +129,29 @@ export async function drawLetters(
   const context = makeContext(width, height);
   context.setTransform(width / box.w, 0, 0, height / box.h, 0, 0);
   context.translate(node.x - box.x, node.y - box.y);
+  context.fillStyle = node.color;
   context.font = `100px ${LIVE_FONTS}`;
   const natural = context.measureText(node.text).width || 1;
   context.scale(node.width / natural, node.size / 100);
   context.fillText(node.text, 0, 0);
   const { data } = context.getImageData(0, 0, width, height);
   const alpha = Uint8Array.from({ length: width * height }, (_, i) => data[i * 4 + 3] as number);
-  return { box, width, height, alpha };
+  return { box, width, height, alpha, rgb: ownColors(data, node.color) };
+}
+
+/** The colors of letters that bring their own, such as emoji, or `null` if all have the given one. */
+export function ownColors(data: ArrayLike<number>, color: string): Uint8Array | null {
+  const wanted = [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16));
+  const rgb = new Uint8Array((data.length / 4) * 3);
+  let isOwn = false;
+  for (let from = 0, to = 0; from < data.length; from += 4) {
+    // Where little of a letter covers a pixel, its color is too coarse to tell.
+    const isSolid = (data[from + 3] as number) > 200;
+    for (let i = 0; i < 3; i++, to++) {
+      const value = data[from + i] as number;
+      rgb[to] = value;
+      if (isSolid && Math.abs(value - (wanted[i] as number)) > 8) isOwn = true;
+    }
+  }
+  return isOwn ? rgb : null;
 }

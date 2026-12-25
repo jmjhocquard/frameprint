@@ -74,7 +74,7 @@ test.describe('files', () => {
   const pngSize = (bytes: Buffer) => [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
 
   for (const kind of ['PNG', 'PDF', 'SVG', 'JPEG', 'WebP']) {
-    test(`writes a ${kind} of the poster`, async ({ page }) => {
+    test(`writes a ${kind} of the poster`, async ({ page, browserName }) => {
       await openStudio(page);
       await page.getByRole('button', { name: 'Export', exact: true }).click();
       const dialog = page.getByRole('dialog', { name: 'Export' });
@@ -85,9 +85,19 @@ test.describe('files', () => {
         await field.press('Tab');
         await expect(dialog.getByText('1969 × 2756 px')).toBeVisible();
       }
-      const pending = page.waitForEvent('download');
+      const problem = dialog.getByRole('alert');
+      const pending = Promise.race([
+        page.waitForEvent('download'),
+        problem.waitFor({ timeout: 30_000 }).then(() => null),
+      ]);
       await dialog.getByRole('button', { name: `Save ${kind}` }).click();
       const file = await pending;
+      if (!file) {
+        // Safari cannot write WebP, and has to say so. Nothing else may fail anywhere.
+        expect([browserName, kind]).toEqual(['webkit', 'WebP']);
+        await expect(problem).toContainText("can't write WebP");
+        return;
+      }
       const bytes = await readFile(await file.path());
       await expect(dialog.getByText(/^Saved /)).toBeVisible();
       const start = bytes.subarray(0, 16).toString('latin1');
@@ -101,8 +111,7 @@ test.describe('files', () => {
       }
       if (kind === 'SVG') expect(bytes.toString()).toContain('width="500mm"');
       if (kind === 'JPEG') expect([...bytes.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
-      // Safari cannot write WebP, and there the file has to say what it is instead.
-      if (kind === 'WebP') expect(start.startsWith('RIFF') || start.includes('PNG')).toBe(true);
+      if (kind === 'WebP') expect(start.startsWith('RIFF')).toBe(true);
       // A sheet that nothing was painted on would be far smaller than this.
       expect(bytes.length).toBeGreaterThan(8000);
     });

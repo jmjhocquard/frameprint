@@ -12,6 +12,8 @@ export interface Coverage {
   width: number;
   height: number;
   alpha: Uint8Array;
+  /** Three bytes a pixel for letters with colors of their own, such as emoji. */
+  rgb: Uint8Array | null;
 }
 export type DrawText = (node: Extract<Node, { kind: 'text' }>) => Promise<Coverage>;
 
@@ -155,11 +157,16 @@ class Content {
 const faintState = (opacity: number) => `<</ca ${n(opacity)}/CA ${n(opacity)}>>`;
 
 function shading({ from, to, stops }: Exclude<Paint, string>): string {
-  const pieces = stops.slice(1).map((stop, i) => {
-    const before = stops[i] as (typeof stops)[number];
+  type Stop = (typeof stops)[number];
+  const pairs = stops.slice(1).map((stop, i) => [stops[i] as Stop, stop] as const);
+  // Two stops at one place are a hard edge. Without a length between them there is no function, and
+  // bounds have to rise.
+  const long = pairs.filter(([before, stop]) => n(before.at) !== n(stop.at));
+  const kept = long.length > 0 ? long : pairs;
+  const pieces = kept.map(([before, stop]) => {
     return `<</FunctionType 2/Domain[0 1]/C0[${channels(before.color)}]/C1[${channels(stop.color)}]/N 1>>`;
   });
-  const inner = stops.slice(1, -1).map(({ at }) => n(at));
+  const inner = kept.slice(0, -1).map(([, { at }]) => n(at));
   const [start, end] = [stops[0]?.at ?? 0, stops.at(-1)?.at ?? 1];
   const all = `<</FunctionType 3/Domain[${n(start)} ${n(end)}]/Functions[${pieces.join('')}]/Bounds[${inner.join(' ')}]/Encode[${pieces.map(() => '0 1').join(' ')}]>>`;
   const along = (at: number, axis: 0 | 1) => from[axis] + (to[axis] - from[axis]) * at;
@@ -177,8 +184,9 @@ export async function sceneToPdf(scene: Scene, options: PdfOptions): Promise<Blo
   const [width, height] = [options.width * 72, options.height * 72];
   const scale = width / scene.width;
   const bleed = options.withBleed ? scene.bleed : 0;
-  const slug = withMarks ? MARK.gap + MARK.length : 0;
-  const edge = Math.max(bleed * scale, slug);
+  /** Where the crop marks end: outside of the bleed, and never too close to the sheet. */
+  const near = Math.max(bleed * scale, MARK.gap);
+  const edge = withMarks ? near + MARK.length : bleed * scale;
   const [pageWidth, pageHeight] = [width + edge * 2, height + edge * 2];
   const sheet: Box = {
     ...{ x: -bleed, y: -bleed },
@@ -238,11 +246,19 @@ export async function sceneToPdf(scene: Scene, options: PdfOptions): Promise<Blo
         break;
       }
       case 'text': {
-        const { box, width: w, height: h, alpha } = await drawText(node);
+        const { box, width: w, height: h, alpha, rgb } = await drawText(node);
         const mask = await objects.addPacked(
           `/Type/XObject/Subtype/Image/Width ${w}/Height ${h}/ColorSpace/DeviceGray/BitsPerComponent 8`,
           alpha,
         );
+        if (rgb) {
+          const id = await objects.addPacked(
+            `/Type/XObject/Subtype/Image/Width ${w}/Height ${h}/ColorSpace/DeviceRGB/BitsPerComponent 8/SMask ${mask} 0 R`,
+            rgb,
+          );
+          place(content, id, box);
+          break;
+        }
         // One pixel of the color, seen through the shape of the letters.
         const color = [1, 3, 5].map((at) => node.color.slice(at, at + 2)).join('');
         const id = objects.add(
@@ -292,7 +308,6 @@ export async function sceneToPdf(scene: Scene, options: PdfOptions): Promise<Blo
   page.push('Q');
   if (withMarks) {
     page.push(`0 G ${MARK.width} w`);
-    const near = Math.max(bleed * scale, MARK.gap);
     for (const x of [edge, edge + width]) {
       page.push(`${n(x)} 0 m ${n(x)} ${n(edge - near)} l S`);
       page.push(`${n(x)} ${n(pageHeight)} m ${n(x)} ${n(pageHeight - edge + near)} l S`);

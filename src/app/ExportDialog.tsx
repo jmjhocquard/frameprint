@@ -1,8 +1,9 @@
 import { Button } from '@base-ui/react/button';
 import { useEffect, useRef, useState } from 'react';
 import { setIn } from '../doc/edit.ts';
-import { DPI } from '../doc/format.ts';
+import { DPI, formatProblem } from '../doc/format.ts';
 import { PALETTE_FILES, type PaletteFile, paletteFile } from '../export/palette.ts';
+import { ExportError } from '../export/raster.ts';
 import type { Scene } from '../poster/scene.ts';
 import {
   DEFAULT_EXPORT,
@@ -17,9 +18,17 @@ import {
   stillsFor,
   withStills,
 } from '../state/exports.ts';
-import { canRead } from '../state/studio.ts';
+import { canRead, docOf } from '../state/studio.ts';
 import { Icon } from '../ui/Icon.tsx';
-import { fonts, studio, useDoc, useFilm, usePoster, useStudio } from './context.ts';
+import {
+  fonts,
+  poster as posterView,
+  studio,
+  useDoc,
+  useFilm,
+  usePoster,
+  useStudio,
+} from './context.ts';
 import { NumberInput, Range, Section, Segments, Toggle } from './fields.tsx';
 import { Modal } from './Modal.tsx';
 import { atom, useAtom } from './ui.ts';
@@ -47,7 +56,8 @@ type Work =
   | { step: 'pictures'; done: number; total: number }
   | { step: 'writing'; done: number }
   | { step: 'done'; name: string; size: number }
-  | { step: 'failed' };
+  /** `why` if the reason is known, in words for the user. */
+  | { step: 'failed'; why: string | null };
 
 const sizeText = (bytes: number) =>
   bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} kB` : `${(bytes / 1e6).toFixed(1)} MB`;
@@ -61,6 +71,8 @@ export default function ExportDialog() {
   const isBusy = useStudio((state) => state.job !== null);
   const [work, setWork] = useState<Work>({ step: 'idle' });
   const running = useRef<AbortController | null>(null);
+  /** A resolution that was typed and that no sheet of this size can have. */
+  const [badDpi, setBadDpi] = useState<number | null>(null);
   const { kind, isTransparent, withBleed, withMarks, quality } = chosen;
   const { format } = doc;
 
@@ -69,6 +81,8 @@ export default function ExportDialog() {
 
   const change = (next: Partial<ExportSettings>) => {
     settings.set({ ...chosen, ...next });
+    // Not every kind of file has pixels.
+    setBadDpi(null);
     setWork({ step: 'idle' });
   };
   if (!poster) return null;
@@ -77,35 +91,46 @@ export default function ExportDialog() {
   const { width, height, scale } = exportSize(format, scene, withBleed);
   const longest = Math.max(film.width, film.height);
   const wanted = stillsFor(scene, scale, longest);
-  const problem = exportProblem(format, scene, chosen);
+  const badFormat = badDpi === null ? null : formatProblem({ ...format, dpi: badDpi });
+  const problem = badFormat ?? exportProblem(format, scene, chosen);
   const isWorking = work.step === 'pictures' || work.step === 'writing';
 
   const make = async () => {
     const controller = new AbortController();
     const { signal } = controller;
     running.current = controller;
+    setWork({ step: 'writing', done: 0 });
     try {
-      await fonts.prepare(doc);
-      let picture: Scene = scene;
-      if (wanted.length > 0 && isReadable) {
-        setWork({ step: 'pictures', done: 0, total: wanted.length });
-        const stills = await studio.stills(wanted, signal, (done) =>
-          setWork({ step: 'pictures', done, total: wanted.length }),
+      const now = docOf(studio.getState());
+      await fonts.prepare(now);
+      signal.throwIfAborted();
+      // Until its fonts are there, the page shows the poster from before the last change.
+      const current = posterView.get();
+      if (!current || !fonts.isReady(now)) throw new Error('The fonts did not arrive.');
+      let picture: Scene = current.scene;
+      const { scale } = exportSize(now.format, picture, withBleed);
+      const large = stillsFor(picture, scale, longest);
+      if (large.length > 0 && isReadable) {
+        const total = large.length;
+        setWork({ step: 'pictures', done: 0, total });
+        const stills = await studio.stills(large, signal, (done) =>
+          setWork({ step: 'pictures', done, total }),
         );
         signal.throwIfAborted();
-        picture = withStills(scene, stills);
+        picture = withStills(picture, stills);
+        setWork({ step: 'writing', done: 0 });
       }
-      setWork({ step: 'writing', done: 0 });
-      const blob = await makePoster(picture, doc, chosen, signal, (done) =>
+      const blob = await makePoster(picture, now, chosen, signal, (done) =>
         setWork({ step: 'writing', done }),
       );
       signal.throwIfAborted();
-      const name = posterName(doc, kind);
+      const name = posterName(now, kind);
       download(blob, name);
       setWork({ step: 'done', name, size: blob.size });
       studio.announce(`Saved ${name}`);
-    } catch {
-      setWork({ step: signal.aborted ? 'idle' : 'failed' });
+    } catch (error) {
+      const why = error instanceof ExportError ? error.message : null;
+      setWork(signal.aborted ? { step: 'idle' } : { step: 'failed', why });
     } finally {
       if (running.current === controller) running.current = null;
     }
@@ -143,10 +168,15 @@ export default function ExportDialog() {
         <NumberInput
           label="Resolution"
           unit="dpi"
-          value={format.dpi}
+          value={badDpi ?? format.dpi}
           {...{ min: DPI.min, max: DPI.max, step: 10 }}
           disabled={isWorking}
-          onChange={(dpi) => studio.edit('Resolution', setIn('format', { dpi }), 'dpi')}
+          onChange={(dpi) => {
+            // Stored, such a sheet could not be opened again.
+            const isPossible = formatProblem({ ...format, dpi }) === null;
+            setBadDpi(isPossible ? null : dpi);
+            if (isPossible) studio.edit('Resolution', setIn('format', { dpi }), 'dpi');
+          }}
         />
       )}
       {(kind === 'jpeg' || kind === 'webp') && (
@@ -204,7 +234,8 @@ export default function ExportDialog() {
       )}
       {work.step === 'failed' && (
         <p className="problem" role="alert">
-          The file could not be made. Close other tabs or lower the resolution, then try again.
+          {work.why ??
+            'The file could not be made. Close other tabs or lower the resolution, then try again.'}
         </p>
       )}
       <div className="export-actions">

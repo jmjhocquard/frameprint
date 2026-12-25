@@ -143,6 +143,14 @@ describe('formats', () => {
     }
   });
 
+  it('gives scenes the proportions of the sheet, to less than a pixel of the largest one', () => {
+    for (const { width, height, unit } of PRESETS) {
+      const size = sceneSize({ width, height, unit, dpi: 300, bleed: 0 });
+      const off = Math.abs((size.width * height) / width - size.height);
+      expect((off / 3000) * 20_000, `${width} × ${height}`).toBeLessThan(0.2);
+    }
+  });
+
   it('explains sizes that cannot be made', () => {
     const sheet = { unit: 'mm', dpi: 300, bleed: 0 } as const;
     expect(formatProblem({ ...sheet, width: 10, height: 10 })).toMatch(/at least 200/);

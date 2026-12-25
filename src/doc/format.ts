@@ -92,7 +92,9 @@ export function pixelSize(format: Format): { width: number; height: number } {
 /** The sheet in scene units: the longest side is always the same, so designs do not depend on it. */
 export function sceneSize({ width, height }: Format): { width: number; height: number } {
   const scale = SCENE_SIDE / Math.max(width, height);
-  return { width: Math.round(width * scale), height: Math.round(height * scale) };
+  // As fine as scenes are written. Whole units would leave a gap of a pixel on large sheets.
+  const fine = (value: number) => Math.round(value * scale * 100) / 100;
+  return { width: fine(width), height: fine(height) };
 }
 
 /** Why a sheet cannot be made, or `null` if it can. */

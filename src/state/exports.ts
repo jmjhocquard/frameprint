@@ -1,7 +1,7 @@
 import type { PosterDoc } from '../doc/document.ts';
 import { type Format, pixelSize, toInches } from '../doc/format.ts';
 import { PICTURE_SIDE } from '../engine/scan.ts';
-import { fitsCanvas } from '../export/raster.ts';
+import { ExportError, fitsCanvas } from '../export/raster.ts';
 import type { ExportReply, ExportTask } from '../export/worker.ts';
 import type { Node, Scene } from '../poster/scene.ts';
 import { sceneToSvg } from '../poster/svg.ts';
@@ -122,7 +122,10 @@ function runInWorker(
     worker.onmessage = ({ data }: MessageEvent<ExportReply>) => {
       if (data.kind === 'progress') onProgress(data.done);
       else if (data.kind === 'done') end(() => resolve(data.blob));
-      else end(() => reject(new Error(data.message)));
+      else {
+        const { message, isForUser } = data;
+        end(() => reject(isForUser ? new ExportError(message) : new Error(message)));
+      }
     };
     worker.onerror = (event) => {
       event.preventDefault();

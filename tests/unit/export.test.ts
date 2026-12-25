@@ -126,6 +126,7 @@ const options: PdfOptions = {
     width: 2,
     height: 1,
     alpha: new Uint8Array([0, 255]),
+    rgb: null,
   }),
 };
 
@@ -190,13 +191,24 @@ describe('sceneToPdf', () => {
     const { page, content } = await readPdf(
       await sceneToPdf(scene([], 50), { ...options, withBleed: true, withMarks: true }),
     );
-    // 50 units are 18 points; the marks need 8 mm, which is more.
-    expect(page).toContain('/MediaBox[0 0 405.3543 765.3543]');
-    expect(page).toContain('/TrimBox[22.6772 22.6772 382.6772 742.6772]');
-    expect(page).toContain('/BleedBox[4.6772 4.6772 400.6772 760.6772]');
+    // 50 units are 18 points, and the marks are 5 mm long outside of them.
+    expect(page).toContain('/MediaBox[0 0 424.3465 784.3465]');
+    expect(page).toContain('/TrimBox[32.1732 32.1732 392.1732 752.1732]');
+    expect(page).toContain('/BleedBox[14.1732 14.1732 410.1732 770.1732]');
     expect(content.match(/ l S/g)).toHaveLength(8);
     // They end where the bleed begins.
-    expect(content).toContain('22.6772 0 m 22.6772 4.6772 l S');
+    expect(content).toContain('32.1732 0 m 32.1732 14.1732 l S');
+  });
+
+  it('gives crop marks the same length whatever the bleed is', async () => {
+    // Up to 10 mm, the most that a format can have.
+    for (const bleed of [0, 20, 55, 78]) {
+      const { content } = await readPdf(
+        await sceneToPdf(scene([], bleed), { ...options, withBleed: true, withMarks: true }),
+      );
+      const [, x, from, , to] = content.match(/([\d.]+) (0) m ([\d.]+) ([\d.]+) l S/) ?? [];
+      expect(Number(to) - Number(from), `at ${x}`).toBeCloseTo((5 * 72) / 25.4, 3);
+    }
   });
 
   it('keeps the data of a photograph, writes it once, and crops it', async () => {
@@ -237,6 +249,37 @@ describe('sceneToPdf', () => {
     expect(page).toContain('/Coords[0 0 0 80]');
     expect(page).toContain('/Bounds[0.5]/Encode[0 1 0 1]');
     expect(page).toContain('/C0[1 0 0]/C1[1 1 1]');
+  });
+
+  it('writes hard edges in a gradient with bounds that rise', async () => {
+    const at = [0, 0.5, 0.5, 1];
+    const stops = ['#000000', '#ff0000', '#ffffff', '#0000ff'].map((color, i) => ({
+      ...{ at: at[i] as number, color },
+    }));
+    const fill = { from: [0, 0] as const, to: [0, 80] as const, stops };
+    const { page } = await readPdf(
+      await sceneToPdf(scene([layer([{ kind: 'path', d: 'M0 0L9 9Z', fill }])]), options),
+    );
+    expect(page).toContain('/Bounds[0.5]/Encode[0 1 0 1]');
+    expect(page).toContain('/C0[0 0 0]/C1[1 0 0]');
+    expect(page).toContain('/C0[1 1 1]/C1[0 0 1]');
+    expect(page).not.toContain('/C0[1 0 0]/C1[1 1 1]');
+  });
+
+  it('keeps the colors of letters that bring their own', async () => {
+    const text: Node = {
+      ...{ kind: 'text', text: '🎬', x: 0, y: 0, size: 9, width: 9, color: '#102030' },
+    };
+    const drawText: PdfOptions['drawText'] = async (node) => ({
+      ...(await options.drawText(node)),
+      rgb: new Uint8Array([0, 0, 0, 250, 200, 10]),
+    });
+    const { objects } = await readPdf(
+      await sceneToPdf(scene([layer([text])]), { ...options, drawText }),
+    );
+    const picture = objects.find(({ dictionary }) => dictionary.includes('/SMask'));
+    expect(picture?.dictionary).toContain('/Width 2/Height 1/ColorSpace/DeviceRGB');
+    expect(picture?.stream && [...picture.stream]).toEqual([0, 0, 0, 250, 200, 10]);
   });
 
   it('shows letters that only the system has as a picture of them', async () => {

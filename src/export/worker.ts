@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import type { Scene } from '../poster/scene.ts';
 import { type PdfOptions, sceneToPdf } from './pdf.ts';
-import { drawLetters, type RasterSpec, sceneToRaster } from './raster.ts';
+import { drawLetters, ExportError, type RasterSpec, sceneToRaster } from './raster.ts';
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -11,7 +11,8 @@ export type ExportTask =
 export type ExportReply =
   | { kind: 'progress'; done: number }
   | { kind: 'done'; blob: Blob }
-  | { kind: 'failed'; message: string };
+  /** `isForUser` if the message says what can be done. */
+  | { kind: 'failed'; message: string; isForUser: boolean };
 
 const post = (reply: ExportReply) => self.postMessage(reply);
 
@@ -26,6 +27,7 @@ self.onmessage = async ({ data: task }: MessageEvent<ExportTask>) => {
           });
     post({ kind: 'done', blob });
   } catch (error) {
-    post({ kind: 'failed', message: String((error as Error)?.message ?? error) });
+    const message = String((error as Error)?.message ?? error);
+    post({ kind: 'failed', message, isForUser: error instanceof ExportError });
   }
 };

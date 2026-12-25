@@ -3,6 +3,8 @@ import { boxPath, f } from './shapes.ts';
 
 export const escapeXml = (value: string): string =>
   value
+    // XML allows no control characters but these, not even escaped. Some programs paste others.
+    .replace(/[^\t\n\r\x20-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, ' ')
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')

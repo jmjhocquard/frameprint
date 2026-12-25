@@ -1,4 +1,4 @@
-import { hrefsOf, paintScene } from '../export/canvas.ts';
+import { type Picture, paintScene, picturesOf } from '../export/canvas.ts';
 import type { Scene } from '../poster/scene.ts';
 
 /** Small copies of the film's pictures, shared by all thumbnails. The oldest go first. */
@@ -27,16 +27,19 @@ function smallPicture(href: string): Promise<ImageBitmap | null> {
 
 /** Paints a scene into a canvas whose longest side becomes `side` pixels. */
 export async function drawThumb(canvas: HTMLCanvasElement, scene: Scene, side: number) {
-  const hrefs = hrefsOf(scene);
+  const hrefs = [...picturesOf(scene).keys()];
   const loaded = await Promise.all(hrefs.map(smallPicture));
-  const pictures = new Map<string, ImageBitmap>();
+  const pictures = new Map<string, Picture>();
   hrefs.forEach((href, i) => {
-    const picture = loaded[i];
-    if (picture) pictures.set(href, picture);
+    const image = loaded[i];
+    if (!image) return;
+    const { width, height } = image;
+    pictures.set(href, { image, left: 0, top: 0, width, height });
   });
-  const scale = side / Math.max(scene.width, scene.height);
-  canvas.width = Math.round(scene.width * scale);
-  canvas.height = Math.round(scene.height * scale);
+  const wanted = side / Math.max(scene.width, scene.height);
+  canvas.width = Math.round(scene.width * wanted);
+  canvas.height = Math.round(scene.height * wanted);
+  const scale = [canvas.width / scene.width, canvas.height / scene.height] as const;
   const context = canvas.getContext('2d');
   if (!context) return;
   const tile = { left: 0, top: 0, width: canvas.width, height: canvas.height };
