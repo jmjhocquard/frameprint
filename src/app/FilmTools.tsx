@@ -45,10 +45,10 @@ function ModeItems({ samples }: { samples: readonly Frame[] }) {
   );
   return MODES.map(({ value, label, note }, i) => (
     <Select.Item key={value} value={value} className="menu-item mode-item">
-      <span className="mode-words">
+      <div className="mode-words">
         <Select.ItemText>{label}</Select.ItemText>
         <span className="secondary">{note}</span>
-      </span>
+      </div>
       <Select.ItemIndicator className="item-check">
         <Icon name="Check" size={12} />
       </Select.ItemIndicator>

@@ -1,11 +1,28 @@
 import { Button } from '@base-ui/react/button';
+import { Popover } from '@base-ui/react/popover';
 import { Select } from '@base-ui/react/select';
 import { useEffect, useId, useRef, useState } from 'react';
+import {
+  type FontFilter,
+  type FontMarks,
+  filterFonts,
+  foundriesOf,
+  groupFonts,
+  NO_FILTER,
+  NO_MARKS,
+  readMarks,
+  withFavorite,
+  withRecent,
+} from '../state/fontmarks.ts';
 import { fontUrl, isLocal } from '../state/fonts.ts';
+import { readSetting, writeSetting } from '../state/storage.ts';
 import type { FontFamily } from '../type/library.ts';
 import { Icon } from '../ui/Icon.tsx';
-import { fonts, useFonts } from './context.ts';
+import { IconButton } from '../ui/IconButton.tsx';
+import { fonts, useDoc, useFonts } from './context.ts';
+import { Picker, Toggle } from './fields.tsx';
 import { chooseFile, FONT_TYPES, openFont } from './files.ts';
+import { atom, useAtom } from './ui.ts';
 
 const CLASSES: readonly (readonly [id: string, title: string])[] = [
   ['local', 'Your fonts'],
@@ -19,8 +36,26 @@ const CLASSES: readonly (readonly [id: string, title: string])[] = [
   ['blackletter', 'Blackletter'],
 ];
 
-/** A name set in its own letters, once it has come into view and its font has arrived. */
-function Sample({ family }: { family: FontFamily }) {
+/* What was marked is the same in every picker, and is kept in this browser. */
+
+const marks = atom<FontMarks>(NO_MARKS);
+const filter = atom<FontFilter>(NO_FILTER);
+const MARKS = 'font-marks';
+let hasAsked = false;
+async function loadMarks() {
+  if (hasAsked) return;
+  hasAsked = true;
+  const stored = readMarks(await readSetting(MARKS));
+  // Something may have been marked in the meantime.
+  if (marks.get() === NO_MARKS) marks.set(stored);
+}
+function mark(next: FontMarks) {
+  marks.set(next);
+  void writeSetting(MARKS, next);
+}
+
+/** A few words in the letters of a family, once they are in view and the font has arrived. */
+function Sample({ family, text }: { family: FontFamily; text: string }) {
   const place = useRef<HTMLSpanElement>(null);
   const [face, setFace] = useState<string | null>(null);
   useEffect(() => {
@@ -43,84 +78,163 @@ function Sample({ family }: { family: FontFamily }) {
     };
   }, [family]);
   return (
-    <span ref={place} className="font-sample" style={face ? { fontFamily: `"${face}"` } : {}}>
-      {family.family}
+    <span
+      ref={place}
+      className="font-sample"
+      style={face ? { fontFamily: `"${face}"` } : {}}
+      aria-hidden="true"
+    >
+      {text}
     </span>
   );
 }
+
+/** Beside the list and not in it, where the arrow keys belong to the fonts. */
+function FontFilters({ all }: { all: readonly FontFamily[] }) {
+  const { foundry, isVariable, isFavorite } = useAtom(filter);
+  const count = [foundry !== null, isVariable, isFavorite].filter(Boolean).length;
+  const change = (next: Partial<FontFilter>) => filter.set({ ...filter.get(), ...next });
+  return (
+    <Popover.Root>
+      <Popover.Trigger
+        className="button quiet"
+        aria-label={count > 0 ? `Filter fonts, ${count} set` : 'Filter fonts'}
+      >
+        <Icon name="SlidersHorizontal" size={16} />
+        {count > 0 && <span className="number">{count}</span>}
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner className="positioner" sideOffset={6} collisionPadding={8}>
+          <Popover.Popup className="popover" aria-label="Filter fonts">
+            <Picker
+              label="Foundry"
+              value={foundry ?? ''}
+              options={[
+                { value: '', label: 'All foundries' },
+                ...foundriesOf(all).map(({ name, count: fonts }) => ({
+                  value: name,
+                  label: `${name} (${fonts})`,
+                })),
+              ]}
+              onChange={(name) => change({ foundry: name || null })}
+            />
+            <Toggle
+              label="Variable fonts only"
+              note="Weight or width without steps"
+              value={isVariable}
+              onChange={(on) => change({ isVariable: on })}
+            />
+            <Toggle
+              label="Favorites only"
+              value={isFavorite}
+              onChange={(on) => change({ isFavorite: on })}
+            />
+            {count > 0 && (
+              <Button className="button" onClick={() => filter.set(NO_FILTER)}>
+                Show all fonts
+              </Button>
+            )}
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
+/** What a font is found by: its name, its foundry, its class and what it is like. */
+const wordsOf = ({ family, foundry, designer, class: kind, tags }: FontFamily) =>
+  [family, foundry, designer, CLASSES.find(([id]) => id === kind)?.[1] ?? '', ...tags].join(' ');
 
 export function FontPicker(props: {
   label: string;
   value: string;
   onChange: (slug: string) => void;
 }) {
-  const { label, value, onChange } = props;
+  const { label, value } = props;
   const id = useId();
   const { families } = useFonts();
+  const { title } = useDoc().fields;
+  const marked = useAtom(marks);
+  const wanted = useAtom(filter);
+  useEffect(() => void loadMarks(), []);
   const all = [...families.values()];
-  const groups = CLASSES.map(([kind, title]) => ({
-    ...{ kind, title },
-    fonts: all
-      .filter((family) => family.class === kind)
-      .sort((a, b) => a.family.localeCompare(b.family, 'en')),
-  })).filter((group) => group.fonts.length > 0);
+  const groups = groupFonts(filterFonts(all, wanted, marked), marked, CLASSES);
   const chosen = families.get(value);
+  const isFavorite = marked.favorites.includes(value);
+  // Long titles would only show their beginning anyway.
+  const sample = title.trim().replace(/\s+/g, ' ').slice(0, 40);
+  const onChange = (slug: string) => {
+    mark(withRecent(marks.get(), slug));
+    props.onChange(slug);
+  };
   return (
     <div className="font-field">
       <span className="field-name" id={id}>
         {label}
       </span>
-      <Select.FilterProvider>
-        <Select.Root
-          items={all.map(({ slug, family }) => ({ value: slug, label: family }))}
-          value={value}
-          onValueChange={(next) => next !== null && onChange(next as string)}
-        >
-          <Select.Trigger className="select" aria-labelledby={id}>
-            <Select.Value>{() => chosen?.family ?? 'A font that is not here'}</Select.Value>
-            <Select.Icon className="select-icon">
-              <Icon name="CaretDown" size={12} />
-            </Select.Icon>
-          </Select.Trigger>
-          <Select.Portal>
-            <Select.Positioner className="positioner" sideOffset={4} collisionPadding={8}>
-              <Select.Popup className="menu font-menu">
-                <Select.Input
-                  className="text-input"
-                  aria-label="Search fonts"
-                  placeholder="A name, or a word such as condensed"
-                />
-                <Select.Empty className="secondary font-empty">
-                  No font fits these words.
-                </Select.Empty>
-                <Select.List className="font-list">
-                  {groups.map((group) => (
-                    <Select.Group key={group.kind}>
-                      <Select.GroupLabel className="menu-title">{group.title}</Select.GroupLabel>
-                      {group.fonts.map((family) => (
-                        <Select.Item
-                          key={family.slug}
-                          value={family.slug}
-                          // Fonts are found by what they are like as well, such as `condensed`.
-                          label={[family.family, group.title, ...family.tags].join(' ')}
-                          className="menu-item font-item"
-                        >
-                          <Select.ItemText>
-                            <Sample family={family} />
-                          </Select.ItemText>
-                          <Select.ItemIndicator className="item-check">
-                            <Icon name="Check" size={12} />
-                          </Select.ItemIndicator>
-                        </Select.Item>
-                      ))}
-                    </Select.Group>
-                  ))}
-                </Select.List>
-              </Select.Popup>
-            </Select.Positioner>
-          </Select.Portal>
-        </Select.Root>
-      </Select.FilterProvider>
+      <div className="font-row">
+        <Select.FilterProvider>
+          <Select.Root
+            items={all.map(({ slug, family }) => ({ value: slug, label: family }))}
+            value={value}
+            onValueChange={(next) => next !== null && onChange(next as string)}
+          >
+            <Select.Trigger className="select" aria-labelledby={id}>
+              <Select.Value>{() => chosen?.family ?? 'A font that is not here'}</Select.Value>
+              <Select.Icon className="select-icon">
+                <Icon name="CaretDown" size={12} />
+              </Select.Icon>
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner className="positioner" sideOffset={4} collisionPadding={8}>
+                <Select.Popup className="menu font-menu">
+                  <Select.Input
+                    className="text-input"
+                    aria-label="Search fonts"
+                    placeholder="A name, or a word such as condensed"
+                  />
+                  <Select.Empty className="secondary font-empty">
+                    No font fits these words and filters.
+                  </Select.Empty>
+                  <Select.List className="font-list">
+                    {groups.map((group) => (
+                      <Select.Group key={group.title}>
+                        <Select.GroupLabel className="menu-title">{group.title}</Select.GroupLabel>
+                        {group.fonts.map((family) => (
+                          <Select.Item
+                            key={family.slug}
+                            value={family.slug}
+                            // Fonts are found by what they are like as well, such as `condensed`.
+                            label={wordsOf(family)}
+                            className="menu-item font-item"
+                          >
+                            <div className="font-words">
+                              <Sample family={family} text={sample || family.family} />
+                              <Select.ItemText className="secondary">{family.family}</Select.ItemText>
+                            </div>
+                            <Select.ItemIndicator className="item-check">
+                              <Icon name="Check" size={12} />
+                            </Select.ItemIndicator>
+                          </Select.Item>
+                        ))}
+                      </Select.Group>
+                    ))}
+                  </Select.List>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        </Select.FilterProvider>
+        {chosen && (
+          <IconButton
+            label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+            onClick={() => mark(withFavorite(marks.get(), value, !isFavorite))}
+          >
+            <Icon name={isFavorite ? 'StarFill' : 'Star'} size={16} />
+          </IconButton>
+        )}
+        <FontFilters all={all} />
+      </div>
       <div className="row font-about">
         <span className="secondary">
           {chosen && !isLocal(chosen.slug) && `By ${chosen.foundry || chosen.designer}`}
@@ -130,7 +244,7 @@ export function FontPicker(props: {
           <Button
             className="button quiet"
             onClick={() => {
-              onChange('archivo');
+              props.onChange('archivo');
               void fonts.removeLocal(chosen.slug);
             }}
           >

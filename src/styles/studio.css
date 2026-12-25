@@ -513,6 +513,22 @@ kbd {
   white-space: nowrap;
 }
 
+.font-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.font-row .select {
+  flex: 1;
+  min-width: 0;
+}
+
+.font-words {
+  display: grid;
+  min-width: 0;
+}
+
 .font-empty:not(:empty) {
   padding: 0.75rem;
 }
