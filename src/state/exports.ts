@@ -2,7 +2,8 @@ import type { PosterDoc } from '../doc/document.ts';
 import { type Format, pixelSize, toInches } from '../doc/format.ts';
 import { PICTURE_SIDE } from '../engine/scan.ts';
 import { ExportError, fitsCanvas } from '../export/raster.ts';
-import type { ExportReply, ExportTask } from '../export/worker.ts';
+import { type ExportTask, runTask } from '../export/run.ts';
+import type { ExportReply } from '../export/worker.ts';
 import type { Node, Scene } from '../poster/scene.ts';
 import { sceneToSvg } from '../poster/svg.ts';
 import type { StillRequest } from './reader.ts';
@@ -129,7 +130,17 @@ function runInWorker(
     };
     worker.onerror = (event) => {
       event.preventDefault();
-      end(() => reject(new Error(event.message || 'The export could not be started.')));
+      if (event.message) return end(() => reject(new Error(event.message)));
+      // Its script could not be loaded, such as after a lost connection. The page has the same
+      // code and can do the work itself. It takes turns with it, or nobody could cancel.
+      end(() => {
+        const here = runTask(task, async (done) => {
+          onProgress(done);
+          await new Promise((next) => setTimeout(next));
+          signal.throwIfAborted();
+        });
+        resolve(here);
+      });
     };
     worker.postMessage(task);
   });

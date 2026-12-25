@@ -344,4 +344,3 @@ export const LOOKS: readonly Preset[] = [
     ...{ art: ['palette', { size: 'share' }], layout: ['foot'] },
   }),
 ];
-export const FIRST_LOOK = LOOKS[0] as Preset;

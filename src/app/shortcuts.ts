@@ -1,3 +1,6 @@
+import { frameHex } from '../core/film.ts';
+import { formatTime } from '../core/sampling.ts';
+import { nearestIndex } from '../core/selection.ts';
 import { addElement, duplicate, removeElements, reorder } from '../doc/edit.ts';
 import { docOf, filmOf, selectedElements } from '../state/studio.ts';
 import { keeper, studio } from './context.ts';
@@ -22,6 +25,7 @@ export const SHORTCUTS: readonly {
       [keysOf(MOD, 'O'), 'Import a film'],
       [keysOf(MOD, 'E'), 'Export'],
       [keysOf(MOD, 'S'), 'Save the project now'],
+      ['← →', 'With nothing selected: mark another frame, with Shift ten further'],
       ['P', 'Show the poster alone, or go back', true],
     ],
   },
@@ -94,6 +98,17 @@ export const markedTime = () => {
   return marked ?? frames[Math.floor(frames.length / 2)]?.time ?? 0;
 };
 
+/** Marks another frame of the film. The film says so by itself only while it has the focus. */
+function stepFrame(by: number) {
+  const { frames } = filmOf(studio.getState());
+  const next =
+    frames[Math.min(frames.length - 1, Math.max(0, nearestIndex(frames, markedTime()) + by))];
+  if (!next) return;
+  studio.mark(next.time);
+  const hex = frameHex(next, docOf(studio.getState()).art.method);
+  studio.announce(`Frame at ${formatTime(next.time)}, ${hex}`);
+}
+
 const TYPING =
   'textarea, select, [contenteditable], input:not([type=range], [type=checkbox], [type=radio])';
 /** Controls that need the arrow keys for themselves. */
@@ -149,6 +164,11 @@ export function shortcutFor(event: KeyboardEvent): (() => void) | null {
       ...{ arrowup: [0, -step], arrowdown: [0, step] },
     }[key];
     if (by && !target?.closest(ARROWS)) return () => nudge(by[0] as number, by[1] as number);
+  }
+  const isSideways = key === 'arrowleft' || key === 'arrowright';
+  if (isSideways && !isPreview.get() && !target?.closest(ARROWS)) {
+    if (studio.getState().selected.length > 0) return null;
+    return () => stepFrame((key === 'arrowleft' ? -1 : 1) * (event.shiftKey ? 10 : 1));
   }
   // A list that is closed still takes letters and numbers, to jump to an entry.
   if (!singleKeys.get() || target?.closest('[role=combobox]')) return null;

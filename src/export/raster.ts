@@ -20,7 +20,8 @@ export interface RasterSpec {
 /** An export that cannot be made, with the reason in words for the user. */
 export class ExportError extends Error {}
 
-export type OnProgress = (done: number) => void;
+/** The export goes on once this is through, so that the page can have a turn in between. */
+export type OnProgress = (done: number) => void | Promise<void>;
 
 /** Rows drawn at a time: enough to be fast, little enough to fit in every browser. */
 const STRIP = 256;
@@ -81,7 +82,7 @@ export async function sceneToRaster(
       const context = canvas.getContext('2d');
       if (!context) throw new ExportError('This browser gave no canvas for the export.');
       paint(context, { left: 0, top: 0, width, height });
-      onProgress(0.7);
+      await onProgress(0.7);
       const mime = `image/${type}`;
       const blob = await canvas.convertToBlob({ type: mime, quality });
       // Browsers that cannot write a format answer with a PNG instead of an error.
@@ -99,7 +100,7 @@ export async function sceneToRaster(
         const rows = Math.min(STRIP, height - top);
         paint(context, { left: 0, top, width, height: STRIP });
         await writer.write(context.getImageData(0, 0, width, rows).data);
-        onProgress(Math.min(1, (top + rows) / height));
+        await onProgress(Math.min(1, (top + rows) / height));
       }
       return await writer.finish();
     } catch (error) {

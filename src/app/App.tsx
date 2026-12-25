@@ -2,16 +2,7 @@ import '../styles/studio.css';
 import { Button } from '@base-ui/react/button';
 import { Tabs } from '@base-ui/react/tabs';
 import { Tooltip } from '@base-ui/react/tooltip';
-import {
-  Component,
-  type DragEvent,
-  lazy,
-  type ReactNode,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import { Component, type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { readSetting } from '../state/storage.ts';
 import { filmOf } from '../state/studio.ts';
 import { Icon, type IconName } from '../ui/Icon.tsx';
@@ -28,10 +19,12 @@ import {
   usePoster,
   useStudio,
 } from './context.ts';
+import ExportDialog from './ExportDialog.tsx';
 import { openFile, VIDEO_TYPES } from './files.ts';
 import { Inspector } from './Inspector.tsx';
 import { LeaveDialog } from './LeaveDialog.tsx';
 import { DemoNote, Notices } from './Notices.tsx';
+import ProjectsDialog from './ProjectsDialog.tsx';
 import { ArtworkPanel } from './panels/Artwork.tsx';
 import { ColorPanel } from './panels/Color.tsx';
 import { LayersPanel } from './panels/Layers.tsx';
@@ -39,6 +32,7 @@ import { LayoutPanel } from './panels/Layout.tsx';
 import { LooksPanel } from './panels/Looks.tsx';
 import { TypePanel } from './panels/Type.tsx';
 import { WordsPanel } from './panels/Words.tsx';
+import ShortcutsDialog from './ShortcutsDialog.tsx';
 import { Stage } from './Stage.tsx';
 import { shortcutFor } from './shortcuts.ts';
 import { heightWithin, Timeline } from './Timeline.tsx';
@@ -67,26 +61,19 @@ const PANELS: readonly { id: ViewId; label: string; icon: IconName; Panel: () =>
   { id: 'layers', label: 'Layers', icon: 'Stack', Panel: LayersPanel },
 ];
 
-// The dialogs come when they are first opened. If that fails, the poster is not in danger.
-const ExportDialog = lazy(() => import('./ExportDialog.tsx'));
-const ProjectsDialog = lazy(() => import('./ProjectsDialog.tsx'));
-const ShortcutsDialog = lazy(() => import('./ShortcutsDialog.tsx'));
-
 function Dialogs() {
   const open = useAtom(dialog);
   return (
     <DialogGuard key={open}>
-      <Suspense fallback={null}>
-        {open === 'export' && <ExportDialog />}
-        {open === 'projects' && <ProjectsDialog />}
-        {open === 'shortcuts' && <ShortcutsDialog />}
-        {open === 'leave' && <LeaveDialog />}
-      </Suspense>
+      {open === 'export' && <ExportDialog />}
+      {open === 'projects' && <ProjectsDialog />}
+      {open === 'shortcuts' && <ShortcutsDialog />}
+      {open === 'leave' && <LeaveDialog />}
     </DialogGuard>
   );
 }
 
-/** Keeps a part that could not be loaded from taking the whole page with it. */
+/** Keeps a dialog that breaks from taking the whole page with it. */
 class DialogGuard extends Component<{ children: ReactNode }, { hasFailed: boolean }> {
   override state = { hasFailed: false };
   static getDerivedStateFromError = () => ({ hasFailed: true });
@@ -94,7 +81,7 @@ class DialogGuard extends Component<{ children: ReactNode }, { hasFailed: boolea
     dialog.set(null);
     studio.notify(
       'error',
-      'This part of Frameprint could not be loaded. Save your project as a file, then reload the page.',
+      'This part of Frameprint could not be opened. Save your project as a file, then reload the page.',
       { label: 'Save file', run: saveProjectFile },
     );
   }

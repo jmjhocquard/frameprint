@@ -10,17 +10,17 @@ Black bars are found in up to eight frames spread over the film, and left out if
 
 Every frame is then read in one pass:
 
-| Reading | How it is made |
-|---|---|
-| Average | Mean of all pixels in linear light, as if the picture were blurred on the screen. Averaging the sRGB values instead would come out too dark. |
-| Dominant | The fullest neighborhood of 3 × 3 × 3 cells in a 16 × 16 × 16 histogram. Counting the neighborhood keeps a color on the border of two cells from losing to a smaller one. |
-| Palette | Up to six main colors: the mean of every occupied cell of the histogram, grouped by k-means in OKLab. The starting points are fixed, so the same frame always gives the same colors. |
-| Vivid | The palette color with the best balance of colorfulness and area. Less than half a percent of the picture cannot win. |
-| Muted | The least colorful palette color that fills at least 8% of the frame. Near-black and near-white count only if there is nothing else. |
-| Typical | The palette color closest to all the others, weighted by area. |
-| Highlight, shadow | Mean of the lightest and of the darkest tenth of the pixels. |
-| Light | Mean lightness, and the range without the outer 5% at either end. |
-| Profile, grid | Averages of 24 slices from top to bottom, and of 16 × 9 cells. |
+| Reading           | How it is made                                                                                                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Average           | Mean of all pixels in linear light, as if the picture were blurred on the screen. Averaging the sRGB values instead would come out too dark.                                         |
+| Dominant          | The fullest neighborhood of 3 × 3 × 3 cells in a 16 × 16 × 16 histogram. Counting the neighborhood keeps a color on the border of two cells from losing to a smaller one.            |
+| Palette           | Up to six main colors: the mean of every occupied cell of the histogram, grouped by k-means in OKLab. The starting points are fixed, so the same frame always gives the same colors. |
+| Vivid             | The palette color with the best balance of colorfulness and area. Less than half a percent of the picture cannot win.                                                                |
+| Muted             | The least colorful palette color that fills at least 8% of the frame. Near-black and near-white count only if there is nothing else.                                                 |
+| Typical           | The palette color closest to all the others, weighted by area.                                                                                                                       |
+| Highlight, shadow | Mean of the lightest and of the darkest tenth of the pixels.                                                                                                                         |
+| Light             | Mean lightness, and the range without the outer 5% at either end.                                                                                                                    |
+| Profile, grid     | Averages of 24 slices from top to bottom, and of 16 × 9 cells.                                                                                                                       |
 
 OKLab was chosen because equal distances in it look about equally large, which RGB and HSL do not offer. The conversion is [Björn Ottosson's](https://bottosson.github.io/posts/oklab/).
 

@@ -1,13 +1,5 @@
 import type { Rgb } from '../../src/core/color.ts';
 import type { Frame } from '../../src/core/film.ts';
-import type { FontRole, Measure } from '../../src/core/scene.ts';
-
-/** A fixed-width stand-in for the browser's text measurement. */
-export const measure: Measure = Object.assign(
-  (text: string, font: FontRole, size: number) =>
-    text.length * size * (font === 'credits' ? 0.36 : 0.68),
-  { bearing: (text: string, _: FontRole, size: number) => (/^[BDL]/.test(text) ? 0.09 * size : 0) },
-);
 
 /** The beginning of a JPEG of 512 by 288 pixels: enough to be taken for one, not to be drawn. */
 export const JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/wAARCAEgAgADASIAAhEBAxEB';

@@ -5,11 +5,11 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { allow, expect, fixture, REEL, TOLERANCE, test } from './support.ts';
 
-/** The new studio beside the old workspace. Every test waits for the page to say it is idle. */
+/** Every test waits for the page to say that it is idle. */
 const idle = (page: Page) =>
   expect(page.locator('.workspace')).toHaveAttribute('data-activity', 'idle', { timeout: 20_000 });
 async function openStudio(page: Page) {
-  await page.goto('./?studio');
+  await page.goto('./');
   await idle(page);
 }
 const layer = (page: Page, id: string) => page.locator(`.poster [data-layer="${id}"]`);
@@ -23,10 +23,10 @@ async function menu(page: Page, item: string) {
 }
 const panel = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).click();
 
-async function importFilm(page: Page, name: string) {
+async function importFilm(page: Page, name: string, timeout = 20_000) {
   await page.getByTestId('file-input').setInputFiles(fixture(name));
   await expect(page.getByRole('status').filter({ hasText: `moments from ${name}` })).toBeAttached({
-    timeout: 20_000,
+    timeout,
   });
   await idle(page);
 }
@@ -51,6 +51,126 @@ test('shows a film that was shot upright the right way up', async ({ page }) => 
   // Red above, blue below. The stored pictures lie on their side.
   expect(seen.top[0]).toBeGreaterThan((seen.top[2] ?? 0) + 100);
   expect(seen.bottom[2]).toBeGreaterThan((seen.bottom[0] ?? 0) + 100);
+});
+
+/** Saves the poster and returns the file. */
+async function save(page: Page, kind: 'PNG' | 'SVG' | 'PDF') {
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export' });
+  await dialog.getByRole('radio', { name: kind, exact: true }).click();
+  const pending = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: `Save ${kind}` }).click();
+  const file = await pending;
+  await expect(dialog.getByText(/^Saved /)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) };
+}
+
+test('needs no further script, on a phone or when the window narrows', async ({
+  page,
+  baseURL,
+}) => {
+  // Fails every request but those for the page itself and the files its HTML names.
+  const html = await (await page.request.get(baseURL as string)).text();
+  await page.route(/\.js(\?|$)/, (route) =>
+    html.includes(new URL(route.request().url()).pathname) ? route.continue() : route.abort(),
+  );
+  await page.setViewportSize({ width: 390, height: 664 });
+  await openStudio(page);
+  expect((await save(page, 'SVG')).name).toBe('Low Light Ferry.svg');
+  for (const [item, title] of [
+    ['Projects', 'Projects'],
+    ['Keyboard shortcuts', 'Keyboard shortcuts'],
+  ] as const) {
+    await menu(page, item);
+    await expect(page.getByRole('dialog', { name: title })).toBeVisible();
+    await page.keyboard.press('Escape');
+  }
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await panel(page, 'Words');
+  await page.getByLabel('Title', { exact: true }).fill('Typed Before');
+  await page.setViewportSize({ width: 590, height: 900 });
+  await expect(page.getByRole('img', { name: /Typed Before/ })).toBeVisible();
+  await idle(page);
+  expect((await save(page, 'SVG')).name).toBe('Typed Before.svg');
+});
+
+test('works on after the server is gone', async ({ page, problems }) => {
+  // Browsers log what they could not fetch, which is the point of this test. Firefox also logs a
+  // note about itself whenever a page, and not a worker, uses a CompressionStream.
+  allow(problems, /Failed to load resource|ERR_FAILED|execution of microtasks on this page was/);
+  await openStudio(page);
+  await page.route(/^http/, (route) => route.abort());
+  // Without the worker, the film is read from a video player, which seeks to every frame.
+  test.slow();
+  await importFilm(page, 'six-colors.webm', 60_000);
+  await panel(page, 'Artwork');
+  for (const name of ['Contact sheet', 'Rings']) {
+    await page.getByRole('radio', { name, exact: true }).click();
+    await expect(page.getByRole('radio', { name, exact: true })).toBeChecked();
+  }
+  await page.setViewportSize({ width: 590, height: 900 });
+  await idle(page);
+  expect((await save(page, 'SVG')).bytes.toString()).toContain('<path');
+  expect((await save(page, 'PNG')).bytes.subarray(1, 4).toString()).toBe('PNG');
+  expect((await save(page, 'PDF')).bytes.subarray(0, 5).toString()).toBe('%PDF-');
+
+  // The page makes the file itself now, and still listens meanwhile.
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export' });
+  await dialog.getByRole('radio', { name: 'PNG', exact: true }).click();
+  let downloads = 0;
+  page.on('download', () => downloads++);
+  await dialog.getByRole('button', { name: 'Save PNG' }).click();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog.getByRole('button', { name: 'Save PNG' })).toBeEnabled();
+  await expect(dialog.getByText(/^Saved /)).toHaveCount(0);
+  expect(downloads).toBe(0);
+});
+
+test('marks other frames with the arrow keys, and copies what is read from one @chromium', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openStudio(page);
+  const marked = page.getByRole('slider', { name: 'Marked frame' });
+  const at = async () => Number(await marked.inputValue());
+  const first = await at();
+  await page.keyboard.press('ArrowRight');
+  expect(await at()).toBe(first + 1);
+  await expect(page.getByText(/^Frame at \d:\d\d\.\d, #[0-9a-f]{6}$/)).toHaveRole('status');
+  await page.keyboard.press('Shift+ArrowLeft');
+  expect(await at()).toBe(first - 9);
+  const copy = page.getByRole('button', { name: /^Copy #[0-9a-f]{6}, the/ });
+  const hex = /#[0-9a-f]{6}/.exec((await copy.getAttribute('aria-label')) ?? '')?.[0];
+  await copy.click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(hex);
+  // With something selected, the same keys move that instead.
+  await page.keyboard.press('Control+a');
+  await page.locator('.stage').focus();
+  await page.keyboard.press('ArrowRight');
+  expect(await at()).toBe(first - 9);
+});
+
+test('resets the design in one step, and keeps the words', async ({ page }) => {
+  await openStudio(page);
+  await panel(page, 'Words');
+  await page.getByLabel('Title', { exact: true }).fill('Night Ferry');
+  await idle(page);
+  const usual = await outline(page, 'title');
+  await panel(page, 'Artwork');
+  await page.getByRole('radio', { name: 'Rings', exact: true }).click();
+  await panel(page, 'Layout');
+  await page.getByRole('radio', { name: 'Headline', exact: true }).click();
+  await expect.poll(() => outline(page, 'title')).not.toBe(usual);
+  const own = await outline(page, 'title');
+  await menu(page, 'Reset the design');
+  await expect.poll(() => outline(page, 'title')).toBe(usual);
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => outline(page, 'title')).toBe(own);
 });
 
 test.describe('type in the production build', () => {

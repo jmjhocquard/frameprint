@@ -2,18 +2,18 @@
 
 What a user designs is a `PosterDoc`: plain JSON, defined in `src/doc/document.ts`. It is kept apart from the film, from the state of the editor and from anything drawn.
 
-| Part | Holds |
-|---|---|
-| `version` | 2 |
-| `format` | Width, height and unit (`px`, `mm`, `in`), dots per inch, bleed in millimeters |
-| `paper` | A hex value, or `film-light` or `film-dark`, which are mixed from the film |
+| Part        | Holds                                                                                                                                    |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`   | 2                                                                                                                                        |
+| `format`    | Width, height and unit (`px`, `mm`, `in`), dots per inch, bleed in millimeters                                                           |
+| `paper`     | A hex value, or `film-light` or `film-dark`, which are mixed from the film                                                               |
 | `selection` | How samples are chosen: mode, count, in and out points, what to skip, and the moments excluded, included, replaced and reordered by hand |
-| `palette` | How the colors of the film become a palette ([color](COLOR.md)) |
-| `art` | The composition, the color reading, and the settings of every composition that was used |
-| `layout` | The scheme, margins, gaps, and how much of the sheet the picture takes |
-| `type` | The two voices of the poster: `display` for the title, `text` for the rest |
-| `fields` | What the user says about the film. Nothing is looked up. |
-| `elements` | From back to front: the artwork, texts, pictures, swatches and figures |
+| `palette`   | How the colors of the film become a palette ([color](COLOR.md))                                                                          |
+| `art`       | The composition, the color reading, and the settings of every composition that was used                                                  |
+| `layout`    | The scheme, margins, gaps, and how much of the sheet the picture takes                                                                   |
+| `type`      | The two voices of the poster: `display` for the title, `text` for the rest                                                               |
+| `fields`    | What the user says about the film. Nothing is looked up.                                                                                 |
+| `elements`  | From back to front: the artwork, texts, pictures, swatches and figures                                                                   |
 
 ## Rules
 

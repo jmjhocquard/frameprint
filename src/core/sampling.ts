@@ -1,12 +1,5 @@
-export const MIN_SAMPLES = 24;
-export const MAX_SAMPLES = 120;
 export const MIN_DURATION = 0.2;
 export const MAX_DURATION = 6 * 60 * 60;
-
-export function clampSampleCount(count: number): number {
-  if (!Number.isFinite(count)) return MIN_SAMPLES;
-  return Math.min(MAX_SAMPLES, Math.max(MIN_SAMPLES, Math.round(count)));
-}
 
 /**
  * Splits the running time into `count` equal slices and returns the middle of each.
@@ -18,10 +11,6 @@ export function midpoints(duration: number, count: number): number[] {
   }
   return Array.from({ length: count }, (_, i) => ((i + 0.5) / count) * duration);
 }
-
-/** `midpoints` for a number of samples within the allowed range. */
-export const sampleTimes = (duration: number, count: number): number[] =>
-  midpoints(duration, clampSampleCount(count));
 
 /** `m:ss.t` below an hour, `h:mm:ss` from an hour up. */
 export function formatTime(seconds: number): string {

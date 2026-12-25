@@ -39,7 +39,12 @@ describe('unpackWoff2', () => {
     expect(() => unpack(packed.slice(0, 60))).toThrow(FontError);
     // Packed for size, as most fonts on the web are.
     const web = new Uint8Array(
-      await readFile(new URL('../../src/assets/fonts/archivo-title.woff2', import.meta.url)),
+      await readFile(
+        new URL(
+          '../../node_modules/@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2',
+          import.meta.url,
+        ),
+      ),
     );
     expect(() => unpack(web)).toThrow(/TTF or OTF/);
   });
@@ -123,7 +128,8 @@ describe('the font library', () => {
     const read = (path: string) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8');
     // Both are written by scripts/font-credits.mjs, which has to run again when a font changes.
     const notices = await read('public/third-party-licenses.txt');
-    const page = await read('docs/FONTS.md');
+    // Tables are padded so that their columns line up.
+    const page = (await read('docs/FONTS.md')).replace(/ +/g, ' ');
     for (const { family, copyright, licenseFile, designer, version, sourceUrl } of families) {
       expect(notices).toContain(`${family}\n  ${copyright}\n  OFL-1.1, fonts/${licenseFile}\n`);
       expect(page).toContain(`| [${family}](${sourceUrl}) |`);

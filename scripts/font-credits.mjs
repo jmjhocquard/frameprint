@@ -4,6 +4,7 @@
  *
  *     node scripts/font-credits.mjs
  */
+import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 
 const root = new URL('../', import.meta.url);
@@ -74,3 +75,9 @@ await writeFile(
   new URL(path, root),
   `${text.slice(0, head + start.length)}Each family is licensed under the SIL Open Font License, Version 1.1. Its license lies beside\nits files on this site, at the address given here.\n\n${list.join('\n')}\n${text.slice(tail)}`,
 );
+
+// The linter also checks how tables are laid out.
+execFileSync('pnpm', ['exec', 'biome', 'format', '--write', 'docs/FONTS.md'], {
+  cwd: root,
+  stdio: 'inherit',
+});

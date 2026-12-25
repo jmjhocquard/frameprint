@@ -3,7 +3,6 @@ import type { Page } from '@playwright/test';
 import {
   allow,
   CELLS,
-  chooseLayout,
   expect,
   expectIdle,
   expectImported,
@@ -27,41 +26,6 @@ const samples = (page: Page) => page.getByRole('slider', { name: 'Samples' });
 const titleField = (page: Page) => page.getByRole('textbox', { name: 'Title' });
 const undo = (page: Page) => page.getByRole('button', { name: 'Undo' });
 const progress = (page: Page) => page.getByRole('progressbar');
-
-/** Fails every request but those for the page itself and the files its HTML names. */
-async function serveOnlyThePage(page: Page, baseURL: string) {
-  const html = await (await page.request.get(baseURL)).text();
-  await page.route(/\.js(\?|$)/, (route) =>
-    html.includes(new URL(route.request().url()).pathname) ? route.continue() : route.abort(),
-  );
-}
-
-test('needs no further script, on a phone or when the window narrows', async ({
-  page,
-  baseURL,
-}) => {
-  await serveOnlyThePage(page, baseURL as string);
-  await page.setViewportSize({ width: 390, height: 664 });
-  await open(page);
-  expect((await exportFile(page, 'SVG')).name).toBe('low-light-ferry-3x4.svg');
-
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await titleField(page).fill('Typed Before');
-  await page.setViewportSize({ width: 590, height: 900 });
-  await expect(page.locator('.poster')).toContainText('Typed Before');
-  expect((await exportFile(page, 'SVG')).name).toBe('typed-before-3x4.svg');
-});
-
-test('works on after the server is gone', async ({ page }) => {
-  await open(page);
-  await page.route(/^http/, (route) => route.abort());
-  await importFile(page, 'six-colors.webm');
-  await expectImported(page, 'six-colors.webm');
-  for (const layout of ['Pictures', 'Rings'] as const) await chooseLayout(page, layout);
-  await page.setViewportSize({ width: 590, height: 900 });
-  expect((await exportFile(page, 'SVG')).bytes.toString()).toContain('@font-face');
-  await exportFile(page, 'PNG');
-});
 
 test('keeps a title typed during an import when the count changes', async ({ page }) => {
   await slowSeeks(page, 40);

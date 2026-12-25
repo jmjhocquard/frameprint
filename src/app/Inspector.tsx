@@ -55,6 +55,7 @@ import {
 } from './fields.tsx';
 import { chooseFile, VIDEO_TYPES } from './files.ts';
 import { selectionName } from './names.ts';
+import { METHODS } from './panels/Artwork.tsx';
 import { movePlaces, placesNow } from './places.ts';
 import { duplicateSelected, removeSelected } from './shortcuts.ts';
 import { TypeControls } from './TypeControls.tsx';
@@ -590,13 +591,26 @@ function FormatSection() {
 
 function FrameSection() {
   const frame = useStudio(markedFrame);
+  const { method } = useDoc().art;
   if (!frame) return null;
+  const reading = frameHex(frame, method);
   const colors = frame.palette.map(({ rgb }) => frameHex({ ...frame, vivid: rgb }, 'vivid'));
   return (
     <Section title="Marked frame">
       <div className="marked">
         {frame.picture && <img src={frame.picture} alt="" />}
-        <span className="number">{formatTime(frame.time)}</span>
+        <div className="marked-facts">
+          <span className="number">{formatTime(frame.time)}</span>
+          <Button
+            className="button quiet number"
+            aria-label={`Copy ${reading}, the ${method} color`}
+            title={METHODS.find(({ value }) => value === method)?.label}
+            onClick={() => void copyText(reading)}
+          >
+            <span className="chip" style={{ background: reading }} />
+            {reading}
+          </Button>
+        </div>
       </div>
       <div className="chips">
         {colors.map((hex, i) => (

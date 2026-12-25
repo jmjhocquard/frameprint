@@ -1,6 +1,8 @@
 import { Button } from '@base-ui/react/button';
 import { Menu } from '@base-ui/react/menu';
 import { useRef, useState } from 'react';
+import { defaultDoc } from '../doc/document.ts';
+import { resetDesign } from '../doc/edit.ts';
 import { download, fileName } from '../state/exports.ts';
 import { redoLabel, undoLabel } from '../state/history.ts';
 import { projectFile } from '../state/projects.ts';
@@ -158,6 +160,11 @@ export function Toolbar() {
                   onClick={() => void studio.closeFilm()}
                 />
               )}
+              <Item
+                icon="ArrowCounterClockwise"
+                label="Reset the design"
+                onClick={() => studio.edit('Reset the design', resetDesign(defaultDoc()))}
+              />
               <Menu.Separator className="menu-line" />
               <Item
                 icon="Keyboard"
