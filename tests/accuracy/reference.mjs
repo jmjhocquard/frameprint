@@ -11,8 +11,6 @@ const [COLUMNS, ROWS] = [16, 9];
 /** Cells are averaged as light, like in the engine, so they need enough pixels to start from. */
 const CELL = 40;
 const [WIDTH, HEIGHT] = [COLUMNS * CELL, ROWS * CELL];
-/** What an untagged file may mean. Browsers and FFmpeg do not guess the same. */
-export const MATRICES = ['bt709', 'bt601'];
 
 const linear = Float64Array.from({ length: 256 }, (_, v) =>
   v <= 10 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4,
@@ -33,21 +31,30 @@ function gridOf(pixels, offset) {
 }
 
 /** The time at which the container starts. */
-export async function startOf(file) {
+async function startOf(file) {
   const args = ['-v', 'error', '-show_entries', 'format=start_time', '-of', 'csv=p=0', file];
   const { stdout } = await run('ffprobe', args);
   return Math.max(0, Number.parseFloat(stdout) || 0);
+}
+
+/** The time that FFmpeg gives to the first picture. */
+export async function firstPicture(file) {
+  const { stdout } = await run('ffprobe', [
+    ...['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'packet=pts_time'],
+    ...['-of', 'csv=p=0', '-read_intervals', '%+2', file],
+  ]);
+  return Math.min(...stdout.split('\n').map(Number.parseFloat).filter(Number.isFinite));
 }
 
 /**
  * The frames from `reach` seconds before a container time to as much after it. One decoder runs at
  * a time, and answers are kept in `cache`, so that several browsers can share them.
  */
-export async function around(file, time, reach, matrix, cache) {
+export async function around(file, time, reach, cache) {
   const [from, to] = [Math.max(0, time - reach), time + reach];
   const { size, mtimeMs } = statSync(file);
   const key = createHash('sha1')
-    .update(JSON.stringify([file, size, mtimeMs, from.toFixed(5), to.toFixed(5), matrix, CELL]))
+    .update(JSON.stringify([file, size, mtimeMs, from.toFixed(5), to.toFixed(5), 'bt709', CELL]))
     .digest('hex');
   mkdirSync(cache, { recursive: true });
   const kept = join(cache, `${key}.json`);
@@ -77,7 +84,7 @@ export async function around(file, time, reach, matrix, cache) {
       ...['-threads', '2', '-i', file, '-an', '-sn', '-dn', '-frames:v', `${times.length}`],
       '-vf',
       `select='between(t,${from},${to})',` +
-        `scale=${WIDTH}:${HEIGHT}:flags=area:in_color_matrix=${matrix}`,
+        `scale=${WIDTH}:${HEIGHT}:flags=area:in_color_matrix=bt709`,
       ...['-fps_mode', 'passthrough', '-pix_fmt', 'rgb24', '-f', 'rawvideo', 'pipe:1'],
     ],
     OUTPUT,
@@ -89,21 +96,85 @@ export async function around(file, time, reach, matrix, cache) {
   return frames;
 }
 
-export const distance = (a, b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length;
+const distance = (a, b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length;
 
 /** Neighbors that differ by less than this look the same, and none of them would be a mistake. */
 const SAME = 0.35;
 
+/** Solves `a x = b` for a small symmetric matrix, by elimination. `b` has three columns. */
+function solve(a, b) {
+  const n = a.length;
+  const rows = a.map((row, i) => [...row, ...b[i]]);
+  for (let i = 0; i < n; i++) {
+    let pivot = i;
+    for (let r = i + 1; r < n; r++) {
+      if (Math.abs(rows[r][i]) > Math.abs(rows[pivot][i])) pivot = r;
+    }
+    [rows[i], rows[pivot]] = [rows[pivot], rows[i]];
+    for (let r = 0; r < n; r++) {
+      if (r === i) continue;
+      const factor = rows[r][i] / rows[i][i];
+      for (let c = i; c < n + 3; c++) rows[r][c] -= factor * rows[i][c];
+    }
+  }
+  return rows.map((row, i) => row.slice(n).map((v) => v / row[i]));
+}
+
+/** The sums from which the best map from one set of colors to another is found. */
+function sums(from, to) {
+  const a = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+  const b = Array.from({ length: 4 }, () => [0, 0, 0]);
+  for (let i = 0; i < from.length; i += 3) {
+    const x = [from[i], from[i + 1], from[i + 2], 1];
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) a[r][c] += x[r] * x[c];
+      for (let c = 0; c < 3; c++) b[r][c] += x[r] * to[i + c];
+    }
+  }
+  return { a, b };
+}
+const plus = (m, n, sign) => m.map((row, r) => row.map((v, c) => v + sign * n[r][c]));
+
+const mapped = (grid, map) =>
+  grid.map((_, i) => {
+    const at = i - (i % 3);
+    const k = i % 3;
+    return grid[at] * map[0][k] + grid[at + 1] * map[1][k] + grid[at + 2] * map[2][k] + map[3][k];
+  });
+
 /**
- * Compares the grid of the frame that starts at `time` with the reference. `own` is `right` if no
- * neighbor is a better match, `still` if one is but nothing moves, or else `wrong`.
+ * Compares samples with the frames that FFmpeg finds around them. `samples` holds `{ grid, near,
+ * own }`, `own` being the place in `near` of the frame that the sample is said to be.
+ *
+ * A browser and FFmpeg turn the same frame into slightly different colors, and in a fade or a slow
+ * pan that difference is larger than one between neighbors: the wrong one looks nearer. So one
+ * linear map of colors is fitted for the whole film. The map that is used on a sample is fitted on
+ * all the others, so a wrong frame cannot explain itself away.
+ *
+ * `right`: no neighbor fits better. `still`: one does, but the two hardly differ. Or `wrong`.
  */
-export function judge(near, time, grid) {
-  const own = near?.find((f) => Math.abs(f.time - time) < 0.0015);
-  if (!own) return { verdict: 'unknown', error: 0, steps: 0 };
-  const error = distance(grid, own.grid);
-  const best = near.reduce((a, b) => (distance(grid, b.grid) < distance(grid, a.grid) ? b : a));
-  const steps = near.indexOf(best) - near.indexOf(own);
-  if (best === own) return { verdict: 'right', error, steps };
-  return { verdict: distance(best.grid, own.grid) < SAME ? 'still' : 'wrong', error, steps };
+export function judge(samples) {
+  const known = samples.filter(({ near, own }) => near?.[own]);
+  const each = new Map(known.map((s) => [s, sums(s.grid, s.near[s.own].grid)]));
+  const none = sums([], []);
+  const parts = [...each.values()];
+  const a = parts.map((p) => p.a).reduce((m, n) => plus(m, n, 1), none.a);
+  const b = parts.map((p) => p.b).reduce((m, n) => plus(m, n, 1), none.b);
+  // Too few samples, or too few colors, say nothing about a map.
+  for (let i = 0; i < 4; i++) a[i][i] += 1e-3;
+  return samples.map((sample) => {
+    const part = each.get(sample);
+    if (!part) return { verdict: 'unknown', steps: 0, raw: 0, error: 0 };
+    const { grid, near, own } = sample;
+    const fitted = mapped(grid, solve(plus(a, part.a, -1), plus(b, part.b, -1)));
+    const errors = near.map((frame) => distance(fitted, frame.grid));
+    const best = errors.indexOf(Math.min(...errors));
+    const isStill = distance(near[best].grid, near[own].grid) < SAME;
+    return {
+      verdict: best === own ? 'right' : isStill ? 'still' : 'wrong',
+      steps: best - own,
+      raw: distance(grid, near[own].grid),
+      error: errors[own],
+    };
+  });
 }
