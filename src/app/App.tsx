@@ -202,6 +202,20 @@ function Workspace() {
     };
   }, []);
 
+  // Before the tooltip of the button, which would take the first press for itself.
+  useEffect(() => {
+    if (!isAlone) return;
+    const leave = (event: KeyboardEvent) => {
+      const isInMenu = event.target instanceof Element && event.target.closest('[role=menu]');
+      if (event.key !== 'Escape' || dialog.get() || isInMenu) return;
+      event.preventDefault();
+      event.stopPropagation();
+      isPreview.set(false);
+    };
+    window.addEventListener('keydown', leave, true);
+    return () => window.removeEventListener('keydown', leave, true);
+  }, [isAlone]);
+
   const wasAlone = useRef(false);
   useEffect(() => {
     if (isAlone) exit.current?.focus();

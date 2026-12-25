@@ -1,35 +1,45 @@
+import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import {
   allow,
   CELLS,
+  cancel,
+  chooseArtwork,
   chooseColor,
   engineOf,
   expect,
-  expectIdle,
   expectImported,
   expectNear,
-  exportFile,
+  expectReading,
   fixture,
   frameNumber,
+  framesField,
+  idle,
   importFile,
+  importFilm,
+  job,
   liveObjectUrls,
+  marked,
   open,
   openBarcode,
+  panel,
   playerOnly,
+  projectName,
   REEL,
   type Rgb,
-  setDemoSamples,
-  setSamples,
+  readCells,
+  save,
+  setFrames,
   slowSeeks,
-  svgCells,
   test,
+  titleField,
   trackObjectUrls,
 } from './support.ts';
 
-const strip = 'Marked frame';
-
 /** The decoders that WebKit has for H.264 on Linux land up to two frames away. VP9 is exact. */
 const isLoose = (page: Page, file: string) => engineOf(page) === 'webkit' && file.endsWith('.mp4');
+const bars = (page: Page) =>
+  page.getByRole('switch', { name: 'Black bars are part of the picture' });
 
 /** 24 midpoints over six seconds: four samples from each one-second color. */
 function expectReel(page: Page, file: string, cells: { rgb: Rgb }[]) {
@@ -45,78 +55,73 @@ for (const file of ['six-colors.mp4', 'six-colors.webm', 'no-duration.webm']) {
   test(`samples ${file} in order, from real pixels`, async ({ page }) => {
     await trackObjectUrls(page);
     await openBarcode(page);
-    await setDemoSamples(page, 24);
-    await importFile(page, file);
-    await expectImported(page, file);
-    // Before the exports, whose own URLs live on for ten seconds.
+    await setFrames(page, 24);
+    await importFilm(page, file);
+    // Before the exports, whose own URLs live on for a while.
     await expect.poll(() => liveObjectUrls(page)).toBe(0);
     // A frame of one color reads the same in all three ways.
     for (const method of ['Average', 'Dominant', 'Vivid'] as const) {
       await chooseColor(page, method);
-      const { bytes } = await exportFile(page, 'SVG');
-      expectReel(page, file, svgCells(bytes.toString()));
-      expect(bytes.toString()).not.toContain('Synthetic');
+      expectReel(page, file, await readCells(page));
     }
   });
 }
 
-/** Where the last frame ends, which is not always what the header of the file says. */
-const LENGTHS: Record<string, number> = {
-  // The header says 7.375 s, before the last frame is over.
-  'variable-rate.mp4': 7.4583,
-  // 290 frames at 24 per second, in whole milliseconds.
-  'no-index.webm': 12.084,
-};
 const NUMBERED = {
   // 120 frames at 24 per second, one keyframe, stored out of order in the MP4.
-  'numbered.mp4': (time: number) => Math.floor(time * 24),
-  'numbered.webm': (time: number) => Math.floor(time * 24),
+  'numbered.mp4': 120,
+  'numbered.webm': 120,
   // Sixty frames of 1/24 s, then sixty of 1/12 s.
-  'variable-rate.mp4': (time: number) =>
-    time < 2.5 ? Math.floor(time * 24) : Math.floor(time * 12 + 30),
-  // As browsers record: no length, and no index of its four keyframes. Firefox alone would
-  // answer most seeks with a later keyframe. Times are whole milliseconds.
-  'no-index.webm': (time: number) => {
-    const next = Math.floor(time * 24) + 1;
-    return (Math.round((next * 1000) / 24) / 1000 <= time ? next : next - 1) % 125;
-  },
+  'variable-rate.mp4': 120,
 };
-for (const [file, frameAt] of Object.entries(NUMBERED)) {
-  test(`reads exactly the right frames of ${file}`, async ({ page }) => {
+for (const [file, count] of Object.entries(NUMBERED)) {
+  test(`reads every single frame of ${file}, in order`, async ({ page }) => {
     await trackObjectUrls(page);
-    const duration = LENGTHS[file] ?? 5;
     await openBarcode(page);
-    await importFile(page, file);
-    await expectImported(page, file);
-    // Before the export, whose own URL lives on for ten seconds.
+    await setFrames(page, 240);
+    await importFilm(page, file);
     await expect.poll(() => liveObjectUrls(page)).toBe(0);
-    const cells = svgCells((await exportFile(page, 'SVG')).bytes.toString());
-    const read = cells.map((cell) => frameNumber(cell.rgb));
-    const wanted = Array.from({ length: 72 }, (_, i) => frameAt(((i + 0.5) * duration) / 72));
+    const read = (await readCells(page)).map((cell) => frameNumber(cell.rgb));
+    const wanted = Array.from({ length: count }, (_, i) => i);
     if (isLoose(page, file)) {
-      expect(read).toHaveLength(72);
+      expect(read).toHaveLength(count);
       const errors = read.map((frame, i) => Math.abs(frame - (wanted[i] as number)));
       expect(Math.max(...errors), `${read}`).toBeLessThanOrEqual(2);
     } else expect(read).toEqual(wanted);
   });
 }
 
+test('reads the right frames of a film without a length or an index', async ({ page }) => {
+  // As browsers record: 290 frames at 24 per second, in whole milliseconds, with four keyframes.
+  // Firefox alone would answer most seeks with a later keyframe.
+  const duration = 12.084;
+  const frameAt = (time: number) => {
+    const next = Math.floor(time * 24) + 1;
+    return (Math.round((next * 1000) / 24) / 1000 <= time ? next : next - 1) % 125;
+  };
+  await openBarcode(page);
+  await setFrames(page, 240);
+  await importFilm(page, 'no-index.webm');
+  const read = (await readCells(page)).map((cell) => frameNumber(cell.rgb));
+  expect(read).toEqual(
+    Array.from({ length: 240 }, (_, i) => frameAt(((i + 0.5) * duration) / 240)),
+  );
+});
+
 test('reads the colors of a film that does not name its matrix', async ({ page }) => {
   await openBarcode(page);
-  await setDemoSamples(page, 24);
-  await importFile(page, 'unnamed-colors.mp4');
-  await expectImported(page, 'unnamed-colors.mp4');
-  const cells = svgCells((await exportFile(page, 'SVG')).bytes.toString());
+  await importFilm(page, 'unnamed-colors.mp4');
+  const cells = await readCells(page);
   expect(cells.length).toBeGreaterThan(0);
   for (const { rgb } of cells) expectNear(rgb, [255, 0, 0]);
 });
 
 test('shows nothing of earlier frames through a transparent video', async ({ page }) => {
   await openBarcode(page);
-  await setDemoSamples(page, 24);
-  await importFile(page, 'transparent.webm');
-  await expectImported(page, 'transparent.webm');
-  const cells = svgCells((await exportFile(page, 'SVG')).bytes.toString());
+  await setFrames(page, 24);
+  await importFilm(page, 'transparent.webm');
+  const cells = await readCells(page);
+  expect(cells).toHaveLength(24);
   // A third of the frame is lit, first in red and then in blue: 255 averages to 156 as light.
   cells.forEach(({ rgb }, i) => {
     expectNear(rgb, i < 12 ? [156, 0, 0] : [0, 0, 156]);
@@ -133,10 +138,11 @@ test('reports a browser that draws nothing, and prints no black poster', async (
     };
   });
   await openBarcode(page);
-  await importFile(page, 'six-colors.mp4');
-  await expectIdle(page);
-  await expect(page.getByRole('alert')).toHaveText(/can't decode the picture/);
-  await expect(page.locator('.source-name')).toHaveText('Synthetic demo');
+  // In VP9: some H.264 decoders of WebKit miss the frame, which is refused before it is drawn.
+  // The whole film is looked at first, because a transparent one may begin with nothing.
+  await importFile(page, 'six-colors.webm');
+  await expect(page.getByRole('alert')).toHaveText(/can't decode the picture/, { timeout: 20_000 });
+  await expect(projectName(page)).toContainText('Low Light Ferry');
   await expect(page.locator('video')).toHaveCount(0);
 });
 
@@ -150,34 +156,30 @@ for (const delay of [0, 80]) {
     test.skip(engineOf(page) === 'webkit', NO_FIRST_PICTURE);
     if (delay) {
       // It answers the first seek long after the file has opened.
+      test.slow();
       await playerOnly(page);
       await slowSeeks(page, delay);
     }
     await openBarcode(page);
-    await importFile(page, 'late-start.mp4');
-    await expectImported(page, 'late-start.mp4');
-    const cells = svgCells((await exportFile(page, 'SVG')).bytes.toString());
-    // Five seconds of picture. Chromium has them from 1.5 to 6.5 s but gives a length of 5 s,
-    // so this test once expected it to miss the last 1.5 s.
-    expect(cells.map((cell) => frameNumber(cell.rgb))).toEqual(
-      Array.from({ length: 72 }, (_, i) => Math.floor(((i + 0.5) * 5 * 24) / 72)),
-    );
-    await expect(page.locator('.poster')).toContainText('one every 0.070 s');
-    await expect(page.locator('.poster')).toContainText('Running time 0:05.0');
+    await setFrames(page, 240);
+    await importFilm(page, 'late-start.mp4', 60_000);
+    // Five seconds of picture. Chromium has them from 1.5 to 6.5 s but gives a length of 5 s.
+    const read = (await readCells(page)).map((cell) => frameNumber(cell.rgb));
+    expect(read).toEqual(Array.from({ length: 120 }, (_, i) => i));
+    await expect(page.locator('.inspector')).toContainText(', 0:05.0,');
     // The times shown are those of the picture, as in Firefox.
-    await page.getByLabel(strip).focus();
+    await marked(page).focus();
     await page.keyboard.press('End');
-    await expect(page.getByLabel(strip)).toHaveAttribute('aria-valuetext', /, 0:04\.9, /);
+    await expect(marked(page)).toHaveAttribute('aria-valuetext', /^0:04\.9, /);
   });
 }
 
 test('starts with the picture where the sound comes first', async ({ page }) => {
   test.skip(engineOf(page) === 'webkit', NO_FIRST_PICTURE);
   await openBarcode(page);
-  await importFile(page, 'late-picture.mp4');
-  await expectImported(page, 'late-picture.mp4');
-  const cells = svgCells((await exportFile(page, 'SVG')).bytes.toString());
-  const read = cells.map((cell) => frameNumber(cell.rgb));
+  await setFrames(page, 72);
+  await importFilm(page, 'late-picture.mp4');
+  const read = (await readCells(page)).map((cell) => frameNumber(cell.rgb));
   expect(read.slice(0, 2)).not.toEqual([0, 0]);
   expect(read.at(0)).toBeLessThanOrEqual(4);
   expect(read.at(-1)).toBe(119);
@@ -185,32 +187,28 @@ test('starts with the picture where the sound comes first', async ({ page }) => 
 
 test('leaves black bars out, and keeps them on request', async ({ page }) => {
   await openBarcode(page);
-  await setDemoSamples(page, 24);
-  const crop = page.getByRole('switch', { name: 'Crop black bars' });
-  await expect(crop).toBeHidden();
-  await importFile(page, 'letterboxed.mp4');
-  await expectImported(page, 'letterboxed.mp4');
-  await expect(crop).toBeChecked();
-  const read = async () => svgCells((await exportFile(page, 'SVG')).bytes.toString());
-  const cropped = await read();
+  await setFrames(page, 24);
+  await expect(bars(page)).toHaveCount(0);
+  await importFilm(page, 'letterboxed.mp4');
+  await expect(bars(page)).not.toBeChecked();
+  const cropped = await readCells(page);
   expectReel(page, 'letterboxed.mp4', cropped);
-  await crop.click();
-  await expectIdle(page);
-  await expect(crop).not.toBeChecked();
+  await bars(page).click();
+  await expectImported(page, 'letterboxed.mp4');
+  await expect(bars(page)).toBeChecked();
   // 76 of 108 lines are lit, averaged as light: 200 falls to about 171.
-  expectNear((await read())[0]?.rgb as Rgb, [171, 23, 23]);
-  await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(crop).toBeChecked();
-  expect(await read()).toEqual(cropped);
+  expectNear((await readCells(page))[0]?.rgb as Rgb, [171, 23, 23]);
+  await page.getByRole('button', { name: 'Undo keep black bars' }).click();
+  await expect(bars(page)).not.toBeChecked();
+  expect(await readCells(page)).toEqual(cropped);
 });
 
 test('keeps the bars of a film that fills the screen later on', async ({ page }) => {
   await openBarcode(page);
-  await setDemoSamples(page, 24);
-  await importFile(page, 'opens-up.mp4');
-  await expectImported(page, 'opens-up.mp4');
-  await expect(page.getByRole('switch', { name: 'Crop black bars' })).toBeHidden();
-  const cells = svgCells((await exportFile(page, 'SVG')).bytes.toString());
+  await setFrames(page, 24);
+  await importFilm(page, 'opens-up.mp4');
+  await expect(bars(page)).toHaveCount(0);
+  const cells = await readCells(page);
   expect(cells).toHaveLength(24);
   expectNear(cells[0]?.rgb as Rgb, [171, 23, 23]);
   expectNear(cells[20]?.rgb as Rgb, [235, 235, 235]);
@@ -219,23 +217,20 @@ test('keeps the bars of a film that fills the screen later on', async ({ page })
 
 test('samples the same file identically twice, and again at a new count', async ({ page }) => {
   await openBarcode(page);
-  await setDemoSamples(page, 24);
-  await importFile(page, 'six-colors.webm');
-  await expectImported(page, 'six-colors.webm');
-  const first = await exportFile(page, 'SVG');
+  await setFrames(page, 24);
+  await importFilm(page, 'six-colors.webm');
+  const first = await save(page, 'SVG');
   await importFile(page, 'six-colors.webm');
   await expect(page.getByRole('progressbar')).toBeVisible();
-  await expectIdle(page);
-  const second = await exportFile(page, 'SVG');
+  await expectImported(page, 'six-colors.webm');
+  const second = await save(page, 'SVG');
   expect(second.bytes.equals(first.bytes)).toBe(true);
 
-  await page.getByRole('slider', { name: 'Samples' }).focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(page.locator(CELLS)).toHaveCount(36);
-  await expect(page.getByLabel(strip)).toBeEnabled();
-  const cells = svgCells((await exportFile(page, 'SVG')).bytes.toString());
+  await setFrames(page, 36);
+  const cells = await readCells(page);
+  expect(cells).toHaveLength(36);
   cells.forEach((cell, i) => {
-    expectNear(cell.rgb, REEL[Math.floor(i / 6)] as (typeof REEL)[number]);
+    expectNear(cell.rgb, REEL[Math.floor(i / 6)] as Rgb);
   });
 });
 
@@ -243,116 +238,95 @@ test('shows progress and restores the previous poster when canceled', async ({ p
   await slowSeeks(page, 60);
   await trackObjectUrls(page);
   await openBarcode(page);
-  const before = await exportFile(page, 'SVG');
+  const before = await save(page, 'SVG');
   await importFile(page, 'six-colors.webm');
-  await expect(page.getByText(/^Sampling [1-9]\d* of 72$/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeDisabled();
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(
-    page.getByText('Sampling canceled. Your previous poster is unchanged.'),
-  ).toBeVisible();
-  await expect(page.getByLabel(strip)).toBeFocused();
-  await expect(page.locator('.source-name')).toHaveText('Synthetic demo');
-  const after = await exportFile(page, 'SVG');
+  await expectReading(page, 'six-colors.webm');
+  await expect(page.getByRole('progressbar', { name: 'Importing the film' })).toBeVisible();
+  // A poster of half a film cannot be saved by accident.
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Save (PNG|SVG)$/ })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await cancel(page).click();
+  await expect(page.getByText('Import canceled. Your previous poster is back.')).toBeVisible();
+  await expect(page.locator('.stage')).toBeFocused();
+  await expect(projectName(page)).toContainText('Low Light Ferry');
+  await idle(page);
+  const after = await save(page, 'SVG');
   expect(after.name).toBe(before.name);
   expect(after.bytes.equals(before.bytes)).toBe(true);
-  await expect.poll(() => liveObjectUrls(page), { timeout: 15_000 }).toBe(0);
+  await expect.poll(() => liveObjectUrls(page), { timeout: 65_000 }).toBe(0);
 });
 
 test('a newer import replaces one that is still running', async ({ page }) => {
-  await slowSeeks(page, 40);
+  await slowSeeks(page, 20);
   await openBarcode(page);
-  await setDemoSamples(page, 24);
+  await setFrames(page, 24);
   await importFile(page, 'reversed.webm');
-  await expect(page.getByText(/^Sampling [1-9]/)).toBeVisible();
-  await importFile(page, 'six-colors.mp4');
-  await expectImported(page, 'six-colors.mp4');
-  await expect(page.getByText('Sampling canceled')).toBeHidden();
-  expectReel(page, 'six-colors.mp4', svgCells((await exportFile(page, 'SVG')).bytes.toString()));
+  await expectReading(page, 'reversed.webm');
+  await importFilm(page, 'six-colors.mp4');
+  await expect(page.getByText('Import canceled')).toHaveCount(0);
+  expectReel(page, 'six-colors.mp4', await readCells(page));
 });
 
 test('keeps a title typed during an import, and restores the old one on cancel', async ({
   page,
 }) => {
-  await slowSeeks(page, 60);
-  await openBarcode(page);
-  await setDemoSamples(page, 24);
-  const title = page.getByRole('textbox', { name: 'Title' });
+  await slowSeeks(page, 30);
+  await open(page);
+  await panel(page, 'Words');
   await importFile(page, 'six-colors.webm');
-  await expect(title).toHaveValue('Six Colors');
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(title).toHaveValue('Low Light Ferry');
+  await expect(titleField(page)).toHaveValue('Six Colors');
+  await cancel(page).click();
+  await expect(titleField(page)).toHaveValue('Low Light Ferry');
 
   await importFile(page, 'six-colors.webm');
-  await expect(title).toHaveValue('Six Colors');
-  await title.fill('Color Reel');
+  await expect(titleField(page)).toHaveValue('Six Colors');
+  await titleField(page).fill('Color Reel');
   await expectImported(page, 'six-colors.webm');
-  await expect(title).toHaveValue('Color Reel');
-  await expect(page.getByText('Sampled 24 frames from six-colors.webm')).toHaveAttribute(
-    'role',
-    'status',
-  );
+  await expect(titleField(page)).toHaveValue('Color Reel');
 });
 
 test('gives keyboard focus back when a job ends', async ({ page }) => {
-  await slowSeeks(page, 30);
-  await openBarcode(page);
-  await setDemoSamples(page, 24);
-  await importFile(page, 'letterboxed.mp4');
-  await expectImported(page, 'letterboxed.mp4');
-  // The switch cannot be used during a job, so it loses the focus for a while.
-  const crop = page.getByRole('switch', { name: 'Crop black bars' });
-  await crop.focus();
+  await slowSeeks(page, 15);
+  await open(page);
+  await importFilm(page, 'letterboxed.mp4');
+  // The switch cannot be used during a job, so it could lose the focus.
+  await bars(page).focus();
   await page.keyboard.press('Space');
   await expect(page.getByRole('progressbar')).toBeVisible();
-  await expectIdle(page);
-  await expect(crop).toBeFocused();
+  await expectImported(page, 'letterboxed.mp4');
+  await expect(bars(page)).toBeFocused();
 
+  // The button of the job goes away with it.
   await page.keyboard.press('Space');
-  await page.getByRole('button', { name: 'Cancel' }).focus();
-  await expectIdle(page);
-  await expect(page.getByLabel(strip)).toBeFocused();
+  await cancel(page).focus();
+  await expectImported(page, 'letterboxed.mp4');
+  await expect(page.locator('.stage')).toBeFocused();
 });
 
-test('adds up key presses on the sample slider, also while it samples', async ({ page }) => {
-  await slowSeeks(page, 40);
+test('takes another number of frames while a film is read', async ({ page }) => {
+  await slowSeeks(page, 30);
   await openBarcode(page);
   await importFile(page, 'six-colors.webm');
+  await expectReading(page, 'six-colors.webm');
+  await framesField(page).fill('24');
+  for (let i = 0; i < 4; i++) await framesField(page).press('ArrowUp');
+  await expect(framesField(page)).toHaveValue('28');
+  await expect(job(page)).toBeVisible();
   await expectImported(page, 'six-colors.webm');
-  const samples = page.getByRole('slider', { name: 'Samples' });
-  await samples.focus();
-  for (let i = 0; i < 4; i++) await samples.press('ArrowRight', { delay: 60 });
-  await expect(samples).toHaveValue('120');
-  await expect(page.getByText(/^Sampling [1-9]\d* of 120$/)).toBeVisible();
-  await expect(samples).toBeFocused();
-  // Another count replaces the job, and the count the film already has ends it.
-  await samples.press('Home');
-  await expect(page.getByText(/^Sampling [1-9]\d* of 24$/)).toBeVisible();
-  for (let i = 0; i < 4; i++) await samples.press('ArrowRight');
-  await expectIdle(page);
-  await expect(samples).toHaveValue('72');
-  await expect(samples).toBeFocused();
-  await expect(page.locator(CELLS)).toHaveCount(72);
+  await expect(page.locator(CELLS)).toHaveCount(28);
+  await expect(framesField(page)).toBeFocused();
+  await expect(projectName(page)).toContainText('Six Colors');
 });
 
-test('keeps the new file when the sample count changes during its import', async ({ page }) => {
-  await slowSeeks(page, 40);
-  await openBarcode(page);
-  await importFile(page, 'six-colors.webm');
-  await expect(page.getByText(/^Sampling [1-9]/)).toBeVisible();
-  await setSamples(page, 24);
-  await expect(page.getByText(/^Sampling \d+ of 24$/)).toBeVisible();
-  await expectImported(page, 'six-colors.webm');
-  await expect(page.locator(CELLS)).toHaveCount(24);
-  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Six Colors');
-});
-
-test('draws Strata from the first samples of an import', async ({ page }) => {
+test('draws the poster from the first moments of an import', async ({ page }) => {
   await slowSeeks(page, 120);
   await open(page);
+  await chooseArtwork(page, 'Strata');
   await importFile(page, 'six-colors.webm');
-  await expect(page.getByText(/^Sampling [2-6] of 72$/)).toBeVisible();
-  await expect(page.locator('.poster .art path')).not.toHaveCount(0);
+  await expect(job(page)).toContainText(/ [2-9] of \d+/);
+  await expect(page.locator('.poster [data-layer="art"] path')).not.toHaveCount(0);
+  await expect(page.getByRole('img', { name: /“Six Colors”/ })).toBeVisible();
 });
 
 test('gives up on a seek that never settles', async ({ page }) => {
@@ -362,7 +336,7 @@ test('gives up on a seek that never settles', async ({ page }) => {
   await page.clock.install();
   await openBarcode(page);
   await importFile(page, 'six-colors.webm');
-  await expect(page.getByText('Opening…')).toBeVisible();
+  await expect(page.getByText('Opening six-colors.webm')).toBeVisible();
   await expect(page.locator('video')).toHaveJSProperty('readyState', 4);
   await page.clock.fastForward(10_500);
   await expect(page.getByRole('alert')).toHaveText(
@@ -396,21 +370,22 @@ for (const [name, file, message] of rejected) {
     allow(problems, /Media resource blob:\S+ could not/);
     await trackObjectUrls(page);
     await openBarcode(page);
+    const before = await marked(page).getAttribute('aria-valuetext');
     if (typeof file === 'string') await importFile(page, file);
     else await page.getByTestId('file-input').setInputFiles(file);
     await expect(page.getByRole('alert')).toHaveText(message);
-    await expect(page.locator('.source-name')).toHaveText('Synthetic demo');
+    await expect(projectName(page)).toContainText('Low Light Ferry');
     await expect(page.locator(CELLS)).toHaveCount(72);
     expect(await liveObjectUrls(page)).toBe(0);
     await expect(page.locator('video')).toHaveCount(0);
     await page.getByRole('button', { name: 'Dismiss' }).click();
-    await expect(page.getByText('Sample 37 of 72')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(marked(page)).toHaveAttribute('aria-valuetext', before as string);
   });
 }
 
 test('accepts a video dropped anywhere on the page', async ({ page }) => {
-  await openBarcode(page);
-  const { readFile } = await import('node:fs/promises');
+  await open(page);
   const data = (await readFile(fixture('six-colors.webm'))).toString('base64');
   const transfer = await page.evaluateHandle((encoded) => {
     const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
@@ -418,9 +393,10 @@ test('accepts a video dropped anywhere on the page', async ({ page }) => {
     dataTransfer.items.add(new File([bytes], 'dropped.webm', { type: 'video/webm' }));
     return dataTransfer;
   }, data);
+  const note = page.getByText('Drop a video, a project, presets or a font');
   await page.dispatchEvent('.inspector', 'dragover', { dataTransfer: transfer });
-  await expect(page.getByText('Drop a video to sample it. It stays on this device.')).toBeVisible();
+  await expect(note).toBeVisible();
   await page.dispatchEvent('.inspector', 'drop', { dataTransfer: transfer });
   await expectImported(page, 'dropped.webm');
-  await expect(page.getByText('Drop a video')).toBeHidden();
+  await expect(note).toBeHidden();
 });

@@ -16,7 +16,17 @@ import {
   partialFilm,
   SCAN_SIZE,
 } from './film.ts';
-import { begin, commit, type History, redo, settle, states, undo } from './history.ts';
+import {
+  begin,
+  commit,
+  type History,
+  redo,
+  redoLabel,
+  settle,
+  states,
+  undo,
+  undoLabel,
+} from './history.ts';
 import type { FilmReader, StillRequest, Wanted } from './reader.ts';
 
 /** What undo goes back to: the document, and which film it is about. */
@@ -192,15 +202,21 @@ export class Studio {
     if (history !== this.state.history) this.set({ history });
   };
 
-  undo = () => this.travel(undo);
-  redo = () => this.travel(redo);
+  undo = () => this.travel(undo, 'Undone', undoLabel);
+  redo = () => this.travel(redo, 'Redone', redoLabel);
 
-  private travel(move: (history: History<Design>) => History<Design>) {
+  private travel(
+    move: (history: History<Design>) => History<Design>,
+    did: string,
+    labelOf: (history: History<Design>) => string | null,
+  ) {
     // While a film is being imported, there is nothing to go back to but the poster before it.
     if (this.state.job?.kind === 'import') return this.cancel();
     const history = move(this.state.history);
     if (history === this.state.history) return;
-    this.set({ history, project: this.touched(), notice: null });
+    const label = labelOf(this.state.history)?.toLowerCase();
+    const summary = `${did}: ${label ?? 'last change'}`;
+    this.set({ history, project: this.touched(), notice: null, summary });
     this.resume();
   }
 

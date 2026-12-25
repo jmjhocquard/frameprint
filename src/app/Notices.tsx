@@ -1,7 +1,7 @@
 import { Button } from '@base-ui/react/button';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isDemo } from '../state/film.ts';
-import { filmOf } from '../state/studio.ts';
+import { filmOf, type Job } from '../state/studio.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { fonts, studio, useDoc, useFonts, useStudio } from './context.ts';
@@ -12,11 +12,22 @@ const STAY = 9000;
 
 function JobBar() {
   const job = useStudio((state) => state.job);
-  if (!job) return null;
+  return job && <RunningJob job={job} />;
+}
+
+function RunningJob({ job }: { job: Job }) {
+  const place = useRef<HTMLDivElement>(null);
+  // It goes when the job ends, and must not take the focus along with its button.
+  useLayoutEffect(
+    () => () => {
+      if (place.current?.contains(document.activeElement)) focusStage();
+    },
+    [],
+  );
   const { name, done, total, kind } = job;
   const isOpen = total !== null;
   return (
-    <div className="message job">
+    <div ref={place} className="message job">
       <span className="message-text">
         {isOpen ? `Reading ${name}` : `Opening ${name}`}
         {isOpen && (

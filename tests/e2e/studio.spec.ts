@@ -2,37 +2,24 @@ import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
-import { allow, expect, fixture, REEL, TOLERANCE, test } from './support.ts';
-
-/** Every test waits for the page to say that it is idle. */
-const idle = (page: Page) =>
-  expect(page.locator('.workspace')).toHaveAttribute('data-activity', 'idle', { timeout: 20_000 });
-async function openStudio(page: Page) {
-  await page.goto('./');
-  await idle(page);
-}
-const layer = (page: Page, id: string) => page.locator(`.poster [data-layer="${id}"]`);
-const outline = (page: Page, id: string) =>
-  layer(page, id)
-    .locator('path')
-    .evaluateAll((paths) => paths.map((path) => path.getAttribute('d')).join(' '));
-async function menu(page: Page, item: string) {
-  await page.getByRole('button', { name: 'Frameprint menu' }).click();
-  await page.getByRole('menuitem', { name: item }).click();
-}
-const panel = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).click();
-
-async function importFilm(page: Page, name: string, timeout = 20_000) {
-  await page.getByTestId('file-input').setInputFiles(fixture(name));
-  await expect(page.getByRole('status').filter({ hasText: `moments from ${name}` })).toBeAttached({
-    timeout,
-  });
-  await idle(page);
-}
+import {
+  allow,
+  expect,
+  idle,
+  importFilm,
+  layer,
+  menu,
+  open,
+  outline,
+  panel,
+  REEL,
+  save,
+  TOLERANCE,
+  test,
+} from './support.ts';
 
 test('shows a film that was shot upright the right way up', async ({ page }) => {
-  await openStudio(page);
+  await open(page);
   await importFilm(page, 'upright.mp4');
   const seen = await page
     .locator('.film-slot img')
@@ -53,20 +40,6 @@ test('shows a film that was shot upright the right way up', async ({ page }) => 
   expect(seen.bottom[2]).toBeGreaterThan((seen.bottom[0] ?? 0) + 100);
 });
 
-/** Saves the poster and returns the file. */
-async function save(page: Page, kind: 'PNG' | 'SVG' | 'PDF') {
-  await page.getByRole('button', { name: 'Export', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Export' });
-  await dialog.getByRole('radio', { name: kind, exact: true }).click();
-  const pending = page.waitForEvent('download');
-  await dialog.getByRole('button', { name: `Save ${kind}` }).click();
-  const file = await pending;
-  await expect(dialog.getByText(/^Saved /)).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
-  return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) };
-}
-
 test('needs no further script, on a phone or when the window narrows', async ({
   page,
   baseURL,
@@ -77,7 +50,7 @@ test('needs no further script, on a phone or when the window narrows', async ({
     html.includes(new URL(route.request().url()).pathname) ? route.continue() : route.abort(),
   );
   await page.setViewportSize({ width: 390, height: 664 });
-  await openStudio(page);
+  await open(page);
   expect((await save(page, 'SVG')).name).toBe('Low Light Ferry.svg');
   for (const [item, title] of [
     ['Projects', 'Projects'],
@@ -101,7 +74,7 @@ test('works on after the server is gone', async ({ page, problems }) => {
   // Browsers log what they could not fetch, which is the point of this test. Firefox also logs a
   // note about itself whenever a page, and not a worker, uses a CompressionStream.
   allow(problems, /Failed to load resource|ERR_FAILED|execution of microtasks on this page was/);
-  await openStudio(page);
+  await open(page);
   await page.route(/^http/, (route) => route.abort());
   // Without the worker, the film is read from a video player, which seeks to every frame.
   test.slow();
@@ -135,7 +108,7 @@ test('marks other frames with the arrow keys, and copies what is read from one @
   context,
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await openStudio(page);
+  await open(page);
   const marked = page.getByRole('slider', { name: 'Marked frame' });
   const at = async () => Number(await marked.inputValue());
   const first = await at();
@@ -156,7 +129,7 @@ test('marks other frames with the arrow keys, and copies what is read from one @
 });
 
 test('resets the design in one step, and keeps the words', async ({ page }) => {
-  await openStudio(page);
+  await open(page);
   await panel(page, 'Words');
   await page.getByLabel('Title', { exact: true }).fill('Night Ferry');
   await idle(page);
@@ -181,7 +154,7 @@ test.describe('type in the production build', () => {
     page.on('response', (response) => {
       if (/\.(wasm|woff2)$/.test(response.url())) files.push(response.url());
     });
-    await openStudio(page);
+    await open(page);
     // Text that is still text would mean that HarfBuzz or the font did not arrive.
     await expect(page.locator('.poster text')).toHaveCount(0);
     const first = await outline(page, 'title');
@@ -207,7 +180,7 @@ test.describe('type in the production build', () => {
   });
 
   test('sets letters that the font lacks in a stand-in', async ({ page }) => {
-    await openStudio(page);
+    await open(page);
     await panel(page, 'Words');
     for (const title of ['Ночной паром', 'القطار', 'रात की नाव']) {
       const before = await outline(page, 'title');
@@ -225,7 +198,7 @@ test.describe('files', () => {
 
   for (const kind of ['PNG', 'PDF', 'SVG', 'JPEG', 'WebP']) {
     test(`writes a ${kind} of the poster`, async ({ page, browserName }) => {
-      await openStudio(page);
+      await open(page);
       await page.getByRole('button', { name: 'Export', exact: true }).click();
       const dialog = page.getByRole('dialog', { name: 'Export' });
       await dialog.getByRole('radio', { name: kind, exact: true }).click();
@@ -274,7 +247,7 @@ test.describe('files', () => {
   }
 
   test('paints the same colors into a PNG as on screen', async ({ page }) => {
-    await openStudio(page);
+    await open(page);
     await page.getByRole('button', { name: 'Export', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Export' });
     const field = dialog.getByLabel('Resolution');
@@ -339,7 +312,7 @@ test.describe('files', () => {
 
 test.describe('working on a poster', () => {
   test('reads a film and puts its colors on the poster', async ({ page }) => {
-    await openStudio(page);
+    await open(page);
     await importFilm(page, 'six-colors.mp4');
     await expect(page.locator('.project-name')).toContainText('Six Colors');
     const marked = page.getByRole('slider', { name: 'Marked frame' });
@@ -366,7 +339,7 @@ test.describe('working on a poster', () => {
   });
 
   test('moves the title by hand in one step, and puts it back', async ({ page }) => {
-    await openStudio(page);
+    await open(page);
     const title = layer(page, 'title');
     const box = await title.boundingBox();
     if (!box) throw new Error('The title is not on the page.');
@@ -385,7 +358,7 @@ test.describe('working on a poster', () => {
   });
 
   test('selects with a frame, and works from the menu of the right button', async ({ page }) => {
-    await openStudio(page);
+    await open(page);
     const poster = await page.getByTestId('poster').boundingBox();
     if (!poster) throw new Error('There is no poster on the page.');
     const selected = page.locator('.outline:not(.quiet)');
@@ -415,7 +388,7 @@ test.describe('working on a poster', () => {
   });
 
   test('makes the film higher, and keeps it so', async ({ page }) => {
-    await openStudio(page);
+    await open(page);
     const strip = page.locator('.strip');
     const height = async () => (await strip.boundingBox())?.height ?? 0;
     const usual = await height();
@@ -437,7 +410,7 @@ test.describe('working on a poster', () => {
   });
 
   test('moves a color as far as wanted, and lets go of the order again', async ({ page }) => {
-    await openStudio(page);
+    await open(page);
     await page.getByRole('tab', { name: 'Color', exact: true }).click();
     const colors = page.locator('.color-trigger');
     const before = await colors.allTextContents();
@@ -458,7 +431,7 @@ test.describe('working on a poster', () => {
   });
 
   test('filters fonts by kind, and says so if none is left', async ({ page }) => {
-    await openStudio(page);
+    await open(page);
     await page.getByRole('tab', { name: 'Type', exact: true }).click();
     // An untouched poster has nothing to reset.
     await expect(page.getByRole('button', { name: /^Reset/ })).toHaveCount(0);
@@ -474,7 +447,7 @@ test.describe('working on a poster', () => {
   });
 
   test('exports by presets, and keeps one of its own', async ({ page }) => {
-    await openStudio(page);
+    await open(page);
     await page.getByRole('button', { name: 'Export', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Export' });
     const choose = async (name: string) => {
@@ -503,7 +476,7 @@ test.describe('working on a poster', () => {
   });
 
   test('keeps the project for the next visit', async ({ page }) => {
-    await openStudio(page);
+    await open(page);
     await panel(page, 'Words');
     await page.getByLabel('Title', { exact: true }).fill('Night Ferry');
     await expect(page.getByText('Saved in this browser')).toBeVisible();
@@ -513,7 +486,7 @@ test.describe('working on a poster', () => {
   });
 
   test('opens a film again that undo went away from and came back to', async ({ page }) => {
-    await openStudio(page);
+    await open(page);
     await importFilm(page, 'six-colors.mp4');
     const name = page.locator('.project-name');
     for (const keys of [null, 'Control+z', 'Control+Shift+z']) {
@@ -528,7 +501,7 @@ test.describe('working on a poster', () => {
   });
 
   test('keeps both versions when a project is changed in two tabs', async ({ page, context }) => {
-    await openStudio(page);
+    await open(page);
     await panel(page, 'Words');
     const title = page.getByLabel('Title', { exact: true });
     await title.fill('Night Ferry');
@@ -536,7 +509,7 @@ test.describe('working on a poster', () => {
 
     // The second tab has something else open and names the first one's project in the list.
     const other = await context.newPage();
-    await openStudio(other);
+    await open(other);
     await expect(other.locator('.project-name')).toContainText('Night Ferry');
     await menu(other, 'New project');
     await expect(other.locator('.project-name')).not.toContainText('Night Ferry');
@@ -558,7 +531,7 @@ test.describe('working on a poster', () => {
 });
 
 test('has no accessibility problems a tool can find @mobile', async ({ page }) => {
-  await openStudio(page);
+  await open(page);
   for (const name of ['Looks', 'Artwork', 'Color', 'Type', 'Layout', 'Words', 'Layers']) {
     const tab = page.getByRole('tab', { name, exact: true });
     if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();

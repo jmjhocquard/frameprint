@@ -45,48 +45,82 @@ export const test = base.extend<{ problems: string[] }>({
   ],
 });
 
+/** Every test waits for the page to say that it is idle. */
+export const idle = (page: Page) =>
+  expect(page.locator('.workspace')).toHaveAttribute('data-activity', 'idle', { timeout: 20_000 });
+
 export async function open(page: Page) {
   await page.goto('./');
-  await expect(page.locator('.poster text').first()).toBeVisible();
+  await idle(page);
 }
 
-/** Opens a tool panel where they sit behind tabs, on phones. */
-export async function openPanel(page: Page, name: 'Layout' | 'Color' | 'Finish' | 'Format') {
-  const tab = page.getByRole('tab', { name });
-  if (await tab.isVisible()) await tab.click();
+export const layer = (page: Page, id: string) => page.locator(`.poster [data-layer="${id}"]`);
+/** The letters of a text as they are drawn. */
+export const outline = (page: Page, id: string) =>
+  layer(page, id)
+    .locator('path')
+    .evaluateAll((paths) => paths.map((path) => path.getAttribute('d')).join(' '));
+
+export async function menu(page: Page, item: string) {
+  await page.getByRole('button', { name: 'Frameprint menu' }).click();
+  await page.getByRole('menuitem', { name: item }).click();
 }
 
-type LayoutName =
-  | 'Strata'
-  | 'Barcode'
-  | 'Horizon'
-  | 'Scenes'
-  | 'Squares'
-  | 'Rings'
-  | 'Pictures'
-  | 'Palette'
-  | 'Rows'
-  | 'Grid';
-
-export async function chooseLayout(page: Page, name: LayoutName) {
-  await openPanel(page, 'Layout');
-  await page.getByRole('radio', { name, exact: true }).click();
+type Panel =
+  | ('Looks' | 'Artwork' | 'Color' | 'Type' | 'Layout' | 'Words' | 'Layers')
+  /** Only where the window has no room for them beside the poster. */
+  | ('Film' | 'Format' | 'Selected');
+/** Opens a panel, and leaves it open if it is already. */
+export async function panel(page: Page, name: Panel) {
+  const tab = page.getByRole('tab', { name, exact: true });
+  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+  await expect(page.getByRole('tabpanel', { name, exact: true })).toBeVisible();
 }
 
+export async function chooseArtwork(page: Page, name: string) {
+  await panel(page, 'Artwork');
+  const option = page
+    .getByRole('radiogroup', { name: 'Artwork' })
+    .getByRole('radio', { name, exact: true });
+  await option.click();
+  await expect(option).toBeChecked();
+}
+
+/** Which color of a frame is printed. The artwork panel has to be open. */
 export async function chooseColor(page: Page, name: 'Average' | 'Dominant' | 'Vivid') {
-  await openPanel(page, 'Color');
-  await page.getByRole('radio', { name }).click();
+  await page.getByRole('combobox', { name: 'Color of a frame' }).click();
+  await page.getByRole('option', { name: new RegExp(`^${name}`) }).click();
+  await expect(page.getByRole('combobox', { name: 'Color of a frame' })).toHaveText(
+    new RegExp(`^${name}`),
+  );
 }
 
 /** One flat cell per sample in a known reading, so that every sample can be checked. */
 export async function openBarcode(page: Page) {
   await open(page);
-  await chooseLayout(page, 'Barcode');
+  await chooseArtwork(page, 'Barcode');
   await chooseColor(page, 'Average');
 }
 
-/** The artwork of the preview, one element per sample in flat layouts. */
-export const CELLS = '.poster .art rect:not(.paper)';
+/** The artwork of the preview, one element per sample in flat compositions. */
+export const CELLS = '.poster [data-layer="art"] rect';
+
+export const framesField = (page: Page) => page.getByLabel('Frames', { exact: true });
+/** How many moments the poster shows. The film itself is not read again for it. */
+export async function setFrames(page: Page, count: number) {
+  await framesField(page).fill(String(count));
+  await framesField(page).press('Tab');
+  await expect(framesField(page)).toHaveValue(String(count));
+}
+
+export const marked = (page: Page) => page.getByRole('slider', { name: 'Marked frame' });
+export const projectName = (page: Page) => page.locator('.project-name');
+export const titleField = (page: Page) => page.getByLabel('Title', { exact: true });
+export const job = (page: Page) => page.locator('.message.job');
+export const cancel = (page: Page) => job(page).getByRole('button', { name: 'Cancel' });
+/** The film is open, and its first moments have arrived. */
+export const expectReading = (page: Page, name: string) =>
+  expect(job(page).getByText(`Reading ${name}`)).toContainText(/[1-9]\d* of \d+$/);
 
 export const engineOf = (page: Page) => page.context().browser()?.browserType().name();
 
@@ -101,41 +135,30 @@ export async function importFile(page: Page, file: string) {
   return input.setInputFiles({ name: file, mimeType: 'video/mp4', buffer: bytes });
 }
 
-/** The name appears as soon as an import starts, so the end is when the frames can be used. */
-export async function expectImported(page: Page, name: string) {
-  await expect(page.locator('.source-name')).toHaveText(name);
-  await expectIdle(page);
+/** Waits until every moment of a film has been read, which the page says to screen readers. */
+export async function expectImported(page: Page, name: string, timeout = 20_000) {
+  await expect(page.getByRole('status').filter({ hasText: `moments from ${name}` })).toBeAttached({
+    timeout,
+  });
+  await idle(page);
+}
+export async function importFilm(page: Page, name: string, timeout?: number) {
+  await importFile(page, name);
+  await expectImported(page, name, timeout);
 }
 
-export async function setSamples(page: Page, count: number) {
-  const slider = page.getByRole('slider', { name: 'Samples' });
-  await slider.focus();
-  await page.keyboard.press('Home');
-  for (let n = 24; n < count; n += 12) await page.keyboard.press('ArrowRight');
-  await expect(slider).toHaveValue(String(count));
-  // Leaving the slider uses the count at once instead of waiting for more keys.
-  await slider.blur();
-}
-
-/** Waits for the job that is running, or that a count has just started, to end. */
-export async function expectIdle(page: Page) {
-  await expect(page.getByRole('progressbar')).toBeHidden({ timeout: 20_000 });
-  await expect(page.getByLabel('Marked frame')).toBeEnabled();
-}
-
-/** Draws the demo at another count and waits for it, so that Cancel goes back to that. */
-export async function setDemoSamples(page: Page, count: number) {
-  await setSamples(page, count);
-  await expect(page.getByLabel('Marked frame')).toHaveAttribute('max', String(count - 1));
-  await expectIdle(page);
-}
-
-export async function exportFile(page: Page, format: 'PNG' | 'PNG-large' | 'SVG') {
-  const pending = page.waitForEvent('download');
+/** Saves the poster and returns the file. */
+export async function save(page: Page, kind: 'PNG' | 'SVG' | 'PDF') {
   await page.getByRole('button', { name: 'Export', exact: true }).click();
-  await page.locator(`[data-format=${format.toLowerCase()}]`).click();
-  const download = await pending;
-  return { name: download.suggestedFilename(), bytes: await readFile(await download.path()) };
+  const dialog = page.getByRole('dialog', { name: 'Export' });
+  await dialog.getByRole('radio', { name: kind, exact: true }).click();
+  const pending = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: `Save ${kind}` }).click();
+  const file = await pending;
+  await expect(dialog.getByText(/^Saved /)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) };
 }
 
 /** The parts of a PNG file in order, each with the checksum that is written after it. */
@@ -161,10 +184,12 @@ export interface SvgCell {
   rgb: Rgb;
 }
 
+/** Every flat rectangle of an exported poster but the paper, in units of the drawing. */
 export function svgCells(svg: string): SvgCell[] {
   const pattern =
-    /<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)" fill="#(..)(..)(..)"(?: shape-rendering="crispEdges")?\/>/g;
-  return [...svg.matchAll(pattern)].map(([, x, y, w, h, ...hex]) => ({
+    /<rect x="([-\d.]+)" y="([-\d.]+)" width="([\d.]+)" height="([\d.]+)" fill="#(..)(..)(..)"\/>/g;
+  // The paper lies before the first layer.
+  return [...svg.slice(svg.indexOf('<g')).matchAll(pattern)].map(([, x, y, w, h, ...hex]) => ({
     x: Number(x),
     y: Number(y),
     w: Number(w),
@@ -172,17 +197,7 @@ export function svgCells(svg: string): SvgCell[] {
     rgb: hex.map((v) => Number.parseInt(v, 16)) as Rgb,
   }));
 }
-
-/** The left edge, baseline and size of every line of text. */
-export function svgTexts(svg: string) {
-  return [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*font-size="([\d.]+)"/g)].map(
-    (m) => ({
-      x: Number(m[1]),
-      y: Number(m[2]),
-      size: Number(m[3]),
-    }),
-  );
-}
+export const readCells = async (page: Page) => svgCells((await save(page, 'SVG')).bytes.toString());
 
 /** Decodes an exported file on a blank page, outside the app and its security policy. */
 export async function readPixels(
@@ -190,11 +205,10 @@ export async function readPixels(
   bytes: Buffer,
   type: string,
   points: [number, number][],
-  texts: { x: number; y: number; size: number }[] = [],
 ) {
   const blank = await page.context().newPage();
   const result = await blank.evaluate(
-    async ({ data, type, points, texts }) => {
+    async ({ data, type, points }) => {
       const image = new Image();
       image.src = `data:${type};base64,${data}`;
       await image.decode();
@@ -208,23 +222,9 @@ export async function readPixels(
         width: canvas.width,
         height: canvas.height,
         colors: points.map(([x, y]) => [...context.getImageData(x, y, 1, 1).data].slice(0, 3)),
-        // Where the ink of each line starts and ends, and how much there is, on ivory paper.
-        ink: texts.map(({ x, y, size }) => {
-          // The whole line: up to whatever is printed to the right of it, or to the edge.
-          const beside = texts.map((other) => other.x).filter((left) => left > x);
-          const width = Math.floor(Math.min(canvas.width, ...beside) - x);
-          const { data } = context.getImageData(x, y - size, width, Math.round(size * 1.2));
-          const inked = [...data.keys()].filter((i) => i % 4 === 0 && (data[i] as number) < 170);
-          const columns = inked.map((i) => (i / 4) % width);
-          return {
-            count: inked.length,
-            left: columns.reduce((a, b) => Math.min(a, b), width),
-            right: columns.reduce((a, b) => Math.max(a, b), 0),
-          };
-        }),
       };
     },
-    { data: bytes.toString('base64'), type, points, texts },
+    { data: bytes.toString('base64'), type, points },
   );
   await blank.close();
   return result;
