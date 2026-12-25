@@ -1852,6 +1852,8 @@ progress::-moz-progress-bar {
 }
 
 .moment-words {
+  /* As wide for every frame, whatever is said about it, so that the rows below do not jump. */
+  flex: 0 1 19rem;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1865,6 +1867,15 @@ progress::-moz-progress-bar {
 
 .moment-actions {
   flex: 1 1 30rem;
+}
+
+.moment-actions > .button:first-child {
+  min-width: 6.75rem;
+}
+
+.moment-place {
+  min-width: 7.5rem;
+  text-align: right;
 }
 
 /* Dialogs */
@@ -2067,8 +2078,14 @@ progress::-moz-progress-bar {
 
 @media (max-width: 1099px) {
   .project-status,
+  /* The two fields keep their names for those who cannot see where they are. */
   .film-span .secondary {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .film-bar,

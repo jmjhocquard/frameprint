@@ -4,6 +4,7 @@ import { drawSample, type Frame } from '../../src/core/film.ts';
 import { DEFAULT_SELECTION } from '../../src/core/selection.ts';
 import {
   freeNeighbor,
+  modeChange,
   moveSample,
   orderSamples,
   swappedFrom,
@@ -20,6 +21,14 @@ const reel = [
   frame(5, [235, 235, 235]),
 ];
 const at = (times: readonly number[]) => times.map((t) => reel[t - 1] as Frame);
+
+describe('another way of choosing', () => {
+  it('lets go of what was picked by hand, and of nothing else', () => {
+    expect(modeChange('manual', 'scenes')).toEqual({ mode: 'scenes', included: [] });
+    expect(modeChange('even', 'scenes')).toEqual({ mode: 'scenes' });
+    expect(modeChange('manual', 'manual')).toEqual({ mode: 'manual' });
+  });
+});
 
 describe('neighbors that are free', () => {
   it('skips moments that are in use', () => {

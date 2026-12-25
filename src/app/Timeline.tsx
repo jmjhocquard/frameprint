@@ -7,6 +7,7 @@ import { formatTime, parseTime } from '../core/sampling.ts';
 import { indexAt, nearestIndex } from '../core/selection.ts';
 import {
   freeNeighbor,
+  modeChange,
   moveSample,
   ORDERS,
   type Order,
@@ -30,7 +31,7 @@ import {
 } from './context.ts';
 import { AddByTime, editSelection, ModePicker, SceneSteps } from './FilmTools.tsx';
 import { NumberInput, Toggle } from './fields.tsx';
-import { hoverTime, useAtom } from './ui.ts';
+import { focusFilm, hoverTime, useAtom } from './ui.ts';
 
 const MAX_ZOOM = 16;
 /** Moments that one press reads around the marked frame. */
@@ -86,9 +87,7 @@ export function Timeline() {
           onChange={(mode) => {
             // By hand begins with what is there, instead of an empty poster.
             if (mode === 'manual') studio.pickByHand(samples.map(({ time }) => time));
-            // What was picked by hand would otherwise all stay in the poster.
-            else if (selection.mode === 'manual') editSelection('Choose frames', { mode, included: [] });
-            else editSelection('Choose frames', { mode });
+            else editSelection('Choose frames', modeChange(selection.mode, mode));
           }}
         />
         {selection.mode === 'manual' ? (
@@ -340,7 +339,8 @@ function setLimit(side: 'from' | 'to', time: number, duration: number) {
     editSelection(label, { from: next <= least / 4 ? null : Number(next.toFixed(3)) }, 'from');
   } else {
     const next = Math.max(time, (from ?? 0) + least);
-    editSelection(label, { to: next >= duration - least / 4 ? null : Number(next.toFixed(3)) }, 'to');
+    const isEnd = next >= duration - least / 4;
+    editSelection(label, { to: isEnd ? null : Number(next.toFixed(3)) }, 'to');
   }
 }
 
@@ -360,7 +360,6 @@ function TimeInput(props: { label: string; time: number; onChange: (time: number
       <span className="secondary">{label}</span>
       <input
         className="text-input number"
-        inputMode="decimal"
         autoComplete="off"
         aria-invalid={isWrong || undefined}
         title="Minutes and seconds, such as 1:15.5"
@@ -395,7 +394,11 @@ function Span() {
           className="reset"
           aria-label="Use the whole film"
           title="Use the whole film"
-          onClick={() => editSelection('Whole film', { from: null, to: null })}
+          onClick={() => {
+            editSelection('Whole film', { from: null, to: null });
+            // This button goes away with the change.
+            focusFilm();
+          }}
         >
           <Icon name="ArrowCounterClockwise" size={12} />
         </Button>
@@ -465,8 +468,10 @@ let shuffles = 0;
 
 function OrderMenu({ samples }: { samples: readonly Frame[] }) {
   const { selection, art } = useDoc();
-  const choose = (order: Order) =>
-    editSelection('Order of frames', { order: orderSamples(samples, order, art.method, ++shuffles) });
+  const choose = (value: Order) => {
+    const order = orderSamples(samples, value, art.method, ++shuffles);
+    editSelection('Order of frames', { order });
+  };
   return (
     <Menu.Root>
       <Menu.Trigger className="button quiet">
@@ -502,6 +507,7 @@ function MomentBar(props: {
   const film = useFilm();
   const { selection } = useDoc();
   const canReadMore = useStudio(canRead);
+  const isBusy = useStudio((state) => state.job !== null) || isReading;
   const near = (times: readonly number[]) => times.some((t) => Math.abs(t - time) <= 0.002);
   const isExcluded = near(selection.excluded);
   const isPinned = selection.mode !== 'manual' && near(selection.included);
@@ -516,7 +522,8 @@ function MomentBar(props: {
     studio.mark(shown);
   };
   const original = swappedFrom(selection, time);
-  const move = (step: -1 | 1) => editSelection('Move frame', { order: moveSample(samples, time, step) });
+  const move = (step: -1 | 1) =>
+    editSelection('Move frame', { order: moveSample(samples, time, step) });
   // The part around the marked frame, about a tenth of the film but not less than two seconds.
   const reach = Math.max(1, film.duration / 20);
   const readCloser = () =>
@@ -540,66 +547,77 @@ function MomentBar(props: {
           </Button>
         ) : (
           <Button className="button quiet" onClick={() => studio.setMoment(time, 'always')}>
-            <Icon name="Plus" size={14} /> {isExcluded ? 'Bring back' : 'Use this frame'}
+            <Icon name="Plus" size={14} /> {isExcluded ? 'Bring back' : 'Use frame'}
           </Button>
         )}
-        {(isPinned || isExcluded) && selection.mode !== 'manual' && (
-          <Button className="button quiet" onClick={() => studio.setMoment(time, 'auto')}>
+        {/* What does not apply to a frame is only disabled. The poster would change its size if the
+            bar had one row for some frames and two for others. */}
+        {selection.mode !== 'manual' && (
+          <Button
+            className="button quiet"
+            focusableWhenDisabled
+            disabled={!isPinned && !isExcluded}
+            onClick={() => studio.setMoment(time, 'auto')}
+          >
             Decide by itself
           </Button>
         )}
-        {isUsed && (
-          <>
-            <IconButton
-              label="Swap for the frame before"
-              side="top"
-              disabled={earlier === null}
-              onClick={() => swap(earlier)}
-            >
-              <Icon name="CaretLeft" size={14} />
-            </IconButton>
-            <span className="secondary">Swap</span>
-            <IconButton
-              label="Swap for the frame after"
-              side="top"
-              disabled={later === null}
-              onClick={() => swap(later)}
-            >
-              <Icon name="CaretRight" size={14} />
-            </IconButton>
-            {original !== null && (
-              <Button className="button quiet" onClick={() => swap(original)}>
-                Undo swap
-              </Button>
-            )}
-            <span className="number secondary">
-              Place {place + 1} of {times.length}
-            </span>
-            <IconButton
-              label="Move earlier in the poster"
-              side="top"
-              disabled={place <= 0}
-              onClick={() => move(-1)}
-            >
-              <Icon name="ArrowUp" size={14} />
-            </IconButton>
-            <IconButton
-              label="Move later in the poster"
-              side="top"
-              disabled={place === times.length - 1}
-              onClick={() => move(1)}
-            >
-              <Icon name="ArrowDown" size={14} />
-            </IconButton>
-          </>
-        )}
+        <div className="scene-steps">
+          <IconButton
+            label="Swap for the frame before"
+            side="top"
+            disabled={earlier === null}
+            onClick={() => swap(earlier)}
+          >
+            <Icon name="CaretLeft" size={14} />
+          </IconButton>
+          <span className="secondary">Swap</span>
+          <IconButton
+            label="Swap for the frame after"
+            side="top"
+            disabled={later === null}
+            onClick={() => swap(later)}
+          >
+            <Icon name="CaretRight" size={14} />
+          </IconButton>
+          <IconButton
+            label="Undo swap"
+            side="top"
+            disabled={original === null}
+            onClick={() => swap(original)}
+          >
+            <Icon name="ArrowCounterClockwise" size={14} />
+          </IconButton>
+        </div>
+        <div className="scene-steps">
+          <span className="number secondary moment-place">
+            {isUsed ? `Place ${place + 1} of ${times.length}` : 'No place'}
+          </span>
+          <IconButton
+            label="Move earlier in the poster"
+            side="top"
+            disabled={place <= 0}
+            onClick={() => move(-1)}
+          >
+            <Icon name="ArrowUp" size={14} />
+          </IconButton>
+          <IconButton
+            label="Move later in the poster"
+            side="top"
+            disabled={place < 0 || place === times.length - 1}
+            onClick={() => move(1)}
+          >
+            <Icon name="ArrowDown" size={14} />
+          </IconButton>
+        </div>
         <div className="toolbar-group push">
-          <AddByTime disabled={isReading} />
+          <AddByTime />
         </div>
         {canReadMore && (
           <Button
             className="button quiet"
-            disabled={isReading || film.frames.length + CLOSER > MAX_FRAMES}
+            focusableWhenDisabled
+            disabled={isBusy || film.frames.length + CLOSER > MAX_FRAMES}
             onClick={() => void readCloser()}
           >
             Read closer here

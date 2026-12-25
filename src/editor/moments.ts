@@ -1,11 +1,18 @@
 import { chroma, type Method, toLab } from '../core/color.ts';
 import type { Frame } from '../core/film.ts';
-import type { Selection } from '../core/selection.ts';
+import type { Mode, Selection } from '../core/selection.ts';
 
 /** What can be done with single samples of a poster. Moments are named by their time. */
 
 const SAME = 0.002;
 const isSame = (a: number, b: number) => Math.abs(a - b) <= SAME;
+
+/**
+ * What another way of choosing frames changes. Those that were picked by hand would otherwise all
+ * stay in the poster.
+ */
+export const modeChange = (from: Mode, mode: Mode): Partial<Selection> =>
+  from === 'manual' && mode !== 'manual' ? { mode, included: [] } : { mode };
 
 /** The next moment before or after `time` that the poster does not show yet, or `null`. */
 export function freeNeighbor(

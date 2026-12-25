@@ -65,6 +65,10 @@ export const askZoom = (to: 'fit' | 'in' | 'out' | 'actual') =>
 /** For controls that go away when they are used: the keyboard goes on at the poster. */
 export const focusStage = () => document.querySelector<HTMLElement>('.stage')?.focus();
 
+/** The same for controls of the timeline, whose keyboard is the film. */
+export const focusFilm = () =>
+  document.querySelector<HTMLElement>('.film-input')?.focus({ preventScroll: true });
+
 /** Puts the cursor into the words of the selected free text, wherever its settings are shown. */
 export function editOwnText() {
   const find = () => document.querySelector<HTMLElement>('[data-field="own-text"]');

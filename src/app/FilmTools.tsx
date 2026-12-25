@@ -5,11 +5,14 @@ import type { Frame } from '../core/film.ts';
 import { parseTime } from '../core/sampling.ts';
 import type { Mode } from '../core/selection.ts';
 import { setIn } from '../doc/edit.ts';
+import { modeChange } from '../editor/moments.ts';
 import { sceneAt, sceneBeside, spread } from '../editor/ruler.ts';
 import { samplesOf } from '../state/film.ts';
+import { filmOf } from '../state/studio.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
-import { studio, useDoc, useFilm } from './context.ts';
+import { studio, useDoc, useFilm, useStudio } from './context.ts';
+import { focusFilm } from './ui.ts';
 
 export const editSelection = (
   label: string,
@@ -19,7 +22,7 @@ export const editSelection = (
 
 const MODES: readonly { value: Mode; label: string; note: string }[] = [
   { value: 'even', label: 'Evenly in time', note: 'The same time between all of them' },
-  { value: 'scenes', label: 'Every scene', note: 'Long scenes get more, and none is left out' },
+  { value: 'scenes', label: 'Every scene', note: 'The longest first, and more from long ones' },
   { value: 'change', label: 'Where it changes', note: 'More where the picture moves on' },
   { value: 'color', label: 'Most different colors', note: 'As unlike each other as they can be' },
   { value: 'manual', label: 'By hand', note: 'The ones you choose, beginning with these' },
@@ -35,7 +38,9 @@ function ModeItems({ samples }: { samples: readonly Frame[] }) {
     () =>
       MODES.map(({ value }) => {
         const all: readonly (Frame | null)[] =
-          value === 'manual' ? samples : samplesOf(film, { ...selection, mode: value });
+          value === 'manual'
+            ? samples
+            : samplesOf(film, { ...selection, ...modeChange(selection.mode, value) });
         return spread(
           all.filter((frame) => frame !== null),
           SHOWN,
@@ -70,7 +75,7 @@ export function ModePicker(props: {
   const { mode } = useDoc().selection;
   return (
     <Select.Root
-      items={MODES as { value: Mode; label: string }[]}
+      items={MODES}
       {...{ value: mode, disabled }}
       onValueChange={(next) => next !== null && onChange(next)}
     >
@@ -113,11 +118,13 @@ export function SceneSteps({ time, disabled }: { time: number; disabled: boolean
     from: here === 0 ? null : Number(scene.start.toFixed(3)),
     to: here === scenes.length - 1 ? null : Number(scene.end.toFixed(3)),
   };
+  // Back goes to the start of this scene first, unless the mark is there already.
+  const isInside = before !== null && sceneAt(scenes, before) === here;
   const isOnly = span.from === from && span.to === to;
   return (
     <div className="scene-steps">
       <IconButton
-        label="Scene before"
+        label={isInside ? 'Start of this scene' : 'Scene before'}
         side="top"
         disabled={disabled || before === null}
         onClick={() => studio.mark(before)}
@@ -139,7 +146,11 @@ export function SceneSteps({ time, disabled }: { time: number; disabled: boolean
         <Button
           className="button quiet"
           disabled={disabled}
-          onClick={() => editSelection('Only this scene', span)}
+          onClick={() => {
+            editSelection('Only this scene', span);
+            // This button goes away with the change.
+            focusFilm();
+          }}
         >
           Only this scene
         </Button>
@@ -149,28 +160,31 @@ export function SceneSteps({ time, disabled }: { time: number; disabled: boolean
 }
 
 /** Puts the frame at a typed time into the poster, whether it has been read before or not. */
-export function AddByTime({ disabled }: { disabled: boolean }) {
+export function AddByTime() {
   const { duration } = useFilm();
+  // Only one thing is read at a time. What has been typed waits in the field.
+  const isBusy = useStudio((state) => state.job !== null || filmOf(state).expected !== null);
   const [text, setText] = useState('');
   const time = parseTime(text);
   const isUsable = time !== null && time <= duration;
-  const add = async (at: number) => {
-    setText('');
-    await studio.addMoment(at);
-    studio.mark(at);
+  const add = async (wanted: number) => {
+    const added = await studio.addMoment(wanted);
+    if (added === null) return;
+    // The next time may have been typed while this one was read.
+    setText((now) => (now === text ? '' : now));
+    studio.mark(added);
   };
   return (
     <form
       className="time-field"
       onSubmit={(event) => {
         event.preventDefault();
-        if (isUsable && !disabled) void add(time);
+        if (isUsable && !isBusy) void add(time);
       }}
     >
       <input
         className="text-input number"
         aria-label="Time of a frame to add"
-        inputMode="decimal"
         autoComplete="off"
         placeholder="0:00.0"
         title="Minutes and seconds, such as 1:15.5"
@@ -178,7 +192,12 @@ export function AddByTime({ disabled }: { disabled: boolean }) {
         value={text}
         onChange={(event) => setText(event.target.value)}
       />
-      <Button className="button quiet" type="submit" disabled={!isUsable || disabled}>
+      <Button
+        className="button quiet"
+        type="submit"
+        disabled={!isUsable || isBusy}
+        focusableWhenDisabled
+      >
         Add frame
       </Button>
     </form>
