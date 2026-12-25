@@ -125,6 +125,13 @@ const whole = ({ width, height, margin, bleeds }: Plan): Box =>
     ? { x: 0, y: 0, w: width, h: height }
     : { x: margin, y: margin, w: width - margin * 2, h: height - margin * 2 };
 
+/**
+ * The width of a narrow column beside the picture: `w`, or up to `most` if the details need more, so
+ * that names are not broken in a face with wide letters.
+ */
+const roomy = (plan: Plan, w: number, most: number) =>
+  Math.max(w, Math.min(most, plan.stack(plan.details, most, plan.height).width * 1.001));
+
 /** The title across the whole head, as wide as the sheet, and the details in columns at the foot. */
 const headline: Scheme = {
   id: 'headline',
@@ -170,8 +177,9 @@ const side: Scheme = {
   arrange(plan) {
     const { width, height, margin, gap, short, title, heads, details, bleeds } = plan;
     const share = Math.min(0.5, Math.max(0.24, 1 - plan.artShare));
-    const column = width * share + (width < height ? width * 0.06 : 0);
-    const w = column - margin - gap;
+    const narrow = width * share + (width < height ? width * 0.06 : 0) - margin - gap;
+    const w = roomy(plan, narrow, width * 0.32);
+    const column = margin + w + gap;
     const facts = plan.stack(details, w, height * 0.5);
     const under = plan.stack(heads, w, height * 0.2);
     const space = under.height ? short * 0.025 : 0;
@@ -241,7 +249,7 @@ const centered: Scheme = {
     const block = title && plan.fitTitle({ w, h: height * 0.16 }, short * 0.11, 3);
     const space = short * 0.026;
     const parts = [
-      block ? block.height + block.descent * 0.5 : 0,
+      block ? block.height + block.descent * 0.9 : 0,
       under.height,
       facts.height,
     ].filter((part) => part > 0);
@@ -252,7 +260,7 @@ const centered: Scheme = {
     let y = top;
     if (title && block) {
       texts.push(put(title, block, { x: border, y, w }, 'center'));
-      y += block.height + block.descent * 0.5 + space;
+      y += block.height + block.descent * 0.9 + space;
     }
     texts.push(...under.place({ x: border, w, align: 'center' }, y));
     if (under.height) y += under.height + space;
@@ -349,8 +357,9 @@ const corner: Scheme = {
   arrange(plan) {
     const { width, height, margin, gap, short, title, heads, details, bleeds } = plan;
     const free = 1 - plan.artShare;
-    const left = Math.max(short * 0.24, width * (0.12 + free * 0.7));
-    const w = left - margin - gap;
+    const narrow = Math.max(short * 0.24, width * (0.12 + free * 0.7)) - margin - gap;
+    const w = roomy(plan, narrow, width * 0.3);
+    const left = margin + w + gap;
     const inner = width - margin * 2;
     const under = plan.stack(heads, inner, height * 0.12);
     const block =
