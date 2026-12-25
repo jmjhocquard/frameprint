@@ -1,6 +1,7 @@
 // Makes the original test clips in tests/fixtures. Requires ffmpeg with libx264 and libvpx-vp9.
 // `pnpm fixtures` makes all of them; `pnpm fixtures no-index.webm` makes only the ones it names.
 import { execFileSync } from 'node:child_process';
+import { rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const dir = fileURLToPath(new URL('../tests/fixtures/', import.meta.url));
@@ -144,4 +145,39 @@ ffmpeg(
   ...['-f', 'lavfi', '-i', 'color=c=0xc81e1e:s=192x108:r=12:d=2'],
   ...['-f', 'lavfi', '-i', 'sine=frequency=220:duration=2'],
   ...['-c:v', 'mpeg4', '-c:a', 'aac', '-b:a', '32k', '-shortest', 'unsupported-codec.mp4'],
+);
+
+// Phones store upright films lying on their side, with a note on how to turn them. Turned, this one
+// is red above and blue below.
+if (wanted.length === 0 || wanted.includes('upright.mp4')) {
+  const lying = 'upright-lying.mp4';
+  const run = (...args) =>
+    execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { cwd: dir, stdio: 'inherit' });
+  const half = (color) => ['-f', 'lavfi', '-i', `color=${color}:s=160x180:r=12:d=2`];
+  const beside = '[0][1]hstack,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[v]';
+  run(
+    ...[...half('0xc81e1e'), ...half('0x1e3cc8'), '-filter_complex', beside, '-map', '[v]'],
+    ...[...bt709, '-c:v', 'libx264', '-crf', '12', '-g', '6', lying],
+  );
+  run(
+    '-display_rotation',
+    '-90',
+    '-i',
+    lying,
+    '-c',
+    'copy',
+    '-movflags',
+    '+faststart',
+    'upright.mp4',
+  );
+  rmSync(`${dir}${lying}`);
+}
+
+// Pure red as old films store it, in BT.601 and without saying so. Read as high definition it would
+// be 255, 24, 0.
+ffmpeg(
+  ...['-f', 'lavfi', '-i', 'color=c=0xff0000:s=192x108:r=12:d=2,format=gbrp'],
+  ...['-vf', 'scale=out_color_matrix=bt601:out_range=tv,format=yuv420p'],
+  ...['-colorspace', 'unknown', '-color_primaries', 'unknown', '-color_trc', 'unknown'],
+  ...['-c:v', 'libx264', '-crf', '12', '-g', '6', '-movflags', '+faststart', 'unnamed-colors.mp4'],
 );

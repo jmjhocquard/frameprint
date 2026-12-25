@@ -16,6 +16,7 @@ import type { Region } from '../core/color.ts';
 import { midpoints } from '../core/sampling.ts';
 import { VideoError, videoError } from './errors.ts';
 import { completeColors } from './matrix.ts';
+import { nameAvc, namingDecoder } from './naming.ts';
 import type { FilmInfo, Moment, Reply, Request } from './protocol.ts';
 import { Easel, MEASURE_SIDE, type Shown, scanFrames, shrink } from './scan.ts';
 
@@ -23,6 +24,10 @@ declare const self: DedicatedWorkerGlobalScope;
 
 // A file that cannot be read is an answer for the user, not a warning for the console.
 Logging.level = LogLevel.Errors;
+
+if (typeof VideoDecoder !== 'undefined') {
+  Object.assign(self, { VideoDecoder: namingDecoder(VideoDecoder) });
+}
 
 /** Packets looked at to tell the frame rate. */
 const RATE_PACKETS = 300;
@@ -59,7 +64,17 @@ async function open(file: Blob): Promise<FilmInfo> {
     const { codedWidth = 0, codedHeight = 0, colorSpace } = config;
     const colors = completeColors(colorSpace ?? {}, codedWidth, codedHeight);
     // The library would take every video without a color matrix for high definition.
-    track.getDecoderConfig = async () => ({ ...config, colorSpace: colors });
+    const named = { ...config, colorSpace: colors };
+    if (colors.matrix === 'smpte170m' && config.codec.startsWith('avc') && config.description) {
+      const { description } = config;
+      const record = Uint8Array.from(
+        ArrayBuffer.isView(description)
+          ? new Uint8Array(description.buffer, description.byteOffset, description.byteLength)
+          : new Uint8Array(description),
+      );
+      named.description = nameAvc(record, colors.fullRange ?? false);
+    }
+    track.getDecoderConfig = async () => named;
   }
   const tracks = await input.getTracks();
   const starts = await Promise.all(tracks.map((t) => t.getFirstTimestamp()));

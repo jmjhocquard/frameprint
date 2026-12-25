@@ -101,6 +101,16 @@ for (const [file, frameAt] of Object.entries(NUMBERED)) {
   });
 }
 
+test('reads the colors of a film that does not name its matrix', async ({ page }) => {
+  await openBarcode(page);
+  await setDemoSamples(page, 24);
+  await importFile(page, 'unnamed-colors.mp4');
+  await expectImported(page, 'unnamed-colors.mp4');
+  const cells = svgCells((await exportFile(page, 'SVG')).bytes.toString());
+  expect(cells.length).toBeGreaterThan(0);
+  for (const { rgb } of cells) expectNear(rgb, [255, 0, 0]);
+});
+
 test('shows nothing of earlier frames through a transparent video', async ({ page }) => {
   await openBarcode(page);
   await setDemoSamples(page, 24);

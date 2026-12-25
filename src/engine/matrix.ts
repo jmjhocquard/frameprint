@@ -13,6 +13,7 @@ export const completeColors = (
 ): VideoColorSpaceInit => ({
   primaries: primaries ?? 'bt709',
   transfer: transfer ?? 'bt709',
-  matrix: matrix ?? matrixFor(width, height),
+  // Two names for the same matrix, of which Firefox knows only one.
+  matrix: matrix === 'bt470bg' ? 'smpte170m' : (matrix ?? matrixFor(width, height)),
   fullRange: fullRange ?? false,
 });
