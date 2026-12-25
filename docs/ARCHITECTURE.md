@@ -47,7 +47,7 @@ PNG files are encoded by the app in strips, so the size of a canvas does not lim
 - Letters that the chosen font lacks come from a bundled fallback, then from the fonts of the system. Those cannot be outlined: they stay live text, and are placed in a PDF as a picture. The interface says so.
 - Bundled fonts are WOFF2 files on the same origin, loaded when they are used. Only fonts whose license allows redistribution are bundled. A font that reserves its name is not modified.
 - The app unpacks its own WOFF2 files, which are packed without table transforms (`scripts/build-fonts.py`, which also holds the source and checksum of every font).
-- Gate: production build in three engines. So far the typesetter has run in Node and in a production build in Chromium, not yet in Firefox or WebKit. WebAssembly needs `'wasm-unsafe-eval'` in the content security policy; nothing else in it is relaxed for this.
+- The gate is passed: the browser tests set type with the production build in Chromium, Firefox and WebKit for Linux. WebAssembly needs `'wasm-unsafe-eval'` in the content security policy; nothing else in it is relaxed for this.
 
 ## Files on the device
 
