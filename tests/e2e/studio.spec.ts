@@ -5,10 +5,12 @@ import AxeBuilder from '@axe-core/playwright';
 import {
   allow,
   expect,
+  FOLLOWS_SCROLL,
   idle,
   importFilm,
   layer,
   menu,
+  nameOf,
   open,
   outline,
   panel,
@@ -148,8 +150,7 @@ test('resets the design in one step, and keeps the words', async ({ page }) => {
 
 test.describe('type in the production build', () => {
   test('sets the title as outlines, in fonts of every kind', async ({ page, problems }) => {
-    // Firefox remarks on how the library keeps an open list at its button. That is no fault.
-    allow(problems, /^\[JavaScript Warning: "This site appears to use a scroll-linked positioning/);
+    allow(problems, FOLLOWS_SCROLL);
     const files: string[] = [];
     page.on('response', (response) => {
       if (/\.(wasm|woff2)$/.test(response.url())) files.push(response.url());
@@ -224,7 +225,8 @@ test.describe('files', () => {
         return;
       }
       const path = 'path' in file ? await file.path() : fileURLToPath(file.url());
-      const name = 'path' in file ? file.suggestedFilename() : basename(path);
+      const suggested = 'path' in file ? file.suggestedFilename() : basename(path);
+      const name = await nameOf(page, suggested);
       expect(name).toBe(`Low Light Ferry.${kind === 'JPEG' ? 'jpg' : kind.toLowerCase()}`);
       const bytes = await readFile(path);
       // Playwright takes that tab for a navigation that never ends, so the text is read directly.
@@ -430,7 +432,8 @@ test.describe('working on a poster', () => {
     await expect(page.getByRole('button', { name: /^Leave color/ })).toHaveCount(0);
   });
 
-  test('filters fonts by kind, and says so if none is left', async ({ page }) => {
+  test('filters fonts by kind, and says so if none is left', async ({ page, problems }) => {
+    allow(problems, FOLLOWS_SCROLL);
     await open(page);
     await page.getByRole('tab', { name: 'Type', exact: true }).click();
     // An untouched poster has nothing to reset.
@@ -444,6 +447,28 @@ test.describe('working on a poster', () => {
     await page.keyboard.press('Escape');
     await page.getByRole('combobox', { name: 'Font', exact: true }).first().click();
     await expect(page.getByText('No font fits these words and filters.')).toBeVisible();
+  });
+
+  test('keeps an open list at its button while the panel scrolls', async ({ page, problems }) => {
+    allow(problems, FOLLOWS_SCROLL);
+    await page.setViewportSize({ width: 1440, height: 700 });
+    await open(page);
+    await panel(page, 'Type');
+    const button = page.getByRole('combobox', { name: 'Font', exact: true }).first();
+    await button.click();
+    const list = page.locator('.font-menu');
+    await expect(list).toBeVisible();
+    const apart = async () => {
+      const [from, to] = [await button.boundingBox(), await list.boundingBox()];
+      return (to?.y ?? 0) - (from?.y ?? 0);
+    };
+    // It grows into its place for a moment.
+    await expect.poll(async () => (await apart()) - (await apart())).toBe(0);
+    await page.waitForTimeout(300);
+    const [distance, top] = [await apart(), (await button.boundingBox())?.y ?? 0];
+    await page.locator('.panel:not([hidden])').evaluate((element) => element.scrollBy(0, 40));
+    await expect.poll(async () => (await button.boundingBox())?.y).toBeCloseTo(top - 40, 0);
+    await expect.poll(apart).toBeCloseTo(distance, 0);
   });
 
   test('exports by presets, and keeps one of its own', async ({ page }) => {

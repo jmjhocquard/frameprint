@@ -8,7 +8,7 @@ Status on 2026-12-25: the engine (`src/engine`), the selection (`src/core/scan.t
                                  │                     ▲
                                  └── stored locally    └── PosterDoc (what the user designs)
 
-Pure modules live in `src/core` and know nothing of React or the DOM. State lives in `src/state`, interface in `src/ui`.
+Pure modules live in `src/core` and know nothing of React or the DOM. State lives in `src/state`, interface in `src/app`.
 
 ## Engine
 
@@ -17,7 +17,8 @@ Pure modules live in `src/core` and know nothing of React or the DOM. State live
 - If the browser cannot decode the codec that way, a `<video>` element is sent to the middle of the wanted frame. The `mediaTime` it presents is compared with the time from the container, in both directions: v1.1 refused later frames only.
 - Firefox and WebKit answer with the time that was asked for instead of the time of the frame. That proves nothing, so there, and without a readable container, the film counts as unverified. The interface is to say which applied: exact, checked or unverified.
 - A video that names no color matrix is read as BT.601 up to 576 lines and below 1280 pixels in width, and as BT.709 above, as common players do.
-- Gate: whichever decoder is used has to match FFmpeg on numbered clips and on real films, in Chromium, Firefox and WebKit. A browser that says it supports a codec has not proven it. `tests/accuracy/run.mjs` makes the comparison; the gate is still open.
+- Gate: whichever decoder is used has to match FFmpeg on numbered clips and on real films, in Chromium, Firefox and WebKit. A browser that says it supports a codec has not proven it. `tests/accuracy/run.mjs` makes the comparison by colors, on 72 moments of a film.
+- The gate is passed for decoding in a worker. The numbered clips give all 120 frames in order in Chromium, Firefox and WebKit for Linux. In Big Buck Bunny and Tears of Steel, four moments of the scrolling credits looked more like a neighboring frame by their colors. `tests/accuracy/detail.mjs` compares edges and textures instead, and finds the right frame in all of them, in the three engines. The `<video>` element of WebKit for Linux is not that good: its H.264 frames can be up to two away, and the interface does not claim more.
 
 ## Scan and selection
 

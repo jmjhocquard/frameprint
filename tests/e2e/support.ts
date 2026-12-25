@@ -24,6 +24,14 @@ const allowed = new WeakMap<string[], RegExp>();
 /** Lets one kind of message pass, whenever it arrives. */
 export const allow = (problems: string[], pattern: RegExp) => void allowed.set(problems, pattern);
 
+/**
+ * Firefox remarks on this once a page when an open list follows its button while the panel behind it
+ * scrolls. Base UI moves it from a scroll listener, as it should: without that the list would stay
+ * behind. Seen by recording which code sets styles during scroll events.
+ */
+export const FOLLOWS_SCROLL =
+  /^\[JavaScript Warning: "This site appears to use a scroll-linked positioning effect/;
+
 /** Every test fails on an unexpected console message, page error or off-origin request. */
 export const test = base.extend<{ problems: string[] }>({
   problems: [
@@ -37,6 +45,15 @@ export const test = base.extend<{ problems: string[] }>({
       page.on('request', (request) => {
         const url = request.url();
         if (!url.startsWith(origin) && !/^(blob|data):/.test(url)) problems.push(`Request: ${url}`);
+      });
+      // Browsers may change the name of a file. What the app asked for is kept to compare it with.
+      await page.addInitScript(() => {
+        const state = Object.assign(window, { askedName: '' });
+        const { click } = HTMLAnchorElement.prototype;
+        HTMLAnchorElement.prototype.click = function () {
+          state.askedName = this.download;
+          click.call(this);
+        };
       });
       await use(problems);
       expect(problems.filter((text) => !allowed.get(problems)?.test(text))).toEqual([]);
@@ -163,6 +180,17 @@ export async function importFilm(page: Page, name: string, timeout?: number) {
   await expectImported(page, name, timeout);
 }
 
+/**
+ * The name that the app gave to a file. The one that the browser suggests has to be the same, except
+ * that the WebKit of Ubuntu 26.04 writes `_` for spaces, where the same version on 24.04 does not.
+ */
+export async function nameOf(page: Page, suggested: string) {
+  const asked = await page.evaluate(() => (window as unknown as { askedName: string }).askedName);
+  const isPlain = engineOf(page) !== 'webkit' || suggested.includes(' ');
+  expect(suggested).toBe(isPlain ? asked : asked.replaceAll(' ', '_'));
+  return asked;
+}
+
 /** Saves the poster and returns the file. */
 export async function save(page: Page, kind: 'PNG' | 'SVG' | 'PDF') {
   await page.getByRole('button', { name: 'Export', exact: true }).click();
@@ -174,7 +202,8 @@ export async function save(page: Page, kind: 'PNG' | 'SVG' | 'PDF') {
   await expect(dialog.getByText(/^Saved /)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) };
+  const name = await nameOf(page, file.suggestedFilename());
+  return { name, bytes: await readFile(await file.path()) };
 }
 
 /** The parts of a PNG file in order, each with the checksum that is written after it. */

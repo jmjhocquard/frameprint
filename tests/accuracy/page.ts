@@ -19,4 +19,16 @@ async function read(count: number, path: 'worker' | 'element') {
     frames: frames.map(({ time, grid }) => ({ time, grid })),
   };
 }
-Object.assign(window, { read });
+
+/** The pictures of single moments, for detail.mjs to compare in every detail. */
+async function look(times: number[], path: 'worker' | 'element') {
+  const file = (document.querySelector('#file') as HTMLInputElement).files?.[0] as File;
+  const { signal } = new AbortController();
+  const film = await FilmSource.open(file, signal, path);
+  const moments = await film.at(times, signal);
+  const { frames } = await film.scan(moments, { signal, keepBars: true, onFrame() {} });
+  const { info } = film;
+  film.close();
+  return { info, moments, frames: frames.map(({ time, picture }) => ({ time, picture })) };
+}
+Object.assign(window, { read, look });
