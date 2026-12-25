@@ -29,7 +29,7 @@ function RunningJob({ job }: { job: Job }) {
   return (
     <div ref={place} className="message job">
       <span className="message-text">
-        {isOpen ? `Reading ${name}` : `Opening ${name}`}
+        <span className="job-name">{isOpen ? `Reading ${name}` : `Opening ${name}`}</span>
         {isOpen && (
           <span className="number secondary">
             {' '}

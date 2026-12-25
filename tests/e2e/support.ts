@@ -153,7 +153,9 @@ export const job = (page: Page) => page.locator('.message.job');
 export const cancel = (page: Page) => job(page).getByRole('button', { name: 'Cancel' });
 /** The film is open, and its first moments have arrived. */
 export const expectReading = (page: Page, name: string) =>
-  expect(job(page).getByText(`Reading ${name}`)).toContainText(/[1-9]\d* of \d+$/);
+  expect(job(page).locator('.message-text')).toHaveText(
+    new RegExp(`^Reading ${name.replace('.', '\\.')} [1-9]\\d* of \\d+$`),
+  );
 
 export const engineOf = (page: Page) => page.context().browser()?.browserType().name();
 

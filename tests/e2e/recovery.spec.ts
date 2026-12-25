@@ -70,6 +70,24 @@ test('keeps a title typed while a file is still opening', async ({ page }) => {
   await expect(titleField(page)).toHaveValue('Early Bird');
 });
 
+for (const width of [390, 1440]) {
+  test(`keeps the button to cancel in one place at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await playerOnly(page);
+    await slowOpening(page, 1500);
+    await slowSeeks(page, 40);
+    await open(page);
+    await importFile(page, 'six-colors.webm');
+    await expect(page.getByText('Opening six-colors.webm')).toBeVisible();
+    const before = await cancel(page).boundingBox();
+    await expectReading(page, 'six-colors.webm');
+    // Pressed on one text and let go on the next, it would not be a click.
+    expect(await cancel(page).boundingBox()).toEqual(before);
+    await expect(job(page)).toContainText(/ [1-9]\d of \d+/);
+    expect(await cancel(page).boundingBox()).toEqual(before);
+  });
+}
+
 test('exports after a failed import, and says when an export fails too', async ({
   page,
   problems,
