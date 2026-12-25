@@ -7,6 +7,7 @@ import {
   readAll,
   readOne,
   readSetting,
+  renameProject,
   StorageError,
   type StoredProject,
   saveProject,
@@ -19,8 +20,13 @@ import { designOf, filmOf, type Project, type Studio } from './studio.ts';
 
 export const PROJECT_TYPE = 'frameprint-project';
 const FILE_VERSION = 1;
+/** Letters that the name of a project may have, also in a file. */
+const MAX_NAME = 200;
 /** Larger than the largest film with its pictures, and small enough to open. */
 export const MAX_PROJECT_BYTES = 200_000_000;
+
+/** A name that is not too long. The end that tells two projects apart is never cut off. */
+const nameOf = (base: string, end = '') => `${base.slice(0, MAX_NAME - end.length)}${end}`;
 
 /** A project as a file: the design and what was read of the film, but not the video. */
 export const projectFile = (name: string | null, doc: PosterDoc, film: FilmScan): Blob =>
@@ -29,7 +35,7 @@ export const projectFile = (name: string | null, doc: PosterDoc, film: FilmScan)
       JSON.stringify({
         type: PROJECT_TYPE,
         version: FILE_VERSION,
-        name,
+        name: name && nameOf(name),
         doc,
         film: storedFilm(film),
       }),
@@ -60,7 +66,7 @@ export function readProject(source: string): ProjectContent {
     );
   }
   return {
-    name: orNull(text(200))(fields.name ?? null, 'name'),
+    name: orNull(text(MAX_NAME))(fields.name ?? null, 'name'),
     doc: readDoc(fields.doc),
     film: readFilm(fields.film, crypto.randomUUID()),
   };
@@ -79,12 +85,14 @@ export async function listProjects(): Promise<ProjectEntry[]> {
 }
 
 /**
- * The name that a film is stored under: what it is, and which of its moments have been read. Two
- * projects can go on from the same film in different ways, and neither may write over the other.
+ * The name that a film is stored under: what it is, which of its moments have been read, and what
+ * they look like. Two projects can go on from the same film in different ways, and neither may
+ * write over the other.
  */
 export function filmKey(film: FilmScan): string {
   let [a, b] = [0xdeadbeef, 0x41c6ce57];
-  for (const letter of film.frames.map(({ time }) => time).join()) {
+  const moments = film.frames.map((f) => [f.time, ...f.average, f.picture.length]);
+  for (const letter of moments.join()) {
     const code = letter.charCodeAt(0);
     a = Math.imul(a ^ code, 2654435761);
     b = Math.imul(b ^ code, 1597334677);
@@ -209,7 +217,7 @@ export class Keeper {
         // Another tab has worked on it. Neither version may be lost, so this one becomes a copy.
         const copy = {
           id: crypto.randomUUID(),
-          name: `${name ?? (doc.fields.title || 'Untitled')} (copy)`,
+          name: nameOf(name ?? (doc.fields.title || 'Untitled'), ' (copy)'),
         };
         entry = { ...entry, ...copy };
         await saveProject(entry, kept, null);
@@ -245,8 +253,11 @@ export class Keeper {
   private async leave(isForced: boolean): Promise<void> {
     // More than once, since something can change while it is being written.
     for (let i = 0; i < 3; i++) {
-      if (await this.save()) return;
+      const isKept = await this.save();
       const state = this.studio.getState();
+      // Reading that is under way would stop, and what it was to bring would be lost.
+      if (state.job) break;
+      if (isKept) return;
       if (state.project.status === 'failed' || filmOf(state).expected !== null) break;
     }
     if (!isForced) throw new UnkeptError();
@@ -321,27 +332,29 @@ export class Keeper {
     const name = project.name ?? (history.present.state.doc.fields.title || 'Untitled');
     this.seen = null;
     this.studio.setProject({
-      ...{ id: crypto.randomUUID(), name: `${name} copy`, createdAt: Date.now() },
+      ...{ id: crypto.randomUUID(), name: nameOf(name, ' copy'), createdAt: Date.now() },
       status: 'unsaved',
     });
     await this.save();
   }
 
   async rename(id: string, name: string): Promise<void> {
-    const next = name.trim().slice(0, 200) || null;
+    const next = nameOf(name.trim()) || null;
     if (this.studio.getState().project.id === id) {
       this.studio.setProject({ name: next, status: 'unsaved' });
       await this.save();
       return;
     }
-    return updateProject(id, { name: next });
+    return renameProject(id, next);
   }
 
   /** Deletes a stored project for good. If it is the open one, the app starts over. */
   async remove(id: string): Promise<void> {
     const isOpen = this.studio.getState().project.id === id;
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = null;
+    if (isOpen && this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
     await Promise.all([this.saving, this.writing]);
     await deleteProject(id);
     if (!isOpen) return;

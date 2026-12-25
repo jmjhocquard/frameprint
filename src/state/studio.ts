@@ -328,7 +328,17 @@ export class Studio {
     const controller = new AbortController();
     /** What the poster was when the film took its place. */
     let replaced: Partial<StudioState> = {};
-    const run = { controller, undo: () => this.set(replaced) };
+    let projectThen: Project | null = null;
+    const undo = () => {
+      let { project } = this.state;
+      if (projectThen) {
+        // It can have been renamed or duplicated in the meantime. That stays.
+        const isSame = project.id === projectThen.id && project.name === projectThen.name;
+        project = isSame ? projectThen : { ...project, status: 'unsaved' };
+      }
+      this.set({ ...replaced, project });
+    };
+    const run = { controller, undo };
     this.running = run;
     const isCurrent = () => this.running === run;
     const name = file?.name ?? 'the demo';
@@ -341,7 +351,8 @@ export class Studio {
         onOpen: (facts, expected) => {
           if (!isCurrent()) return;
           const { history, films, files, project, marked } = this.state;
-          replaced = { history, films, files, project, marked };
+          replaced = { history, films, files, marked };
+          projectThen = project;
           const { doc } = designOf(this.state);
           // A title typed while the file was opening is meant for it.
           const typed = doc.fields.title;
@@ -532,8 +543,11 @@ export class Studio {
       }),
     );
 
-  /** Adds the frame at a time that may not have been read yet. */
-  addMoment = async (time: number): Promise<void> => {
+  /**
+   * Adds the frame at a time that may not have been read yet. Returns the time it really has, or
+   * `null` if there is none or another film is being read.
+   */
+  addMoment = async (time: number): Promise<number | null> => {
     const include = (at: number) => (doc: PosterDoc) => {
       const { included, excluded } = doc.selection;
       return setIn('selection', {
@@ -544,12 +558,16 @@ export class Studio {
     const { frames } = filmOf(this.state);
     const known = indexAt(frames, time);
     if (known >= 0) {
-      this.edit('Add frame', include((frames[known] as Frame).time));
-      return;
+      const { time: at } = frames[known] as Frame;
+      this.edit('Add frame', include(at));
+      return at;
     }
-    await this.readMore({ times: [time] }, 'Add frame', (doc, times) =>
-      times.reduce((next, at) => include(at)(next), doc),
-    );
+    const added: number[] = [];
+    await this.readMore({ times: [time] }, 'Add frame', (doc, times) => {
+      added.push(...times);
+      return times.reduce((next, at) => include(at)(next), doc);
+    });
+    return added[0] ?? null;
   };
 }
 

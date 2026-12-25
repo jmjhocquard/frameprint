@@ -1,15 +1,24 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Frame } from '../../src/core/film.ts';
 import { defaultDoc } from '../../src/doc/document.ts';
 import { setField } from '../../src/doc/edit.ts';
 import { completeFilm, DEMO_FACTS, type FilmFacts } from '../../src/state/film.ts';
-import { filmKey, Keeper, UnkeptError } from '../../src/state/projects.ts';
+import {
+  filmKey,
+  Keeper,
+  projectFile,
+  readProject,
+  UnkeptError,
+} from '../../src/state/projects.ts';
 import type { FilmReader, WholeOptions } from '../../src/state/reader.ts';
 import type { StoredProject } from '../../src/state/storage.ts';
 import { docOf, filmOf, Studio } from '../../src/state/studio.ts';
 import { frame, frames, JPEG } from './support.ts';
 
-/** The store of the browser, with the rules of `storage.ts` and none of its transactions. */
+/**
+ * A stand-in for the store of the browser. It repeats the rules of `storage.ts`, so these tests say
+ * nothing about that file itself: only the browser tests do.
+ */
 const store = vi.hoisted(() => ({
   projects: new Map<string, unknown>(),
   films: new Map<string, unknown>(),
@@ -31,6 +40,10 @@ vi.mock('../../src/state/storage.ts', () => {
       const known = store.projects.get(id);
       if (known) store.projects.set(id, { ...known, ...change });
     },
+    renameProject: async (id: string, name: string | null) => {
+      const known = store.projects.get(id) as StoredProject | undefined;
+      if (known) store.projects.set(id, { ...known, name, savedAt: known.savedAt + 1 });
+    },
     deleteProject: async (id: string) => void store.projects.delete(id),
     saveProject: async (project: StoredProject, film: { id: string }, seen: number | null) => {
       store.meanwhile?.();
@@ -49,10 +62,11 @@ vi.mock('../../src/state/storage.ts', () => {
 
 const shown = (count: number): Frame[] => frames(count).map((f) => ({ ...f, picture: JPEG }));
 
-/** Films are there at once. One called `slow.mp4` opens and then never ends. */
+/** Films are there at once. One called `slow.mp4` opens and then never ends, `stuck.mp4` never opens. */
 const reader: FilmReader = {
   async whole(file: File | null, options: WholeOptions) {
     const facts: FilmFacts = { ...DEMO_FACTS, ...(file && { name: file.name, size: file.size }) };
+    if (file?.name === 'stuck.mp4') await new Promise(() => undefined);
     options.onOpen(facts, 12);
     if (file?.name === 'slow.mp4') await new Promise(() => undefined);
     return { facts, frames: shown(12) };
@@ -77,7 +91,10 @@ const status = (studio: Studio) => studio.getState().project.status;
 beforeEach(() => {
   for (const map of [store.projects, store.films, store.settings]) map.clear();
   Object.assign(store, { isFull: false, meanwhile: null });
+  // A save that one test has planned must not come in the middle of another.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 });
+afterEach(() => void vi.useRealTimers());
 
 describe('the keeper', () => {
   it('opens what was open last, and keeps nothing before something has changed', async () => {
@@ -136,6 +153,15 @@ describe('the keeper', () => {
     expect(filmOf(studio.getState()).name).toBe('slow.mp4');
   });
 
+  it('does not stop a video that is being opened or read further, unless it is told to', async () => {
+    const { studio, keeper } = await openPage();
+    void studio.importFile(video('stuck.mp4'));
+    await expect(keeper.create()).rejects.toThrow(UnkeptError);
+    expect(studio.getState().job).toMatchObject({ kind: 'import', name: 'stuck.mp4' });
+    await keeper.create(true);
+    expect(studio.getState().job).toBeNull();
+  });
+
   it('leaves an import alone that began before the last project was found', async () => {
     const first = await openPage();
     rename(first.studio, 'Before');
@@ -167,7 +193,8 @@ describe('the keeper', () => {
     expect(await keeper.flush()).toBe(true);
     expect(drawn).toBe(0);
     const { id } = studio.getState().project;
-    expect(store.projects.get(id)).toMatchObject({ thumb: '', doc: { fields: { title: 'Going' } } });
+    const doc = { fields: { title: 'Going' } };
+    expect(store.projects.get(id)).toMatchObject({ thumb: '', doc });
     await keeper.save();
     expect(store.projects.get(id)).toMatchObject({ thumb: 'data:1' });
   });
@@ -183,6 +210,44 @@ describe('the keeper', () => {
     expect(store.projects.size).toBe(2);
     expect(studio.getState().project).toMatchObject({ name: 'Mine too (copy)', status: 'saved' });
     expect(studio.getState().project.id).not.toBe(id);
+  });
+
+  it('does not put an old name back over one given in another tab', async () => {
+    const [mine, theirs] = [await openPage(), await openPage()];
+    rename(mine.studio, 'Poster');
+    await mine.keeper.save();
+    const { id } = mine.studio.getState().project;
+    await theirs.keeper.rename(id, 'New name');
+    rename(mine.studio, 'Poster, changed');
+    await mine.keeper.save();
+    expect(store.projects.get(id)).toMatchObject({ name: 'New name' });
+    expect(store.projects.size).toBe(2);
+  });
+
+  it('still saves what is open after another project was deleted', async () => {
+    const { studio, keeper } = await openPage();
+    rename(studio, 'One');
+    await keeper.save();
+    const { id } = studio.getState().project;
+    await keeper.create();
+    rename(studio, 'Two');
+    await keeper.remove(id);
+    expect(status(studio)).toBe('unsaved');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(status(studio)).toBe('saved');
+    expect(store.projects.size).toBe(1);
+  });
+
+  it('gives copies a name that a file can hold, and still tells them apart', async () => {
+    const { studio, keeper } = await openPage();
+    rename(studio, 'x'.repeat(900));
+    await keeper.duplicate();
+    const { name } = studio.getState().project;
+    expect(name).toHaveLength(200);
+    expect(name).toMatch(/x copy$/);
+    const { history } = studio.getState();
+    const saved = projectFile(name, history.present.state.doc, filmOf(studio.getState()));
+    expect(readProject(await saved.text()).name).toBe(name);
   });
 });
 
@@ -200,6 +265,8 @@ describe('stored films', () => {
     expect(key('a', [1, 2, 3])).toBe(key('a', [1, 2, 3]));
     expect(key('a', [1, 2, 3])).not.toBe(key('a', [1, 2, 7]));
     expect(key('a', [1, 2, 3])).not.toBe(key('b', [1, 2, 3]));
+    const repainted = [1, 2, 3].map((time) => frame(5, { time }));
+    expect(filmKey(completeFilm('a', facts, repainted))).not.toBe(key('a', [1, 2, 3]));
     // Whatever the open demo is called, it is the same film.
     expect(key('demo', [1, 2], false)).toBe(key('demo~2-x', [1, 2], false));
   });

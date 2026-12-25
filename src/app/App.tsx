@@ -198,6 +198,8 @@ function Workspace() {
       if (!keeper.isAtRisk()) return;
       void keeper.flush();
       event.preventDefault();
+      // Older browsers only ask if this is set.
+      event.returnValue = true;
     };
     window.addEventListener('keydown', press);
     window.addEventListener('beforeunload', leavePage);

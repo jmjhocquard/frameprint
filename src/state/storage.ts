@@ -183,12 +183,27 @@ export const deleteProject = (id: string): Promise<void> =>
     stores('projects').delete(id).onsuccess = () => dropUnusedFilms(stores);
   });
 
-/** Changes a stored project without opening it. */
+/** Changes what is kept beside a stored project, such as its picture. Other tabs do not notice. */
 export const updateProject = (id: string, change: Partial<StoredProject>): Promise<void> =>
   transact<void>(['projects'], 'readwrite', (stores) => {
     const request = stores('projects').get(id);
     request.onsuccess = () => {
       if (request.result) stores('projects').put({ ...request.result, ...change });
+    };
+  });
+
+/**
+ * Names a stored project without opening it. This counts as a change of the project: another tab
+ * that has it open would otherwise put the old name back.
+ */
+export const renameProject = (id: string, name: string | null): Promise<void> =>
+  transact<void>(['projects'], 'readwrite', (stores) => {
+    const request = stores('projects').get(id);
+    request.onsuccess = () => {
+      const known = request.result as StoredProject | undefined;
+      if (!known) return;
+      const savedAt = Math.max(Date.now(), known.savedAt + 1);
+      stores('projects').put({ ...known, name, savedAt });
     };
   });
 

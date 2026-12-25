@@ -183,6 +183,32 @@ describe('importing a film', () => {
     expect(after.notice?.tone).toBe('info');
   });
 
+  it.each(['cancel', 'fail'] as const)('keeps a new name of the project on %s', async (way) => {
+    studio.edit('Title', setField('title', 'Before'));
+    studio.setProject({ status: 'saved' });
+    const film = file('a.mp4');
+    const done = studio.importFile(film);
+    reader.open(film);
+    studio.setProject({ name: 'Mine', status: 'unsaved' });
+    if (way === 'cancel') studio.cancel();
+    else reader.last.fail(videoError('damaged'));
+    await done;
+    expect(title()).toBe('Before');
+    expect(studio.getState().project).toMatchObject({ name: 'Mine', status: 'unsaved' });
+  });
+
+  it('leaves nothing to save when it is canceled over the untouched demo', async () => {
+    const before = studio.getState().project;
+    const film = file('a.mp4');
+    const done = studio.importFile(film);
+    reader.open(film);
+    expect(studio.getState().project.status).toBe('unsaved');
+    studio.cancel();
+    await done;
+    expect(studio.getState().project).toBe(before);
+    expect(before.status).toBe('new');
+  });
+
   it('keeps the poster and says why if a file cannot be read', async () => {
     const before = studio.getState().history;
     const done = studio.importFile(file('a.mp4'));
@@ -317,13 +343,26 @@ describe('moments', () => {
 
   it('are read from the film if they are not there yet', async () => {
     reader.extra = [frame(1, { time: 33.4 })];
-    await studio.addMoment(33.38);
+    expect(await studio.addMoment(33.38)).toBe(33.4);
     expect(reader.asked).toEqual({ times: [33.38] });
     expect(selection().included).toEqual([33.4]);
     expect(filmOf(studio.getState()).frames).toHaveLength(121);
     reader.asked = null;
     await studio.addMoment(33.4);
     expect(reader.asked).toBeNull();
+  });
+
+  it('say when none was added, because something else is being read', async () => {
+    let arrive: (found: Frame[]) => void = () => undefined;
+    reader.more = () =>
+      new Promise((resolve) => {
+        arrive = resolve;
+      });
+    const first = studio.addMoment(33.38);
+    expect(await studio.addMoment(50.5)).toBeNull();
+    arrive([frame(1, { time: 33.4 })]);
+    expect(await first).toBe(33.4);
+    expect(selection().included).toEqual([33.4]);
   });
 
   it('have a limit', async () => {

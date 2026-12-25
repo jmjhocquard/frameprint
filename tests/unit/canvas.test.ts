@@ -30,8 +30,11 @@ const image = (href: string, x: number, w: number): Node => ({
   ...{ kind: 'image', time: 0, href, x: 0, y: 0, w: 10, h: 300, crop: { x, y: 0, w, h: 1 } },
 });
 
-function paint(from: Scene, pictures = new Map<string, Picture>(), size = [200, 300] as const) {
-  const [width, height] = size;
+function paint(
+  from: Scene,
+  pictures = new Map<string, Picture>(),
+  [width, height]: readonly [number, number] = [200, 300],
+) {
   const [page, group] = [recorder(), recorder()];
   let groups = 0;
   paintScene(page.context, from, {

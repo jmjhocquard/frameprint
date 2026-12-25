@@ -79,7 +79,7 @@ export async function sceneToRaster(
     if (type !== 'png') {
       if (!fitsCanvas(width, height)) {
         throw new ExportError('This size is only possible as PNG or PDF.');
-      };
+      }
       const canvas = new OffscreenCanvas(width, height);
       const context = canvas.getContext('2d');
       if (!context) throw new ExportError('This browser gave no canvas for the export.');
