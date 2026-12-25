@@ -521,20 +521,20 @@ function MomentBar(props: {
     );
 
   return (
-    <div className="moment-bar" role="group" aria-label="Marked frame">
+    <fieldset className="moment-bar" aria-label="Frame actions">
       {children}
       <div className="moment-actions">
         {isUsed ? (
-          <Button className="button quiet" onClick={() => studio.useMoment(time, 'never')}>
+          <Button className="button quiet" onClick={() => studio.setMoment(time, 'never')}>
             <Icon name="Prohibit" size={14} /> Leave out
           </Button>
         ) : (
-          <Button className="button quiet" onClick={() => studio.useMoment(time, 'always')}>
+          <Button className="button quiet" onClick={() => studio.setMoment(time, 'always')}>
             <Icon name="Plus" size={14} /> {isExcluded ? 'Bring back' : 'Use this frame'}
           </Button>
         )}
         {(isPinned || isExcluded) && selection.mode !== 'manual' && (
-          <Button className="button quiet" onClick={() => studio.useMoment(time, 'auto')}>
+          <Button className="button quiet" onClick={() => studio.setMoment(time, 'auto')}>
             Decide by itself
           </Button>
         )}
@@ -593,6 +593,6 @@ function MomentBar(props: {
           </Button>
         )}
       </div>
-    </div>
+    </fieldset>
   );
 }

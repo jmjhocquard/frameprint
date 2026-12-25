@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { setIn } from '../doc/edit.ts';
 import { DPI } from '../doc/format.ts';
 import { PALETTE_FILES, type PaletteFile, paletteFile } from '../export/palette.ts';
+import type { Scene } from '../poster/scene.ts';
 import {
   DEFAULT_EXPORT,
   download,
@@ -85,7 +86,7 @@ export default function ExportDialog() {
     running.current = controller;
     try {
       await fonts.prepare(doc);
-      let picture = scene;
+      let picture: Scene = scene;
       if (wanted.length > 0 && isReadable) {
         setWork({ step: 'pictures', done: 0, total: wanted.length });
         const stills = await studio.stills(wanted, signal, (done) =>

@@ -496,7 +496,7 @@ export class Studio {
   /* Moments */
 
   /** Shows a moment for sure, or never, or leaves it to the mode again. */
-  useMoment = (time: number, use: 'always' | 'never' | 'auto') => {
+  setMoment = (time: number, use: 'always' | 'never' | 'auto') => {
     const label = { always: 'Include frame', never: 'Exclude frame', auto: 'Release frame' }[use];
     this.edit(label, (doc) => {
       const { included, excluded, replaced } = doc.selection;

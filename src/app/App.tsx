@@ -201,6 +201,7 @@ function Workspace() {
 
   const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files');
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: only for dropping files; the toolbar opens the same ones
     <div
       className="workspace"
       style={roomLight(frame)}

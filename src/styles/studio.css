@@ -1326,11 +1326,16 @@ button.chip {
 
 .stage-room {
   position: absolute;
-  inset: 0;
+  /* The strip below holds the zoom buttons and the note, so that neither covers the poster. */
+  inset: 0 0 calc(var(--target) + 0.75rem);
   overflow: hidden;
   /* One finger moves things, two move and magnify the poster. */
   touch-action: none;
   user-select: none;
+}
+
+.workspace[data-alone] .stage-room {
+  inset: 0;
 }
 
 .stage-room[data-panning] {
@@ -1511,14 +1516,18 @@ button.chip {
 
 .demo-note {
   position: absolute;
-  top: 0.75rem;
-  left: 50%;
-  width: max-content;
-  max-width: calc(100% - 1.5rem);
+  right: 11.5rem;
+  bottom: 0.5rem;
+  left: 0.75rem;
+  display: flex;
+  align-items: center;
+  height: var(--target);
   color: var(--muted);
-  text-align: center;
-  transform: translateX(-50%);
   pointer-events: none;
+}
+
+.workspace[data-alone] .demo-note {
+  display: none;
 }
 
 .notices {
@@ -2073,6 +2082,7 @@ progress::-moz-progress-bar {
   *,
   *::before,
   *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: it has to win over every transition */
     transition-duration: 0ms !important;
   }
 }

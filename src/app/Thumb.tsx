@@ -67,7 +67,6 @@ export function Thumb({ doc, side = 132 }: { doc: PosterDoc; side?: number }) {
       className="thumb"
       data-drawn={isDrawn || undefined}
       style={{ aspectRatio: `${width} / ${height}` }}
-      aria-hidden="true"
     />
   );
 }

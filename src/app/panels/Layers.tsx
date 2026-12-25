@@ -9,7 +9,10 @@ import { nameOf } from '../names.ts';
 import { add, markedTime } from '../shortcuts.ts';
 
 const FIGURE_ICONS = {
-  ...{ rule: 'LineSegment', block: 'Rectangle', disc: 'Circle', frame: 'Square' },
+  rule: 'LineSegment',
+  block: 'Rectangle',
+  disc: 'Circle',
+  frame: 'Square',
 } as const;
 const iconOf = (element: Element): IconName =>
   element.kind === 'figure'

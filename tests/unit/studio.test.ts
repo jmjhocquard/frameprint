@@ -255,11 +255,11 @@ describe('moments', () => {
   const selection = () => docOf(studio.getState()).selection;
 
   it('are always used, never used, or released', () => {
-    studio.useMoment(5, 'always');
+    studio.setMoment(5, 'always');
     expect(selection().included).toEqual([5]);
-    studio.useMoment(5, 'never');
+    studio.setMoment(5, 'never');
     expect(selection()).toMatchObject({ included: [], excluded: [5] });
-    studio.useMoment(5, 'auto');
+    studio.setMoment(5, 'auto');
     expect(selection()).toMatchObject({ included: [], excluded: [] });
   });
 
@@ -274,7 +274,7 @@ describe('moments', () => {
         included: [5],
       }),
     );
-    studio.useMoment(6, 'never');
+    studio.setMoment(6, 'never');
     expect(selection()).toMatchObject({ included: [], excluded: [5, 6], replaced: [[20, 21]] });
   });
 

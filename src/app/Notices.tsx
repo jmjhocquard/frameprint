@@ -101,8 +101,7 @@ export function DemoNote() {
   if (!isShown) return null;
   return (
     <p className="demo-note">
-      This is a demo film. Import your own, or drop it anywhere. It is read in this browser and
-      never uploaded.
+      A demo film. Import your own: it is read in this browser and never uploaded.
     </p>
   );
 }
