@@ -20,7 +20,6 @@ import {
   reorder,
   resetPlaces,
   setElement,
-  setIn,
   setStyle,
   type Shift,
   turnSheet,
@@ -66,7 +65,7 @@ import { selectionName } from './names.ts';
 import { movePlaces, placesNow } from './places.ts';
 import { duplicateSelected, removeSelected } from './shortcuts.ts';
 import { TypeControls } from './TypeControls.tsx';
-import { editField } from './ui.ts';
+import { editField, focusStage } from './ui.ts';
 
 export function Inspector() {
   const elements = useStudio(selectedElements);
@@ -90,11 +89,20 @@ export function Inspector() {
         <IconButton
           label="Remove"
           disabled={elements.every(({ locked }) => locked)}
-          onClick={removeSelected}
+          onClick={() => {
+            removeSelected();
+            focusStage();
+          }}
         >
           <Icon name="Trash" size={16} />
         </IconButton>
-        <IconButton label="Done" onClick={() => studio.select([])}>
+        <IconButton
+          label="Done"
+          onClick={() => {
+            studio.select([]);
+            focusStage();
+          }}
+        >
           <Icon name="X" size={16} />
         </IconButton>
       </div>
@@ -381,7 +389,11 @@ function PlaceSection({ elements }: { elements: readonly Element[] }) {
       step={step}
       onChange={(value) =>
         only &&
-        movePlaces('Place', [{ id: only.id, place: { ...(place as Place), [key]: value / side } }])
+        movePlaces(
+          'Place',
+          [{ id: only.id, place: { ...(place as Place), [key]: value / side } }],
+          `place-${only.id}-${key}`,
+        )
       }
     />
   );
@@ -555,7 +567,7 @@ function FormatSection() {
         unit="mm"
         value={bleed}
         {...{ min: 0, max: MAX_BLEED, step: 0.5 }}
-        onChange={(next) => studio.edit('Bleed', setIn('format', { bleed: next }), 'bleed')}
+        onChange={(next) => change('Bleed', { bleed: next }, 'bleed')}
       />
       {problem ? (
         <p className="problem" role="alert">

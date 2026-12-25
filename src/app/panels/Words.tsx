@@ -21,7 +21,6 @@ function Eye({ element, name }: { element: TextElement; name: string }) {
   return (
     <IconButton
       label={visible ? `Hide ${name.toLowerCase()}` : `Show ${name.toLowerCase()}`}
-      aria-pressed={!visible}
       onClick={() =>
         studio.edit(visible ? `Hide ${name}` : `Show ${name}`, setElement(id, { visible: !visible }))
       }

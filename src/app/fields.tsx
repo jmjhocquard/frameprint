@@ -20,6 +20,8 @@ import { holdWhilePressed, studio } from './context.ts';
 export type Unit = '%' | '°' | 'mm' | 'px' | 'in' | 's' | 'dpi';
 
 const decimalsOf = (step: number) => Math.max(0, Math.ceil(-Math.log10(step) - 1e-9));
+/** The value as the field writes it. Leaving the field must not count as a change of the rest. */
+const asWritten = (value: number, step: number) => Number(value.toFixed(decimalsOf(step)));
 function formatOf(step: number, unit?: Unit): Intl.NumberFormatOptions {
   if (unit === '%') {
     return { style: 'percent', maximumFractionDigits: decimalsOf(step * 100) };
@@ -44,16 +46,18 @@ interface NumberInputProps {
 export function NumberInput(props: NumberInputProps) {
   const { label, value, min, max, step, unit, isBare = false, disabled = false, onChange } = props;
   const id = useId();
+  const written = asWritten(value, step / 10);
   return (
     <NumberField.Root
       className={isBare ? 'number-field' : 'number-field labeled'}
-      {...{ id, value, min, max, step, disabled }}
+      {...{ id, value: written, min, max, step, disabled }}
       smallStep={step / 10}
       largeStep={step * 10}
       locale="en-US"
       format={formatOf(step / 10, unit)}
-      onValueChange={(next) => next !== null && next !== value && onChange(next)}
-      onValueCommitted={() => studio.settle()}
+      onValueChange={(next) => next !== null && next !== written && onChange(next)}
+      // Key presses in quick succession stay one step for undo.
+      onValueCommitted={(_, { reason }) => reason !== 'keyboard' && studio.settle()}
     >
       {!isBare && <label htmlFor={id}>{label}</label>}
       <NumberField.Group className="number-box">
@@ -95,20 +99,24 @@ export function Range(props: RangeProps) {
           className="reset"
           aria-label={`Reset ${label.toLowerCase()}`}
           title="Reset"
-          onClick={() => {
+          onClick={(event) => {
             onChange(usual);
             studio.settle();
+            // This button goes away with the change, so the keyboard goes on at the slider.
+            const range = event.currentTarget.closest('.range');
+            range?.querySelector<HTMLElement>('input[type=range]')?.focus();
           }}
         >
           <Icon name="ArrowCounterClockwise" size={12} />
         </Button>
       )}
-      <span className="range-value">
-        {isLeast ? (
-          // Typing a number is still possible from here, by moving the slider or with the keys.
-          <span className="number least">{least}</span>
-        ) : (
-          <NumberInput isBare {...{ label, value, min, max, step, unit, disabled, onChange }} />
+      <span className="range-value" data-least={isLeast || undefined}>
+        <NumberInput isBare {...{ label, value, min, max, step, unit, disabled, onChange }} />
+        {/* Lies over the number until that is typed in. */}
+        {isLeast && (
+          <span className="number least" aria-hidden="true">
+            {least}
+          </span>
         )}
       </span>
       <Slider.Root
@@ -386,14 +394,23 @@ export function ColorPad(props: {
 }) {
   const { value, film, onChange } = props;
   const lab = toLab(parseHex(value) ?? [0, 0, 0]);
-  const chroma = Math.hypot(lab[1], lab[2]);
-  // Gray has no hue. The last one chosen stays, so that the slider does not jump.
-  const [lastHue, setLastHue] = useState(0);
+  /**
+   * Where the sliders were put. A color value is coarser than they are: black and white have no
+   * hue, and small steps between dark colors round to the same value.
+   */
+  const [put, setPut] = useState<{ hex: string; at: readonly [number, number, number] } | null>(
+    null,
+  );
+  const measured = Math.hypot(lab[1], lab[2]);
   const turn = (Math.atan2(lab[2], lab[1]) / (Math.PI * 2) + 1) % 1;
-  const hue = chroma > 0.004 ? turn : lastHue;
-  const set = (light: number, strong: number, at: number) => {
-    setLastHue(at);
-    onChange(cssOf(labOf(light, strong, at)));
+  const [light, chroma, hue] =
+    put?.hex === value.toLowerCase()
+      ? put.at
+      : [lab[0], measured, measured > 0.004 ? turn : (put?.at[2] ?? 0)];
+  const set = (...at: [light: number, chroma: number, hue: number]) => {
+    const hex = cssOf(labOf(...at));
+    setPut({ hex, at });
+    onChange(hex);
   };
   const ramp = (colors: string[]) => ({ '--ramp': `linear-gradient(90deg, ${colors.join(', ')})` });
   const channel = (
@@ -428,21 +445,21 @@ export function ColorPad(props: {
         </IconButton>
       </div>
       {channel(
-        ...(['Light', lab[0], 1] as const),
+        ...(['Light', light, 1] as const),
         [0, 0.25, 0.5, 0.75, 1].map((l) => cssOf(labOf(l, Math.min(chroma, 0.12), hue))),
         (next) => set(next, chroma, hue),
-        `${Math.round(lab[0] * 100)}%`,
+        `${Math.round(light * 100)}%`,
       )}
       {channel(
         ...(['Colorfulness', chroma, 0.32] as const),
-        [0, 0.08, 0.16, 0.24, 0.32].map((c) => cssOf(labOf(lab[0], c, hue))),
-        (next) => set(lab[0], next, hue),
+        [0, 0.08, 0.16, 0.24, 0.32].map((c) => cssOf(labOf(light, c, hue))),
+        (next) => set(light, next, hue),
         chroma.toFixed(3),
       )}
       {channel(
         ...(['Hue', hue, 0.999] as const),
-        HUES.map((h) => cssOf(labOf(Math.max(0.55, lab[0]), 0.14, h))),
-        (next) => set(lab[0], Math.max(chroma, 0.02), next),
+        HUES.map((h) => cssOf(labOf(Math.max(0.55, light), 0.14, h))),
+        (next) => set(light, Math.max(chroma, 0.02), next),
         `${Math.round(hue * 360)}°`,
       )}
       {film.length > 0 && (

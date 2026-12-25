@@ -183,9 +183,11 @@ function Strip({ zoom, used, index, isReading, frame }: StripProps) {
 
   // The marked frame stays in view when the film is stretched, or marked from the poster.
   const time = frame?.time ?? 0;
+  /** Not while the pointer marks it: the film would run away from under it. */
+  const isMarking = useRef(false);
   useEffect(() => {
     const element = view.current;
-    if (!element || zoom === 1) return;
+    if (!element || zoom === 1 || isMarking.current) return;
     const place = (time / duration) * element.clientWidth * zoom;
     const { scrollLeft, clientWidth } = element;
     if (place < scrollLeft + 24 || place > scrollLeft + clientWidth - 24) {
@@ -217,6 +219,7 @@ function Strip({ zoom, used, index, isReading, frame }: StripProps) {
         style={{ width: `${zoom * 100}%` }}
         onPointerDown={(event) => {
           if (event.button !== 0) return;
+          isMarking.current = true;
           mark(event);
           // Fingers move the film along once it is longer than the window.
           if (event.pointerType === 'touch' && zoom > 1) return;
@@ -229,6 +232,12 @@ function Strip({ zoom, used, index, isReading, frame }: StripProps) {
           else if (event.pointerType !== 'touch') hoverTime.set(nearest(event) ?? null);
         }}
         onPointerLeave={() => hoverTime.set(null)}
+        onPointerUp={() => {
+          isMarking.current = false;
+        }}
+        onPointerCancel={() => {
+          isMarking.current = false;
+        }}
       >
         <div className="film-pictures">
           {Array.from({ length: slots }, (_, slot) => {
@@ -492,12 +501,12 @@ function MomentBar(props: {
   );
   const swap = (shown: number | null | undefined) => {
     if (shown == null) return;
-    edit('Swap frame', swapSample(selection, time, shown), 'swap');
+    edit('Swap frame', swapSample(selection, time, shown));
     studio.mark(shown);
   };
   const original = swappedFrom(selection, time);
   const move = (step: -1 | 1) =>
-    edit('Move frame', { order: moveSample(samples, time, step) }, 'move-frame');
+    edit('Move frame', { order: moveSample(samples, time, step) });
   // The part around the marked frame, about a tenth of the film but not less than two seconds.
   const reach = Math.max(1, film.duration / 20);
   const readCloser = () =>

@@ -63,8 +63,12 @@ export function placesNow(ids: readonly string[]): { id: string; place: Place }[
     .filter(({ id }) => ids.includes(id))
     .map(({ id, box }) => ({ id, place: asPlace(box, scene) }));
 }
-/** Puts elements at places that were worked out from `placesNow`. */
-export function movePlaces(label: string, placed: readonly { id: string; place: Place }[]) {
+/** Puts elements at places that were worked out from `placesNow`. Changes with one key are joined. */
+export function movePlaces(
+  label: string,
+  placed: readonly { id: string; place: Place }[],
+  joins: string | null = null,
+) {
   const scene = posterView.get()?.scene;
   if (!scene) return;
   const { width, height } = scene;
@@ -75,5 +79,5 @@ export function movePlaces(label: string, placed: readonly { id: string; place: 
     ]),
   );
   const layers = new Map(scene.layers.map((layer) => [layer.id, layer]));
-  studio.edit(label, placeElements(boxes, layers, scene), `place-${label}`);
+  studio.edit(label, placeElements(boxes, layers, scene), joins);
 }

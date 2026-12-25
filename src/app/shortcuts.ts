@@ -141,8 +141,9 @@ export function shortcutFor(event: KeyboardEvent): (() => void) | null {
     }[key];
     if (by && !target?.closest(ARROWS)) return () => nudge(by[0] as number, by[1] as number);
   }
-  if (!singleKeys.get()) return null;
-  if (key === 'p') return () => isPreview.set(!isPreview.get());
+  // A list that is closed still takes letters and numbers, to jump to an entry.
+  if (!singleKeys.get() || target?.closest('[role=combobox]')) return null;
+  if (key === 'p') return event.repeat ? null : () => isPreview.set(!isPreview.get());
   if (key === '+' || key === '=') return () => askZoom('in');
   if (key === '-') return () => askZoom('out');
   if (key === '0') return () => askZoom('fit');

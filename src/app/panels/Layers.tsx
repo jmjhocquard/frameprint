@@ -120,7 +120,6 @@ export function LayersPanel() {
               </span>
               <IconButton
                 label={locked ? `Unlock ${name}` : `Lock ${name}`}
-                aria-pressed={locked}
                 onClick={() =>
                   studio.edit(locked ? 'Unlock' : 'Lock', setElement(id, { locked: !locked }))
                 }
@@ -129,7 +128,6 @@ export function LayersPanel() {
               </IconButton>
               <IconButton
                 label={visible ? `Hide ${name}` : `Show ${name}`}
-                aria-pressed={!visible}
                 onClick={() =>
                   studio.edit(visible ? 'Hide' : 'Show', setElement(id, { visible: !visible }))
                 }

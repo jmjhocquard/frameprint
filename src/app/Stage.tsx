@@ -44,6 +44,7 @@ import { placeElements } from './places.ts';
 import {
   askZoom,
   editField,
+  editOwnText,
   type Guides,
   guides as guidesAtom,
   hoverTime,
@@ -172,9 +173,13 @@ export function Stage() {
       setSpace(true);
     };
     const up = (event: KeyboardEvent) => event.code === 'Space' && setSpace(false);
+    // The key can be let go in another window, which this one does not hear of.
+    const leave = () => setSpace(false);
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
+    window.addEventListener('blur', leave);
     return () => {
+      window.removeEventListener('blur', leave);
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
     };
@@ -202,7 +207,7 @@ export function Stage() {
     room.current?.setPointerCapture(event.pointerId);
     if (touches.current.size === 2) {
       // A second finger ends whatever the first one had begun.
-      if (gesture.current?.kind === 'move' || gesture.current?.kind === 'resize') endDrag();
+      if (['move', 'resize', 'turn'].includes(gesture.current?.kind ?? '')) endDrag();
       const [a, b] = [...touches.current.values()] as [Point, Point];
       const middle: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       const distance = Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -270,8 +275,10 @@ export function Stage() {
           gesture.current = { kind: 'pan', start: now.start, view };
           return;
         }
-        const ids = selected.includes(now.id) ? selected : [now.id];
-        studio.select(ids);
+        const all = selected.includes(now.id) ? selected : [now.id];
+        studio.select(all);
+        // The layers panel can select locked elements too. They stay where they are.
+        const ids = all.filter((id) => elementOf(doc, id)?.locked === false);
         studio.hold();
         setDragging(true);
         gesture.current = { kind: 'move', start: onSheet(now.start), layers: layersById(), ids };
@@ -376,7 +383,7 @@ export function Stage() {
     const element = selected.length === 1 ? elementOf(doc, selected[0] as string) : undefined;
     if (element?.kind !== 'text') return;
     if (element.source !== 'free' && element.source !== 'facts') editField(element.source);
-    else document.querySelector<HTMLElement>('[data-field="own-text"]')?.focus();
+    else editOwnText();
   };
 
   const chosen = scene?.layers.filter(({ id }) => selected.includes(id)) ?? [];
@@ -385,7 +392,7 @@ export function Stage() {
   const canEdit = only !== null && elementOf(doc, only.id)?.locked === false;
 
   return (
-    <main className="stage" aria-label="Poster">
+    <section className="stage" aria-label="Poster" tabIndex={-1}>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: for the pointer only; the layers panel, the inspector and the arrow keys do the same from the keyboard */}
       <div
         ref={room}
@@ -435,7 +442,7 @@ export function Stage() {
       )}
       {!isAlone && scene && view && <ViewBar scale={view.scale / actual} isFit={own === null} />}
       <HoverTag poster={poster} />
-    </main>
+    </section>
   );
 }
 

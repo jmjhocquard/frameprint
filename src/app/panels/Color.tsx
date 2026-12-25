@@ -94,7 +94,6 @@ function PaletteEntry(props: {
       </span>
       <IconButton
         label={isFixed ? `Leave color ${at + 1} to the film` : `Keep color ${at + 1} as it is`}
-        aria-pressed={isFixed}
         onClick={() =>
           edit(isFixed ? 'Release color' : 'Keep color', {
             fixed: fix(palette.fixed, at, isFixed ? null : hex),

@@ -263,6 +263,12 @@ describe('moments', () => {
     expect(selection()).toMatchObject({ included: [], excluded: [] });
   });
 
+  it('are left out together with the frame that they were swapped for', () => {
+    studio.edit('Swap', setIn('selection', { replaced: [[5, 6], [20, 21]], included: [5] }));
+    studio.useMoment(6, 'never');
+    expect(selection()).toMatchObject({ included: [], excluded: [5, 6], replaced: [[20, 21]] });
+  });
+
   it('are read from the film if they are not there yet', async () => {
     reader.extra = [frame(1, { time: 33.4 })];
     await studio.addMoment(33.38);

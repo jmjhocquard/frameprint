@@ -43,6 +43,7 @@ function ProjectName() {
   const { fields } = useDoc();
   const [draft, setDraft] = useState<string | null>(null);
   const isDone = useRef(false);
+  const button = useRef<HTMLButtonElement>(null);
   const name = project.name ?? (fields.title.trim() || 'Untitled');
   const finish = (isKept: boolean) => {
     // Enter and Escape remove the field, which also takes the focus away from it.
@@ -57,6 +58,7 @@ function ProjectName() {
     <div className="project">
       {draft === null ? (
         <Button
+          ref={button}
           className="project-name"
           title="Rename project"
           onClick={() => {
@@ -80,8 +82,11 @@ function ProjectName() {
           onChange={(event) => setDraft(event.target.value)}
           onBlur={() => finish(true)}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') finish(true);
-            if (event.key === 'Escape') finish(false);
+            if (event.key !== 'Enter' && event.key !== 'Escape') return;
+            event.stopPropagation();
+            finish(event.key === 'Enter');
+            // The button is back once this change has been drawn.
+            requestAnimationFrame(() => button.current?.focus());
           }}
         />
       )}
@@ -180,7 +185,7 @@ export function Toolbar() {
         </IconButton>
       </div>
       <div className="toolbar-group actions">
-        <IconButton label="Show the poster alone" shortcut="P" onClick={() => isPreview.set(true)}>
+        <IconButton data-preview label="Show the poster alone" shortcut="P" onClick={() => isPreview.set(true)}>
           <Icon name="CornersOut" size={18} />
         </IconButton>
         {isCompact ? (

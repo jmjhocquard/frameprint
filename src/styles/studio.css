@@ -778,12 +778,31 @@ textarea.text-input {
 }
 
 .range .least {
-  display: block;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: center;
   padding-right: 0.4375rem;
+  pointer-events: none;
 }
 
 .range-value {
+  position: relative;
   grid-column: 3;
+}
+
+/* The name of the lowest value shows until its number is being typed. */
+.range-value[data-least]:not(:focus-within) input {
+  color: transparent;
+}
+
+.range-value[data-least]:focus-within .least {
+  display: none;
+}
+
+/* It takes the keyboard only from controls that have gone away. */
+.stage:focus {
+  outline: none;
 }
 
 .range .reset {

@@ -192,8 +192,11 @@ function Workspace() {
     };
   }, []);
 
+  const wasAlone = useRef(false);
   useEffect(() => {
     if (isAlone) exit.current?.focus();
+    else if (wasAlone.current) document.querySelector<HTMLElement>('[data-preview]')?.focus();
+    wasAlone.current = isAlone;
   }, [isAlone]);
 
   const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files');
@@ -220,6 +223,7 @@ function Workspace() {
         if (file) void openFile(file);
       }}
     >
+      <h1 className="visually-hidden">Frameprint</h1>
       <p className="visually-hidden" role="status">
         {summary}
       </p>
@@ -236,20 +240,20 @@ function Workspace() {
         }}
       />
       {isAlone ? (
-        <div className="alone-bar">
+        <header className="alone-bar">
           <IconButton ref={exit} label="Back to editing" onClick={() => isPreview.set(false)}>
             <Icon name="CornersIn" size={18} />
           </IconButton>
-        </div>
+        </header>
       ) : (
         <Toolbar />
       )}
       <Panels {...{ isCompact, isRoomy, isHidden: isAlone }} />
-      <div className="stage-area">
+      <main className="stage-area">
         <Stage />
         <DemoNote />
         <Notices />
-      </div>
+      </main>
       {!isAlone && isRoomy && (
         <aside className="inspector" aria-label="Properties">
           <Inspector />
@@ -274,7 +278,7 @@ function Panels(props: { isCompact: boolean; isRoomy: boolean; isHidden: boolean
   const { isCompact, isRoomy, isHidden } = props;
   const wanted = useAtom(openPanel);
   const isSelecting = useStudio((state) => state.selected.length > 0);
-  /** What was open when the pointer went down, to tell a second click from the first. */
+  /** What was open before a click or a key press, to tell the second one on a tab from the first. */
   const before = useRef<ViewId | null>(null);
   const views = [
     ...PANELS,
@@ -296,11 +300,12 @@ function Panels(props: { isCompact: boolean; isRoomy: boolean; isHidden: boolean
   return (
     <Tabs.Root
       className="panels"
+      render={<section aria-label="Tools" />}
       orientation={isCompact ? 'horizontal' : 'vertical'}
       value={open}
       onValueChange={(next) => openPanel.set(next as ViewId | null)}
     >
-      <Tabs.List className="rail" aria-label="Tools">
+      <Tabs.List className="rail" aria-label="Panels">
         {views.map(({ id, label, icon }) => (
           <Tabs.Tab
             key={id}
@@ -308,6 +313,10 @@ function Panels(props: { isCompact: boolean; isRoomy: boolean; isHidden: boolean
             className="rail-tab"
             onPointerDown={() => {
               before.current = openPanel.get();
+            }}
+            onKeyDown={(event) => {
+              const isPress = event.key === 'Enter' || event.key === ' ';
+              if (isPress && !event.repeat) before.current = openPanel.get();
             }}
             onClick={() => {
               // The open tab closes its panel, which gives the poster more room.

@@ -60,6 +60,16 @@ export const zoomRequest = atom<{ to: 'fit' | 'in' | 'out' | 'actual'; id: numbe
 export const askZoom = (to: 'fit' | 'in' | 'out' | 'actual') =>
   zoomRequest.set({ to, id: zoomRequest.get().id + 1 });
 
+/** For controls that go away when they are used: the keyboard goes on at the poster. */
+export const focusStage = () => document.querySelector<HTMLElement>('.stage')?.focus();
+
+/** Puts the cursor into the words of the selected free text, wherever its settings are shown. */
+export function editOwnText() {
+  const find = () => document.querySelector<HTMLElement>('[data-field="own-text"]');
+  if (!find()) openPanel.set('selected');
+  requestAnimationFrame(() => find()?.focus());
+}
+
 /** Puts the cursor into the field for a text of the film, once its panel is there. */
 export function editField(field: string) {
   openPanel.set('words');

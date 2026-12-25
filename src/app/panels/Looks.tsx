@@ -1,6 +1,6 @@
 import { Button } from '@base-ui/react/button';
 import { Menu } from '@base-ui/react/menu';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PosterDoc } from '../../doc/document.ts';
 import {
   applyParts,
@@ -108,6 +108,20 @@ function PartSwitches() {
 
 function OwnPreset({ preset, base }: { preset: Preset; base: PosterDoc }) {
   const [name, setName] = useState<string | null>(null);
+  const place = useRef<HTMLDivElement>(null);
+  const isRenaming = name !== null;
+  const wasRenaming = useRef(isRenaming);
+  useEffect(() => {
+    if (wasRenaming.current === isRenaming) return;
+    wasRenaming.current = isRenaming;
+    // After the menu has given the focus back to its button, which the field takes the place of.
+    const timer = setTimeout(() => {
+      const input = place.current?.querySelector('input');
+      if (input) input.select();
+      else place.current?.querySelector<HTMLElement>('.icon-button')?.focus();
+    });
+    return () => clearTimeout(timer);
+  }, [isRenaming]);
   const change = async (work: Promise<unknown>) => {
     try {
       await work;
@@ -125,7 +139,7 @@ function OwnPreset({ preset, base }: { preset: Preset; base: PosterDoc }) {
     void change(write('presets', { id, name: next, createdAt, preset: { name: next, parts } }));
   };
   return (
-    <div className="own-look">
+    <div className="own-look" ref={place}>
       <LookButton {...{ preset, base }} />
       {name === null ? (
         <Menu.Root>
