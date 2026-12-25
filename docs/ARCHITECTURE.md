@@ -1,6 +1,6 @@
-# Architecture (v2, in development)
+# Architecture
 
-Status on 2026-12-25: the engine (`src/engine`), the selection (`src/core/scan.ts`, `selection.ts`), the poster document (`src/doc`), the typesetter with its fonts (`src/type`), the renderer (`src/poster`) and the writers for files (`src/export`) exist. The interface is still that of v1.1; it reads films through the new engine, but does not use the new renderer or writers yet. A store with undo, the storage of projects and the new studio (`src/state`, `src/editor`, `src/app`) are written, but have not run in a browser yet. The app starts the studio only with `?studio` in the address. Points marked "gate" have to be proven by a test before anything is built on them.
+How Frameprint is put together, and why. Related pages: [color](COLOR.md), [the poster document](DOCUMENT.md), [fonts](FONTS.md), [browsers](BROWSERS.md), [performance](PERFORMANCE.md), [privacy and security](PRIVACY.md), [accessibility](ACCESSIBILITY.md), [release and rollback](RELEASE.md).
 
 ## The path of a film
 
@@ -8,17 +8,28 @@ Status on 2026-12-25: the engine (`src/engine`), the selection (`src/core/scan.t
                                  │                     ▲
                                  └── stored locally    └── PosterDoc (what the user designs)
 
-Pure modules live in `src/core` and know nothing of React or the DOM. State lives in `src/state`, interface in `src/app`.
+| Folder       | Holds                                                                                            |
+| ------------ | ------------------------------------------------------------------------------------------------ |
+| `src/core`   | Color, black bars, scenes, selection: pure functions that know nothing of React or the page        |
+| `src/engine` | Opens, decodes and measures a film, in a worker or with a `<video>` element                       |
+| `src/doc`    | The poster document: its form, edits, formats, looks, and the reading of files                    |
+| `src/type`   | The font library, and the typesetter on top of HarfBuzz                                           |
+| `src/poster` | The 33 artworks and nine layouts, composed into a scene, and the SVG writer                       |
+| `src/export` | PNG, JPEG, WebP, PDF and palette files                                                            |
+| `src/state`  | The studio store with undo, projects in the browser's storage, fonts, exports                     |
+| `src/editor` | Geometry of selecting, moving, turning and snapping; the ruler and the moments of the film strip |
+| `src/app`    | The interface (React, Base UI and custom CSS in `src/styles`)                                     |
+| `src/ui`     | Icons and small helpers of the interface                                                         |
 
 ## Engine
 
 - The container is read with Mediabunny (MPL-2.0, loaded with the first import). Its packet timestamps are the reference: the frame on screen at time `t` is the one with the latest timestamp not after `t`.
 - Frames are decoded with WebCodecs in a worker, where they are also measured and shrunk. Every decoded frame carries its timestamp.
 - If the browser cannot decode the codec that way, a `<video>` element is sent to the middle of the wanted frame. The `mediaTime` it presents is compared with the time from the container, in both directions: v1.1 refused later frames only.
-- Firefox and WebKit answer with the time that was asked for instead of the time of the frame. That proves nothing, so there, and without a readable container, the film counts as unverified. The interface is to say which applied: exact, checked or unverified.
+- Firefox and WebKit answer with the time that was asked for instead of the time of the frame. That proves nothing, so there, and without a readable container, the film counts as unverified. The interface says which applied: exact, checked or unverified.
 - A video that names no color matrix is read as BT.601 up to 576 lines and below 1280 pixels in width, and as BT.709 above, as common players do.
-- Gate: whichever decoder is used has to match FFmpeg on numbered clips and on real films, in Chromium, Firefox and WebKit. A browser that says it supports a codec has not proven it. `tests/accuracy/run.mjs` makes the comparison by colors, on 72 moments of a film.
-- The gate is passed for decoding in a worker. The numbered clips give all 120 frames in order in Chromium, Firefox and WebKit for Linux. In Big Buck Bunny and Tears of Steel, four moments of the scrolling credits looked more like a neighboring frame by their colors. `tests/accuracy/detail.mjs` compares edges and textures instead, and finds the right frame in all of them, in the three engines. The `<video>` element of WebKit for Linux is not that good: its H.264 frames can be up to two away, and the interface does not claim more.
+- Whichever decoder is used has to match FFmpeg on numbered clips and on real films. A browser that says it supports a codec has not proven it. `tests/accuracy/run.mjs` makes the comparison by colors, on 72 moments of a film.
+- Decoding in a worker does. The numbered clips give all 120 frames in order in Chromium, Firefox and WebKit for Linux. In Big Buck Bunny and Tears of Steel, four moments of the scrolling credits looked more like a neighboring frame by their colors. `tests/accuracy/detail.mjs` compares edges and textures instead, and finds the right frame in all of them, in the three engines. The `<video>` element of WebKit for Linux is not that good: its H.264 frames can be up to two away, and the interface does not claim more.
 
 ## Scan and selection
 
@@ -47,7 +58,7 @@ PNG files are encoded by the app in strips, so the size of a canvas does not lim
 - Letters that the chosen font lacks come from a bundled fallback, then from the fonts of the system. Those cannot be outlined: they stay live text, and are placed in a PDF as a picture. The interface says so.
 - Bundled fonts are WOFF2 files on the same origin, loaded when they are used. Only fonts whose license allows redistribution are bundled. A font that reserves its name is not modified.
 - The app unpacks its own WOFF2 files, which are packed without table transforms (`scripts/build-fonts.py`, which also holds the source and checksum of every font).
-- The gate is passed: the browser tests set type with the production build in Chromium, Firefox and WebKit for Linux. WebAssembly needs `'wasm-unsafe-eval'` in the content security policy; nothing else in it is relaxed for this.
+- The browser tests set type with the production build in Chromium, Firefox and WebKit for Linux. WebAssembly needs `'wasm-unsafe-eval'` in the content security policy; nothing else in it is relaxed for this.
 
 ## Files on the device
 

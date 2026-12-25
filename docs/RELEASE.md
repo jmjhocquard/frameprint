@@ -6,7 +6,7 @@ GitHub Pages serves what the workflow in `.github/workflows/ci.yml` builds from 
 
 1. Work on a branch and open a pull request.
 2. Set the version in `package.json` and write the section in `CHANGELOG.md`.
-3. Take the screenshots again from the final build.
+3. Take the pictures of the README again from the final build: `pnpm screenshots <folder of films>`.
 4. Merge once every check is green, and wait for the deployment.
 5. Compare the files of the live site with those of the build, then run the browser tests against it: `FRAMEPRINT_URL=https://jmjhocquard.github.io/frameprint/ pnpm test:e2e`.
 6. Tag the merged commit and publish the GitHub release.

@@ -1,85 +1,115 @@
 # Frameprint
 
-**Turn motion into color.** Frameprint samples frames across a video, measures their colors and composes them into a poster you can print. Everything runs in your browser; the video never leaves your device.
+**Turn motion into color.** Frameprint is a studio for posters made from films. It reads a video, finds its scenes and colors, and composes them into a print that you can design down to the last letter. Everything runs in your browser; the film never leaves your device.
 
 [Open Frameprint](https://jmjhocquard.github.io/frameprint/)
 
-![Frameprint on a desktop: a film strip down the left side, a poster of flowing color layers titled Low Light Ferry in the middle, and the layouts, colors and settings on the right](docs/screenshots/desktop.png)
+![The Frameprint studio with the film Tears of Steel: artworks on the left, a poster of colored ridges in the middle, format and film on the right, and the film strip along the bottom](docs/screenshots/desktop.png)
 
-The app opens on a built-in demo. It is a synthetic color sequence drawn by the code, not a film, and its posters say so.
+The app opens on a built-in demo, a color sequence drawn by the code. Its posters say that it is not a film.
 
-## Ten ways to see a film
+## Gallery
 
-![Eight posters made with Frameprint from four open films](docs/artwork/gallery.png)
+![Twelve finished posters from four open films, from lettering filled with the film's colors to woven stripes, arches, contour lines and large single frames](docs/artwork/gallery.jpg)
 
-<sub>From left to right, top row: _Caminandes: Gran Dillama_ as Horizon, _Tears of Steel_ as Strata, _Big Buck Bunny_ as Scenes, _Sintel_ (trailer) as Rings. Bottom row: _Big Buck Bunny_ as Grid, _Sintel_ as Squares, _Caminandes_ as Barcode, _Tears of Steel_ as Pictures. See [the credits](#credits) for the films and their licenses.</sub>
+<sub>Exports from Frameprint, each one of the built-in looks with nothing changed but the title. Top: _Big Buck Bunny_ in Marquee, _Tears of Steel_ in Hill Country, _Caminandes: Gran Dillama_ in Front Row, _Sintel_ (trailer) in Sediment. Middle: _Gran Dillama_ in Arcade, _Sintel_ in Midnight Screening, _Tears of Steel_ in Loom, _Big Buck Bunny_ in Departures. Bottom: _Tears of Steel_ in Observatory, _Big Buck Bunny_ in Grid System, _Sintel_ in Three Acts, _Gran Dillama_ in Pressure Map. See [the credits](#credits) for the films and their licenses.</sub>
 
-| Layout       | What it draws                                                                                           |
-| ------------ | ------------------------------------------------------------------------------------------------------- |
-| **Strata**   | The film's eight main colors as layers over time, dark below light, as thick as their smoothed share    |
-| **Barcode**  | One vertical stripe per frame                                                                           |
-| **Horizon**  | Each frame blurred sideways into one column, so skies stay above seas                                   |
-| **Scenes**   | Up to nine passages that look alike, as wide as they are long, divided by the area of their main colors |
-| **Squares**  | Up to four main colors of every frame, nested, true to area                                             |
-| **Rings**    | One ring per frame, from the first at the center to the last at the rim                                 |
-| **Pictures** | A contact sheet of the sampled frames                                                                   |
-| **Palette**  | The film's main colors with their hex values and shares, over a strip of the whole film                 |
-| **Rows**     | One horizontal stripe per frame                                                                         |
-| **Grid**     | One block of color per frame, edge to edge                                                              |
+## What you can do
 
-The small print on every poster says what was measured: the running time, the number of samples, the distance between them and how the colors were chosen.
+### Read a film
 
-## Features
+Drop a video on the page. Frameprint reads up to 240 moments of it, each at full resolution up to 1920 pixels, and finds scenes, fades, dark frames, repeats and black bars.
 
-- Import a video with the file picker or by dropping it anywhere. The poster fills in while the film is read, and Cancel brings the previous one back.
-- Sample 24 to 120 evenly spaced frames. Black bars are found and left out, unless you want to keep them.
-- Point at the poster or the film strip to inspect any frame: its picture, its time, its main colors, and its average, dominant and most vivid color, each ready to copy.
-- Print Barcode, Rings, Rows and Grid in any of those three readings.
-- Choose the format (2:3, 3:4, 1:1, 4:3 or 16:9) and the paper: stock, white, charcoal, any color, or a light or dark tint mixed from the film itself.
-- Give the poster the whole window, or view it at full size.
-- Undo and redo everything, including closing a video.
-- Export an SVG with embedded fonts, a PNG of 3000 px on its longest side, or one of 6000 px for print. PNG files are marked as 300 dpi, so the large one is placed at 51 cm.
+- **Choose the frames:** evenly in time, by scene, where the picture changes, by the most different colors, or by hand. Changing your mind needs no second reading.
+- **Work on the film strip:** set in and out points, go from scene to scene, leave frames out, swap one for its neighbor, or change their order.
+- **Look closer:** read more moments around a place, up to 600 for a film.
+- **Know what you see:** the app says whether each frame was found by the times in the file, checked against them, or could not be checked.
 
-| Keys                    | What they do                              |
-| ----------------------- | ----------------------------------------- |
-| Arrow keys, Home, End   | Move through the frames                   |
-| Page Up, Page Down      | Move by ten frames                        |
-| Ctrl/⌘ + Z, + Shift + Z | Undo, redo                                |
-| Ctrl/⌘ + .              | Show only the poster; Esc brings all back |
+### Choose an artwork
 
-<img src="docs/screenshots/mobile.png" width="300" alt="Frameprint on a phone: the poster, the film strip below it, the layouts in a row to swipe through, and four tools within reach of the thumb">
+![All 33 artworks, drawn from the same film](docs/artwork/artworks.jpg)
 
-## How colors are measured
+There are 33, each with settings of its own: color fields, photographs, abstract forms, lettering and analysis. Sixteen **looks** combine an artwork with type, paper and layout. Save your own looks, and share them as files.
 
-Each sample is taken from the middle of an equal slice of the picture's running time. Every pixel of the frame is read, at full resolution up to 1920 px on the longest side. Transparent video is read on black.
+### Work with color
 
-- **Average** converts the pixels to linear light, takes their mean and converts it back to sRGB. Half black and half white gives `#bcbcbc`, as blurred light would.
-- **Dominant** sorts the pixels into a histogram with 16 levels per channel. The fullest neighborhood of 3×3×3 bins wins, and the result is the mean of its pixels. Counting neighborhoods keeps a color from losing because it falls across the edge of a bin.
-- **Main colors** come from k-means clustering in OKLab, where equal distances look about equally different. Its starting points are fixed, so the same frame always gives the same colors.
-- **Vivid** is the main color with the best balance of colorfulness and area. Specks below half a percent of the frame, such as a channel logo, don't count.
+Every frame has seven colors to choose from, among them its average, its largest group and the one that stands out. The film as a whole gets a palette of 2 to 16 colors. Lock some, merge others, sort them, shift their lightness, saturation and contrast, or replace one with your own. Export the palette as CSS, JSON, GPL or ASE. [How colors are measured](docs/COLOR.md)
 
-The same pixels always give the same colors. The code is in [`src/core/color.ts`](src/core/color.ts).
+### Set the type
+
+The library has 89 open font families from 34 foundries and designers, with 18 ready pairings. 33 of the families have a variable weight. Search by name, foundry, kind or script, mark favorites, or bring your own TTF, OTF or WOFF2 file. Fields for title, director, year, credits and more place themselves, and any text can be set by hand: size, spacing, alignment, case, direction and color. [The fonts and their makers](docs/FONTS.md)
+
+### Move everything
+
+Nine layouts arrange the sheet. From there, every element can be moved, resized, turned, aligned, layered, locked or hidden, with guides that snap. Add texts, pictures from the film and color swatches. Everything can be undone.
+
+### Print it
+
+| Format       | Good for                                                                                    |
+| ------------ | ------------------------------------------------------------------------------------------- |
+| **PDF**      | Print. Shapes and letters stay sharp at any size; bleed up to 10 mm and crop marks if needed |
+| **PNG**      | Every pixel as it is, up to 20,000 a side, with its resolution written in                    |
+| **SVG**      | Illustrator, Inkscape or Figma. Letters are outlines, so no fonts are needed                 |
+| **JPEG**     | Photo labs and sharing                                                                      |
+| **WebP**     | The web                                                                                     |
+
+There are 18 sheet sizes, from A5 to A1 and from 8 × 10 inches to the 27 × 40 inches of a one sheet, along with your own in millimeters, inches or pixels, at 72 to 600 dpi. The screen and every file are drawn from the same description of the poster.
+
+### Come back later
+
+Projects save themselves in your browser and are there on your next visit. Save one as a file to move it to another device; the file holds small pictures and colors of the film, not the video.
+
+<p>
+  <img src="docs/screenshots/mobile.png" width="300" alt="Frameprint on a phone: a poster of Gran Dillama above a choice of looks">
+  <img src="docs/screenshots/mobile-color.png" width="300" alt="The palette of the same film on a phone, with the share of each color">
+</p>
+
+## Keyboard
+
+| Keys                              | What they do                                          |
+| --------------------------------- | ----------------------------------------------------- |
+| Ctrl/⌘ + O, S, E                  | Import a film, save the project, export               |
+| Ctrl/⌘ + Z, with Shift            | Undo, redo                                            |
+| ← →, with Shift                   | Mark another frame, ten further                       |
+| Arrow keys on a selected element  | Move it, with Shift ten times as far                  |
+| Ctrl/⌘ + D, Delete, Ctrl/⌘ + \[ \] | Duplicate, remove, change the layer                   |
+| P, +, −, 0, 1                     | Poster alone, zoom, whole poster, real size           |
+
+The full list is in the app, where the shortcuts of a single key can be turned off. Every control works by keyboard and names itself to screen readers. [Accessibility](docs/ACCESSIBILITY.md)
 
 ## Privacy
 
-Your video is never uploaded. The browser opens it through a temporary local URL, which is released when sampling ends, fails or is canceled. There is no account, analytics or storage, and the published page has a content security policy that blocks requests to other sites.
+Your film is never uploaded. There is no account, no analytics and no server of ours: the app is a set of static files on GitHub Pages, and its content security policy blocks requests to any other site.
 
-The file name fills in the poster title, so check the title before you share an export. The Pictures layout contains small pictures of your video; the others contain only colors.
+Projects, imported fonts and your own looks are kept in this browser's storage until you delete them. They include small pictures of the film, but never the video itself. Exports and project files can carry its title and pictures, so look at them before you share. [More on privacy and security](docs/PRIVACY.md)
 
-## Limitations
+## Browsers
 
-- **Codecs depend on your browser.** H.264 MP4 and VP8 or VP9 WebM are the safest choices. HEVC, ProRes, MPEG-4 Part 2 and most MKV files often fail, and Frameprint tells you when the picture can't be decoded.
-- **Long videos take longer.** Every sample is a seek, and seeking is slow in large files with few keyframes. A seek that takes more than 10 seconds stops the job with an error. Videos over six hours are refused.
-- **Sampling is not a full decode.** At most 120 frames are read, so short shots can fall between samples. Strata and Scenes also smooth over changes too short to see on paper.
-- **Color conversion belongs to the browser.** In Chromium, saturated test colors came back up to 8 levels (out of 255) away from their source values. Films that don't say which color matrix they use can differ between browsers: the averages of _Tears of Steel_ do by 1 to 4 levels. HDR video is reduced to whatever the browser draws to an sRGB canvas.
-- **Sound can outlast the picture.** Frameprint samples until the end of the file, so the last frame then repeats. Where the picture starts after the sound, sampling starts with the picture. In Firefox, a WebM film whose picture starts late with no sound before it also repeats its last frame at the end.
-- **Recordings made in a browser** are often WebM files without a length or an index, and browsers then guess or show the wrong frame. Frameprint adds both in memory. If a browser still shows a later frame than the one asked for, the import stops with an error.
-- **Hidden tabs are less certain.** Browsers don't say which frame they show in a tab you can't see, so keep the tab open while a film is read.
-- **Pictures are small copies.** They are kept at about 510 to 1140 px, the fewer the larger, and a sheet of 6000 px enlarges some of them.
-- **Titles in other scripts**, and in Vietnamese, use a font from your device. The PNG keeps their look; an SVG may show another font elsewhere.
-- **Some editors ignore fonts embedded in SVG files.** Text then falls back to Arial, squeezed to the width it should have. Use the PNG if the lettering matters.
-- Exports are sRGB. Convert them if your printer asks for CMYK.
-- **Safari has not been tested.** The automated tests run in Chromium, Firefox and WebKit for Linux, which shares its engine with Safari but not its video decoders. In that build, H.264 films are read up to two frames off, a film whose picture starts late is refused or gets black at the start, and larger files sometimes fail to open. WebM is read exactly.
+| Browser                          | State                                                                             |
+| -------------------------------- | --------------------------------------------------------------------------------- |
+| Chrome, Edge and other Chromium  | Tested in Chromium. Decodes frames exactly                                        |
+| Firefox                          | Tested. Decodes frames exactly                                                    |
+| Safari                           | **Not tested.** WebKit for Linux, which shares its engine, passes with exceptions |
+| Phones and tablets               | Tested as emulated screens and touch in Chromium, not on real devices             |
+
+Which films open depends on the codecs of your browser. H.264 in MP4 and VP9 in WebM are the safest choices. [Details and exceptions](docs/BROWSERS.md)
+
+## Speed
+
+@@PERF@@
+
+[How this was measured](docs/PERFORMANCE.md)
+
+## Limits
+
+- **A selection, not every frame.** Up to 240 moments are read at first, so a short shot can fall between two of them. Reading closer around a place helps.
+- **Films of up to six hours**, and at least 0.2 seconds.
+- **Colors are sRGB.** There is no CMYK conversion and no printer profile, and PDF files are not made for certified prepress. HDR film has not been tested.
+- **The automatic main picture can be a blurred one.** Pick another on the film strip.
+- **Letters that no bundled font has**, such as Chinese or Japanese, come from the fonts of your device. They look right in PNG and PDF; an SVG shows them in whatever font the next device has.
+- **JPEG and WebP** need the whole picture at once, so browsers limit their size. PNG and PDF go further.
+- **A project keeps small pictures.** For sharp photographs in a large print, Frameprint reads the video again, so it asks for the file if the project was reopened.
+- **Storage belongs to the browser.** If you clear its data, the projects are gone. Save important ones as files.
 
 ## Development
 
@@ -87,61 +117,46 @@ You need Node.js 24 or later and [pnpm](https://pnpm.io) 11.
 
 ```sh
 pnpm install
-pnpm exec playwright install chromium firefox   # once, for the end-to-end tests
+pnpm exec playwright install chromium firefox   # once, for the browser tests
 pnpm dev                                        # http://localhost:4331/frameprint/
 ```
 
-| Script                      | What it does                                          |
-| --------------------------- | ----------------------------------------------------- |
-| `pnpm dev`                  | Starts the development server                         |
-| `pnpm build`                | Type-checks and builds to `dist/`                     |
-| `pnpm preview`              | Serves the build under `/frameprint/`                 |
-| `pnpm lint` / `pnpm format` | Checks or fixes style with Biome                      |
-| `pnpm typecheck`            | Runs TypeScript                                       |
-| `pnpm test`                 | Runs the unit tests                                   |
-| `pnpm test:e2e`             | Runs the Playwright tests against the last build      |
-| `pnpm check`                | Runs all of the checks above, in order                |
-| `pnpm screenshots`          | Retakes the README screenshots from a running preview |
-| `pnpm fixtures [names]`     | Rebuilds all or some of the test clips (needs FFmpeg) |
+| Script                      | What it does                                                          |
+| --------------------------- | --------------------------------------------------------------------- |
+| `pnpm dev`                  | Starts the development server                                         |
+| `pnpm build`                | Type-checks and builds to `dist/`                                     |
+| `pnpm preview`              | Serves the build under `/frameprint/`                                 |
+| `pnpm lint` / `pnpm format` | Checks or fixes style with Biome                                      |
+| `pnpm typecheck`            | Runs TypeScript                                                       |
+| `pnpm test`                 | Runs the unit tests                                                   |
+| `pnpm test:e2e`             | Runs the browser tests against the last build                         |
+| `pnpm check`                | Runs all of the checks above, in order                                |
+| `pnpm screenshots <folder>` | Retakes the pictures on this page from a running preview and the films |
+| `pnpm fixtures [names]`     | Rebuilds the test clips (needs FFmpeg)                                |
 
 To test in WebKit too, install it with `pnpm exec playwright install --with-deps webkit` and set `WEBKIT=1`.
 
-## Architecture
+### Tests
 
-```
-src/core/      No React
-  sampling.ts  Sample times, limits and time formatting
-  video.ts     Opens, seeks and reads a local video; typed errors, timeouts, cleanup
-  webm.ts      Adds the missing index and length to WebM files that were recorded live
-  bars.ts      Finds black bars around the picture
-  color.ts     Average, dominant, main and vivid colors
-  film.ts      A sampled frame, and the frames of the demo
-  demo.ts      Draws the synthetic demo
-  acts.ts      Splits a film into passages that look alike
-  compose.ts   Lays out a poster as a Scene: shapes, text and hover zones in output pixels
-  type.ts      Fits and sets the title
-  scene.ts     The Scene itself
-  svg.ts       Scene to SVG
-  export.ts    Fonts, text measurement, scene to PNG, downloads
-src/state/     The current film, at most one sampling job, and undo
-src/ui/        Poster, film strip, inspector and toolbar (Base UI with custom CSS)
-```
+About 600 unit tests cover color, selection, the poster document, all artworks in several formats, type and the file writers. The browser tests run the production build in Chromium, Firefox and WebKit: they import numbered clips and check that every sample is the right frame, compare exported PNG and SVG files, open damaged files, and look for accessibility faults. Each of them also fails on any console error or request to another site. `tests/accuracy` compares frames and colors with FFmpeg.
 
-`composePoster` is a pure function, and the preview, the SVG and the PNG all draw the `Scene` it returns. The end-to-end tests compare the exported PNG and SVG of every layout, and read numbered test clips to prove that each sample is the right frame.
+Every pull request runs all of this. Only a push to `main` that passes is deployed.
 
-Pushes to `main` run every check, then deploy to GitHub Pages. See the [changelog](CHANGELOG.md) for what is new.
+### Architecture
+
+A film goes through a decoder in a worker into a _scan_: moments with their colors and a small picture. What you design is a _document_, plain JSON. Both together compose a _scene_, and the screen, SVG, PNG, JPEG, WebP and PDF all draw that scene. [Architecture](docs/ARCHITECTURE.md) has the details, [Document](docs/DOCUMENT.md) the file format, and [Release](docs/RELEASE.md) how versions are published and taken back.
 
 ## Credits
 
-- Interface built with [React](https://react.dev) and [Base UI](https://base-ui.com). Icons from [Phosphor](https://phosphoricons.com), MIT License.
-- Type set in [Archivo](https://github.com/Omnibus-Type/Archivo) by Omnibus-Type, under the SIL Open Font License. The two files in `src/assets/fonts` are Latin subsets at fixed widths for the posters.
-- OKLab by [Björn Ottosson](https://bottosson.github.io/posts/oklab/).
-- The demo sequence and the test clips are original and generated by code in this repository.
-- The example posters are made from open films of the Blender Foundation, all under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), sampled and recolored by Frameprint:
+- **Films:** the posters and pictures on this page are made from open films of the Blender Foundation, all under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), sampled and recolored by Frameprint:
   _Big Buck Bunny_, © 2008 Blender Foundation, [bigbuckbunny.org](https://peach.blender.org);
   _Sintel_, © Blender Foundation, [durian.blender.org](https://durian.blender.org);
   _Tears of Steel_, (CC) Blender Foundation, [mango.blender.org](https://mango.blender.org);
   _Caminandes: Gran Dillama_, © Blender Foundation - www.caminandes.org, now at [caminandes.com](https://caminandes.com).
   The Blender Foundation is not involved in Frameprint.
+- **Fonts:** 89 families under the SIL Open Font License, most of them from Velvetyne, Collletttivo, The League of Moveable Type, Omnibus-Type, IBM and Bold Monday, Vernon Adams and Etcetera Type Company. [All makers, versions and sources](docs/FONTS.md). The interface is set in [Archivo](https://github.com/Omnibus-Type/Archivo) by Omnibus-Type.
+- **Libraries:** [React](https://react.dev), [Base UI](https://base-ui.com), [HarfBuzz](https://harfbuzz.github.io) for type and the [Brotli](https://github.com/google/brotli) decoder (MIT), and [Mediabunny](https://mediabunny.dev) for video files (MPL-2.0). Icons from [Phosphor](https://phosphoricons.com) (MIT).
+- **Color:** OKLab by [Björn Ottosson](https://bottosson.github.io/posts/oklab/).
+- The demo and the test clips are original and made by code in this repository.
 
-Frameprint is released under the [MIT License](LICENSE).
+Frameprint is released under the [MIT License](LICENSE). Fonts and libraries keep their own licenses, which are served with the app.
