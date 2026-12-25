@@ -1,7 +1,12 @@
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { decompress } from 'brotli/decompress.js';
 import * as hb from 'harfbuzzjs';
 import { beforeAll, describe, expect, it } from 'vitest';
+import manifest from '../../src/type/fonts.json' with { type: 'json' };
+import { FALLBACKS, type FontFamily } from '../../src/type/library.ts';
+import pairings from '../../src/type/pairings.json' with { type: 'json' };
 import { type FontSpec, Typesetter } from '../../src/type/typesetter.ts';
 import { FontError, isSfnt, isWoff2, unpackWoff2 } from '../../src/type/woff2.ts';
 
@@ -97,5 +102,55 @@ describe('Typesetter', () => {
   it('orders right-to-left words from the right', () => {
     const { live } = type.set('אב AV גד', [SPARTAN]);
     expect(live.map(({ text }) => text.trim())).toEqual(['גד', 'אב']);
+  });
+});
+
+describe('the font library', () => {
+  const root = new URL('../../public/fonts/', import.meta.url);
+  const families = manifest as unknown as FontFamily[];
+
+  it('lists every file that comes with the app, and nothing else', async () => {
+    const files = await readdir(root, { recursive: true, withFileTypes: true });
+    const found = files
+      .filter((entry) => entry.isFile())
+      .map((entry) => join(entry.parentPath, entry.name).slice(fileURLToPath(root).length));
+    const listed = families.flatMap((f) => [f.licenseFile, ...f.files.map(({ file }) => file)]);
+    expect(found.sort()).toEqual(listed.sort());
+    expect(new Set(families.map(({ slug }) => slug)).size).toBe(families.length);
+  });
+
+  it('comes with the license of each family, which allows passing it on', async () => {
+    for (const { slug, license, licenseFile, copyright, designer, foundry } of families) {
+      const data = await readFile(new URL(licenseFile, root));
+      const text = new TextDecoder(data[0] === 0xff ? 'utf-16le' : 'utf-8').decode(data);
+      expect(license, slug).toBe('OFL-1.1');
+      expect(text, slug).toMatch(/SIL OPEN FONT LICENSE/i);
+      expect(text.replace(/\s+/g, ' '), slug).toMatch(
+        /Permission is hereby granted, free of charge/i,
+      );
+      expect([copyright, designer, foundry].every(Boolean), slug).toBe(true);
+    }
+  });
+
+  it('can all be read, with letters for a title', async () => {
+    const latin = 'The Quick Brown Fox 0123456789';
+    const setter = new Typesetter(hb, () => 0.5);
+    for (const { slug, files } of families) {
+      for (const { file, axes } of files) {
+        const data = unpack(new Uint8Array(await readFile(new URL(file, root))));
+        setter.add(file, data);
+        expect(setter.missing(file, latin), file).toEqual([]);
+        const line = setter.set(latin, [{ face: file, axes: {} }]);
+        expect(line.live, slug).toEqual([]);
+        expect(line.outline(0, 0, 100).length, file).toBeGreaterThan(200);
+        expect(Object.keys(setter.axesOf(file)).sort()).toEqual(axes.map(({ tag }) => tag).sort());
+      }
+    }
+  });
+
+  it('has the fonts that pairings and fallbacks ask for', () => {
+    const slugs = new Set(families.map(({ slug }) => slug));
+    const wanted = pairings.flatMap(({ display, text }) => [display.slug, text.slug]);
+    expect([...wanted, ...FALLBACKS].filter((slug) => !slugs.has(slug))).toEqual([]);
   });
 });

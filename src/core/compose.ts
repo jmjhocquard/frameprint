@@ -1,5 +1,14 @@
 import { findScenes } from './acts.ts';
-import { clusterColors, fromLab, type Lab, labDistance, mostVivid, toHex, toLab } from './color.ts';
+import {
+  clusterColors,
+  fromLab,
+  type Lab,
+  labDistance,
+  type Method,
+  mostVivid,
+  toHex,
+  toLab,
+} from './color.ts';
 import type { Frame } from './film.ts';
 import { formatTime } from './sampling.ts';
 import type { Box, Measure, Scene, Shape, Zone } from './scene.ts';
@@ -25,8 +34,7 @@ export type Layout =
   | 'contact'
   | 'palette';
 export type RatioId = '2:3' | '3:4' | '1:1' | '4:3' | '16:9';
-export type Method =
-  'average' | 'dominant' | 'vivid' | 'muted' | 'typical' | 'highlight' | 'shadow';
+export type { Method };
 
 export const LONGEST_SIDE = 3000;
 

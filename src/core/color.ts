@@ -1,6 +1,18 @@
 export type Rgb = readonly [r: number, g: number, b: number];
 export type Lab = readonly [L: number, a: number, b: number];
 
+/** Which of its measured colors speaks for a frame. */
+export const METHODS = [
+  'average',
+  'dominant',
+  'vivid',
+  'muted',
+  'typical',
+  'highlight',
+  'shadow',
+] as const;
+export type Method = (typeof METHODS)[number];
+
 export interface Swatch {
   rgb: Rgb;
   /** Fraction (0–1) of the measured pixels this color stands for. */
@@ -104,24 +116,31 @@ export interface WeightedColor {
 }
 
 /** Colors closer than this in OKLab read as one color, so their clusters are joined. */
-const SAME_COLOR = 0.045;
+export const SAME_COLOR = 0.045;
 
 /**
  * Groups weighted colors into at most `size` clusters: k-means in OKLab, where equal
  * distances look about equally different. The seeds are fixed (the heaviest color, then
  * whichever color is worst served by the seeds so far), so the result is deterministic.
  * A `hue` weight above 1 keeps small colorful areas from dissolving into large gray ones.
+ * `first` starts from a lighter color than the heaviest, which leads to another, equally fair answer.
  * Returns the clusters, heaviest first, with weights as fractions of the total.
  */
 export function clusterColors(
   colors: readonly WeightedColor[],
   size: number,
   hue = 1,
+  merge = SAME_COLOR,
+  first = 0,
 ): { lab: Lab; share: number }[] {
   const total = colors.reduce((sum, c) => sum + c.weight, 0);
   if (total === 0) return [];
   let heaviest = colors[0] as WeightedColor;
   for (const color of colors) if (color.weight > heaviest.weight) heaviest = color;
+  if (first > 0) {
+    const byWeight = colors.toSorted((p, q) => q.weight - p.weight);
+    heaviest = byWeight[(first * 7) % byWeight.length] as WeightedColor;
+  }
   const centers: Lab[] = [heaviest.lab];
   const nearest = colors.map((c) => labDistance(c.lab, heaviest.lab, hue));
   while (centers.length < size) {
@@ -172,7 +191,7 @@ export function clusterColors(
   clusters.sort((p, q) => q.share - p.share);
   const kept: { lab: Lab; share: number }[] = [];
   for (const cluster of clusters) {
-    const twin = kept.find((k) => labDistance(k.lab, cluster.lab) < SAME_COLOR);
+    const twin = kept.find((k) => labDistance(k.lab, cluster.lab) < merge);
     if (!twin) kept.push({ ...cluster });
     else {
       const share = twin.share + cluster.share;

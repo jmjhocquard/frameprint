@@ -1,5 +1,4 @@
-import { type FrameColor, measureFrame, toHex } from './color.ts';
-import type { Method } from './compose.ts';
+import { type FrameColor, type Method, measureFrame, toHex } from './color.ts';
 import { DEMO_DURATION, DEMO_HEIGHT, DEMO_WIDTH, drawDemoFrame } from './demo.ts';
 import { sampleTimes } from './sampling.ts';
 

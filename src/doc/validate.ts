@@ -1,4 +1,4 @@
-import type { Method } from '../core/compose.ts';
+import { METHODS, type Method } from '../core/color.ts';
 import { DEFAULT_SELECTION, type Selection } from '../core/selection.ts';
 import {
   type Art,
@@ -13,6 +13,7 @@ import {
   type Place,
   type PosterDoc,
   type TextStyle,
+  type Voice,
 } from './document.ts';
 import { DPI, formatProblem, MAX_BLEED, type Unit } from './format.ts';
 
@@ -144,6 +145,16 @@ const styleFields: { [K in keyof TextStyle]-?: Read<TextStyle[K]> } = {
   color,
 };
 
+const voice = shape<Voice>({
+  font: styleFields.font,
+  weight: styleFields.weight,
+  italic: styleFields.italic,
+  axes: styleFields.axes,
+  tracking: styleFields.tracking,
+  leading: styleFields.leading,
+  case: styleFields.case,
+});
+
 const commonFields = {
   id: name,
   visible: bool,
@@ -216,15 +227,6 @@ const selection = shape<Selection>({
   order: orNull(list(time, LIMITS.times)),
 });
 
-const METHODS: readonly Method[] = [
-  'average',
-  'dominant',
-  'vivid',
-  'muted',
-  'typical',
-  'highlight',
-  'shadow',
-];
 const param: Read<Param> = (value, path) => {
   if (typeof value === 'boolean') return value;
   if (typeof value === 'number') return num(-1e6, 1e6)(value, path);
@@ -262,6 +264,7 @@ const current: Read<PosterDoc> = shape<PosterDoc>({
     order: oneOf('light', 'hue', 'share', 'time', 'custom'),
     fixed: list(orNull(hex), LIMITS.fixed),
     snap: bool,
+    variant: (value, path) => Math.round(num(0, 999)(value, path)),
   }),
   art: shape<Art>({
     composition: name,
@@ -274,7 +277,9 @@ const current: Read<PosterDoc> = shape<PosterDoc>({
     gap: num(0, 0.3),
     artShare: num(0.1, 1),
     fullBleed: bool,
+    labels: bool,
   }),
+  type: shape<PosterDoc['type']>({ display: voice, text: voice }),
   fields: shape<FilmFields>(
     Object.fromEntries(FIELDS.map((field) => [field, text(LIMITS.text)])) as Record<
       (typeof FIELDS)[number],

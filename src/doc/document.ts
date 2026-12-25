@@ -1,4 +1,4 @@
-import type { Method } from '../core/compose.ts';
+import type { Method } from '../core/color.ts';
 import { DEFAULT_SELECTION, type Selection } from '../core/selection.ts';
 import type { Format } from './format.ts';
 
@@ -116,6 +116,8 @@ export interface PaletteSettings {
   fixed: readonly (string | null)[];
   /** Whether single-color compositions use the nearest palette color instead of the measured one. */
   snap: boolean;
+  /** Another number gives another, equally fair choice of colors from the same film. */
+  variant: number;
 }
 
 export type Param = number | string | boolean;
@@ -136,7 +138,15 @@ export interface Layout {
   artShare: number;
   /** Whether the picture runs to the edges where the scheme allows it. */
   fullBleed: boolean;
+  /** Whether names and facts say what they are, as in `Director`. */
+  labels: boolean;
 }
+
+/** How the letters of one voice of the poster look, wherever an element does not say otherwise. */
+export type Voice = Pick<
+  TextStyle,
+  'font' | 'weight' | 'italic' | 'axes' | 'tracking' | 'leading' | 'case'
+>;
 
 /** Everything a user designs, and nothing else. The film itself is kept apart from it. */
 export interface PosterDoc {
@@ -148,6 +158,8 @@ export interface PosterDoc {
   palette: PaletteSettings;
   art: Art;
   layout: Layout;
+  /** The title is set in `display`, everything else in `text`. */
+  type: { display: Voice; text: Voice };
   fields: FilmFields;
   /** From the back to the front. There is always exactly one `art`. */
   elements: readonly Element[];
@@ -173,6 +185,20 @@ export const DEFAULT_PALETTE: PaletteSettings = {
   order: 'light',
   fixed: [],
   snap: false,
+  variant: 0,
+};
+
+const voice = {
+  weight: 400,
+  italic: false,
+  axes: {},
+  tracking: 0,
+  leading: 1,
+  case: 'as-typed',
+} as const;
+export const DEFAULT_TYPE: PosterDoc['type'] = {
+  display: { ...voice, font: 'archivo', weight: 700, tracking: -10, leading: 0.98 },
+  text: { ...voice, font: 'archivo', axes: { wdth: 88 }, leading: 1.28 },
 };
 
 export const emptyFields = (): FilmFields =>
@@ -185,7 +211,8 @@ export const defaultDoc = (title = ''): PosterDoc => ({
   selection: DEFAULT_SELECTION,
   palette: DEFAULT_PALETTE,
   art: { composition: 'strata', method: 'vivid', params: {} },
-  layout: { scheme: 'foot', margin: 0.05, gap: 0.04, artShare: 0.8, fullBleed: true },
+  layout: { scheme: 'foot', margin: 0.05, gap: 0.04, artShare: 0.8, fullBleed: true, labels: true },
+  type: DEFAULT_TYPE,
   fields: { ...emptyFields(), title },
   elements: [artElement(), ...FIELDS.map(fieldElement), fieldElement('facts')],
 });

@@ -1,0 +1,479 @@
+import { readFile } from 'node:fs/promises';
+import { decompress } from 'brotli/decompress.js';
+import * as hb from 'harfbuzzjs';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { fromLab, type Rgb, toHex, toLab } from '../../src/core/color.ts';
+import type { Frame } from '../../src/core/film.ts';
+import {
+  DEFAULT_PALETTE,
+  defaultDoc,
+  type Element,
+  type PosterDoc,
+  type TextElement,
+} from '../../src/doc/document.ts';
+import { compose, type Film, styleOf } from '../../src/poster/compose.ts';
+import { COMPOSITIONS, compositionOf } from '../../src/poster/compositions/index.ts';
+import type { Control } from '../../src/poster/compositions/kit.ts';
+import { adjust, filmPalette, intoGamut, paperHex } from '../../src/poster/palette.ts';
+import { type Node, type Scene, turned, zoneAt } from '../../src/poster/scene.ts';
+import { SCHEMES } from '../../src/poster/schemes.ts';
+import { sceneToSvg } from '../../src/poster/svg.ts';
+import { cleanText, setBlock } from '../../src/poster/text.ts';
+import { type FontFamily, type TypeBook, typeBook } from '../../src/type/library.ts';
+import { Typesetter } from '../../src/type/typesetter.ts';
+import { unpackWoff2 } from '../../src/type/woff2.ts';
+import { frame } from './support.ts';
+
+let book: TypeBook;
+beforeAll(async () => {
+  const typesetter = new Typesetter(hb, (text) => [...text].length * 0.6);
+  const file = new URL('../fixtures/fonts/league-spartan.woff2', import.meta.url);
+  const data = unpackWoff2(new Uint8Array(await readFile(file)), (d, size) => decompress(d, size));
+  typesetter.add('archivo/test', data);
+  const family = {
+    slug: 'archivo',
+    files: [
+      {
+        ...{ file: '', style: 'test', bytes: 0, weight: null, width: 100, italic: false },
+        axes: [{ tag: 'wght', name: 'Weight', min: 100, default: 400, max: 900 }],
+      },
+    ],
+  } as unknown as FontFamily;
+  book = typeBook(typesetter, new Map([['archivo', family]]));
+});
+
+/** A film whose colors, light and shapes change, with cuts, so that nothing is degenerate. */
+const film = (count: number, over: Partial<Film> = {}): Film => ({
+  samples: Array.from({ length: count }, (_, i): Frame => {
+    // Acts of different lengths, and not from dark to light.
+    const act = Math.floor((i / count) ** 1.5 * 6);
+    const light = 0.25 + 0.1 * ((act * 5) % 6);
+    const rgb = fromLab([light, 0.08 * Math.cos(act * 1.7), 0.08 * Math.sin(act * 1.7)]);
+    const other = fromLab([light + 0.25, 0.1 * Math.sin(i), 0.05]);
+    const profile = Array.from({ length: 24 }, (_, k): Rgb => (k < 12 + (i % 5) ? other : rgb));
+    return frame(i, {
+      ...{ time: i * 2 + 1, average: rgb, dominant: rgb, vivid: other, profile },
+      light: { low: light - 0.1, mean: light, high: light + 0.3 },
+      palette: [
+        { rgb, share: 0.6 },
+        { rgb: other, share: 0.3 },
+        { rgb: [240, 236, 220], share: 0.1 },
+      ],
+      grid: Array.from({ length: 144 }, (_, k) => (k % 16 < 4 + act ? other : rgb)).flat(),
+    });
+  }),
+  duration: count * 2,
+  ...over,
+});
+const doc = (over: Partial<PosterDoc> = {}, composition = 'barcode'): PosterDoc => {
+  const base = defaultDoc('Low Light Ferry');
+  return { ...base, art: { ...base.art, composition }, ...over };
+};
+const FORMATS = {
+  portrait: { width: 500, height: 700, unit: 'mm', dpi: 300, bleed: 3 },
+  landscape: { width: 841, height: 594, unit: 'mm', dpi: 300, bleed: 0 },
+  square: { width: 3000, height: 3000, unit: 'px', dpi: 300, bleed: 0 },
+  panorama: { width: 3824, height: 1600, unit: 'px', dpi: 300, bleed: 0 },
+  narrow: { width: 1000, height: 4000, unit: 'px', dpi: 300, bleed: 0 },
+} as const;
+
+const flat = (nodes: readonly Node[]): Node[] =>
+  nodes.flatMap((node) => (node.kind === 'clip' ? [node, ...flat(node.nodes)] : [node]));
+/** The box around the points of a path. Control points count, so it is never too small. */
+function bounds(d: string) {
+  const numbers = (d.match(/-?[\d.]+/g) ?? []).map(Number);
+  const [xs, ys] = [numbers.filter((_, i) => i % 2 === 0), numbers.filter((_, i) => i % 2 === 1)];
+  const [min, max] = [
+    (v: number[]) => v.reduce((a, b) => Math.min(a, b)),
+    (v: number[]) => v.reduce((a, b) => Math.max(a, b)),
+  ];
+  return { left: min(xs), right: max(xs), top: min(ys), bottom: max(ys) };
+}
+const artOf = (scene: Scene) =>
+  scene.layers.find(({ id }) => id === 'art') as Scene['layers'][number];
+
+/** What every writer relies on, whatever is drawn. */
+function expectSound(scene: Scene, count: number) {
+  for (const { id, box, nodes } of scene.layers) {
+    expect(Object.values(box).every(Number.isFinite), id).toBe(true);
+    for (const node of flat(nodes)) {
+      if ('d' in node)
+        expect(node.d).toMatch(/^(M-?[\d.]+ -?[\d.]+([LCQ](-?[\d.]+ ?)+|Z|M(-?[\d.]+ ?)+)*)+$/);
+      if ('w' in node) {
+        expect([node.x, node.y, node.w, node.h].every(Number.isFinite)).toBe(true);
+        expect(Math.min(node.w, node.h)).toBeGreaterThanOrEqual(0);
+      }
+      if ('fill' in node && typeof node.fill === 'string')
+        expect(node.fill).toMatch(/^#[0-9a-f]{6}$/);
+      if (node.kind === 'image') {
+        const { x, y, w, h } = node.crop;
+        expect(Math.min(x, y)).toBeGreaterThanOrEqual(0);
+        expect(Math.max(x + w, y + h)).toBeLessThanOrEqual(1 + 1e-9);
+      }
+    }
+  }
+  for (const { index } of scene.zones) {
+    expect(Number.isInteger(index) && index >= 0 && index < count).toBe(true);
+  }
+}
+
+describe('compositions', () => {
+  it('have names, notes and settings of their own', () => {
+    expect(new Set(COMPOSITIONS.map(({ id }) => id)).size).toBe(COMPOSITIONS.length);
+    expect(new Set(COMPOSITIONS.map(({ label }) => label)).size).toBe(COMPOSITIONS.length);
+    for (const { id, controls, note } of COMPOSITIONS) {
+      expect(controls.length, id).toBeGreaterThan(0);
+      expect(note.length, id).toBeGreaterThan(10);
+      expect(new Set(controls.map((c) => c.id)).size, id).toBe(controls.length);
+    }
+  });
+
+  it.each(COMPOSITIONS.map(({ id }) => id))(
+    '%s draws in every format, from one sample to many',
+    (id) => {
+      for (const [name, format] of Object.entries(FORMATS)) {
+        for (const count of [1, 2, 7, 72]) {
+          const scene = compose(doc({ format }, id), film(count), book);
+          expectSound(scene, count);
+          expect(artOf(scene).nodes.length, `${name} ${count}`).toBeGreaterThan(0);
+        }
+      }
+    },
+  );
+
+  it.each(COMPOSITIONS.map(({ id }) => id))('%s stays inside its place', (id) => {
+    const format = { ...FORMATS.portrait, bleed: 0 };
+    const scene = compose(doc({ format }, id), film(60), book);
+    const { box, nodes } = artOf(scene);
+    const slack = 3;
+    // What a clip holds may be larger than the clip: only the clip itself counts.
+    for (const node of nodes) {
+      const edge =
+        'd' in node
+          ? bounds(node.d)
+          : {
+              left: node.x,
+              top: node.y,
+              right: node.x + ('w' in node ? node.w : 0),
+              bottom: node.y + ('h' in node ? node.h : 0),
+            };
+      expect(edge.left).toBeGreaterThanOrEqual(box.x - slack);
+      expect(edge.top).toBeGreaterThanOrEqual(box.y - slack);
+      expect(edge.right).toBeLessThanOrEqual(box.x + box.w + slack);
+      expect(edge.bottom).toBeLessThanOrEqual(box.y + box.h + slack);
+    }
+  });
+
+  /** The ends of every control, one at a time. */
+  const extremes = (control: Control): (string | number | boolean)[] => {
+    if (control.kind === 'range') {
+      return [control.min, control.min + control.step * 2, control.max];
+    }
+    return control.kind === 'switch' ? [true, false] : control.options.map(([value]) => value);
+  };
+  it.each(COMPOSITIONS.map(({ id }) => id))(
+    '%s survives the ends of its settings, and each has an effect',
+    (id) => {
+      const { controls } = compositionOf(id);
+      for (const control of controls) {
+        const drawn = extremes(control).map((value) => {
+          const needs = control.id === 'moment' ? { pick: 'hand' } : {};
+          const params = { [id]: { ...needs, [control.id]: value } };
+          const base = doc({}, id);
+          const scene = compose({ ...base, art: { ...base.art, params } }, film(36), book);
+          expectSound(scene, 36);
+          return JSON.stringify([scene.paper, artOf(scene).nodes]);
+        });
+        // Settings that only matter together with another one are tried in the app's own tests.
+        const isAlone = !['pick', 'moment', 'focus', 'weight', 'colors'].includes(control.id);
+        if (isAlone) expect(new Set(drawn).size, `${id}.${control.id}`).toBeGreaterThan(1);
+      }
+    },
+  );
+
+  it('ignores settings that a composition does not accept', () => {
+    const base = doc({}, 'barcode');
+    const params = { barcode: { axis: 'diagonal', gap: 'wide', blend: 3 } };
+    const odd = compose({ ...base, art: { ...base.art, params } }, film(12), book);
+    expect(artOf(odd)).toEqual(artOf(compose(base, film(12), book)));
+  });
+
+  it('answers with the first one for an id from another version', () => {
+    expect(compositionOf('unheard-of').id).toBe('barcode');
+  });
+});
+
+describe('compose', () => {
+  it('is repeatable', () => {
+    const input = [doc({}, 'modules'), film(40)] as const;
+    expect(compose(...input, book)).toEqual(compose(...input, book));
+  });
+
+  it('refuses a film without samples', () => {
+    expect(() => compose(doc(), film(0), book)).toThrow(RangeError);
+  });
+
+  it('shows a poster while samples are still missing, and offers none of them to the pointer', () => {
+    const { samples, duration } = film(12);
+    const half = samples.map((sample, i) => (i < 5 ? sample : null));
+    for (const { id } of COMPOSITIONS) {
+      const scene = compose(doc({}, id), { samples: half, duration }, book);
+      expectSound(scene, 12);
+      expect(
+        scene.zones.every(({ index }) => index < 5),
+        id,
+      ).toBe(true);
+      expectSound(compose(doc({}, id), { samples: half.map(() => null), duration }, book), 12);
+    }
+  });
+
+  it('runs artwork at the edge on into the bleed, and only there', () => {
+    const scene = compose(doc({ format: FORMATS.portrait }), film(10), book);
+    expect(scene.bleed).toBeCloseTo((3 * scene.width) / 500, 5);
+    const rects = artOf(scene).nodes.filter((node) => node.kind === 'rect');
+    expect(rects[0]?.x).toBeCloseTo(-scene.bleed);
+    expect(rects[0]?.y).toBeCloseTo(-scene.bleed);
+    expect(artOf(scene).box.x).toBe(0);
+    // The foot of the artwork is inside the sheet, so it ends where it ends.
+    expect((rects[0]?.y ?? 0) + (rects[0]?.h ?? 0)).toBeCloseTo(artOf(scene).box.h);
+  });
+
+  it('finds the sample under the pointer, also when the artwork is turned', () => {
+    const base = doc();
+    const straight = compose(base, film(10), book);
+    const zone = straight.zones[7] as Extract<Scene['zones'][number], { kind: 'box' }>;
+    const point = [zone.x + zone.w / 2, zone.y + zone.h / 3] as const;
+    expect(zoneAt(straight, ...point)?.index).toBe(7);
+    const elements = base.elements.map((e) => (e.kind === 'art' ? { ...e, rotation: 30 } : e));
+    const scene = compose({ ...base, elements }, film(10), book);
+    const { box } = artOf(scene);
+    const moved = turned(point, [box.x + box.w / 2, box.y + box.h / 2], 30);
+    expect(zoneAt(scene, ...moved)?.index).toBe(7);
+    expect(zoneAt(scene, -500, -500)).toBeNull();
+  });
+
+  it('keeps the order of the elements, and leaves hidden ones out', () => {
+    const base = doc();
+    const elements = [...base.elements]
+      .reverse()
+      .map((e) => (e.id === 'facts' ? { ...e, visible: false } : e));
+    const ids = compose({ ...base, elements }, film(10), book).layers.map(({ id }) => id);
+    expect(ids).toEqual(['title', 'art']);
+  });
+
+  it('draws every kind of element', () => {
+    const base = doc();
+    const common = { visible: true, locked: false, rotation: 0, opacity: 0.5 };
+    const place = { x: 0.1, y: 0.1, w: 0.3, h: 0.2 };
+    const more: Element[] = [
+      { ...common, id: 'p', kind: 'picture', place, time: 9, focus: [0, 1], zoom: 2 },
+      { ...common, id: 's', kind: 'swatches', place, direction: 'across', labels: true },
+      { ...common, id: 's2', kind: 'swatches', place: null, direction: 'down', labels: false },
+      ...(['rule', 'block', 'disc', 'frame'] as const).map(
+        (figure): Element => ({
+          ...{ ...common, id: figure, kind: 'figure', place, figure, color: 'ink', stroke: 0.01 },
+        }),
+      ),
+      { ...common, id: 'free', kind: 'text', place, source: 'free', text: 'A film', style: {} },
+    ];
+    const scene = compose({ ...base, elements: [...base.elements, ...more] }, film(10), book);
+    expectSound(scene, 10);
+    expect(scene.layers.filter(({ opacity }) => opacity === 0.5)).toHaveLength(more.length);
+    expect(scene.layers.every(({ nodes }) => nodes.length > 0)).toBe(true);
+  });
+});
+
+describe('layout schemes', () => {
+  const fields = {
+    ...defaultDoc().fields,
+    ...{ title: 'Low Light Ferry', originalTitle: 'Die Fähre im letzten Licht' },
+    ...{ subtitle: 'A crossing', director: 'Ada Example', cinematographer: 'Bo Example' },
+    ...{ year: '1974', runtime: '96 min', country: 'Norway' },
+    ...{ credits: 'With Cleo Example, Dan Example and Eve Example\nMusic by Finn Example' },
+    ...{ notes: 'Shot on 16 mm film between two winters.' },
+  };
+  const titles = {
+    none: '',
+    short: 'Up',
+    usual: 'Low Light Ferry',
+    long: 'The Assassination of Richard Nixon by the Coward Robert Ford in the Year of Living',
+    word: 'Donaudampfschifffahrtsgesellschaft',
+    lines: 'Low\nLight\nFerry',
+  };
+  for (const { id } of SCHEMES) {
+    it(`${id} keeps text on the sheet, off the picture and off other text`, () => {
+      for (const [shape, format] of Object.entries(FORMATS)) {
+        for (const [length, title] of Object.entries(titles)) {
+          for (const all of [true, false]) {
+            const base = doc({ format }, 'contact');
+            const scene = compose(
+              {
+                ...base,
+                layout: { ...base.layout, scheme: id },
+                fields: all ? { ...fields, title } : { ...defaultDoc().fields, title },
+              },
+              film(24),
+              book,
+            );
+            const name = `${shape} ${length} ${all ? 'full' : 'empty'}`;
+            expectSound(scene, 24);
+            const art = artOf(scene).box;
+            expect(Math.min(art.w, art.h), `${name}: art`).toBeGreaterThan(scene.width * 0.06);
+            const inks = scene.layers
+              .filter((layer) => layer.id !== 'art' && layer.id !== 'card')
+              .map((layer) => ({
+                id: layer.id,
+                ...bounds(layer.nodes.map((node) => ('d' in node ? node.d : '')).join('')),
+              }));
+            if (id !== 'bare') expect(inks.length, name).toBeGreaterThan(0);
+            inks.forEach((ink, i) => {
+              const what = `${name}: ${ink.id}`;
+              expect(ink.left, what).toBeGreaterThanOrEqual(0);
+              expect(ink.top, what).toBeGreaterThanOrEqual(0);
+              expect(ink.right, what).toBeLessThanOrEqual(scene.width);
+              expect(ink.bottom, what).toBeLessThanOrEqual(scene.height);
+              if (id !== 'plate') {
+                const isOff =
+                  ink.right <= art.x + 1 ||
+                  ink.left >= art.x + art.w - 1 ||
+                  ink.bottom <= art.y + 1 ||
+                  ink.top >= art.y + art.h - 1;
+                expect(isOff, `${what} is on the picture`).toBe(true);
+              }
+              for (const other of inks.slice(i + 1)) {
+                const isApart =
+                  ink.right <= other.left ||
+                  other.right <= ink.left ||
+                  ink.bottom <= other.top + 1 ||
+                  other.bottom <= ink.top + 1;
+                expect(isApart, `${what} and ${other.id}`).toBe(true);
+              }
+            });
+          }
+        }
+      }
+    });
+  }
+
+  it('leaves an element where it was put by hand, whatever the layout does', () => {
+    const base = doc();
+    const place = { x: 0.5, y: 0.1, w: 0.4, h: 0.1 };
+    const elements = base.elements.map((e) => (e.id === 'title' ? { ...e, place } : e));
+    const boxes = SCHEMES.map(({ id }) => {
+      const scene = compose(
+        { ...base, elements, layout: { ...base.layout, scheme: id } },
+        film(9),
+        book,
+      );
+      return scene.layers.find((layer) => layer.id === 'title')?.box;
+    });
+    expect(boxes[0]?.x).toBeCloseTo(0.5 * 2143, 0);
+    expect(new Set(boxes.map((box) => JSON.stringify(box))).size).toBe(1);
+  });
+});
+
+describe('text', () => {
+  const style = { ...defaultDoc().type.display, align: 'left', wrap: true } as const;
+  const room = { w: 1000, h: 400, size: 5000, fits: true };
+
+  it('makes a title as large as its box allows', () => {
+    const block = setBlock('Low Light Ferry', style, room, book);
+    expect(block?.overflows).toBe(false);
+    const { width = 0, height = 0, size = 0 } = block ?? {};
+    expect(Math.max(width / room.w, height / room.h)).toBeGreaterThan(0.97);
+    expect(size).toBeGreaterThan(130);
+  });
+  it('never breaks a word, and says when one is too long', () => {
+    const block = setBlock(
+      'Donaudampfschifffahrt',
+      style,
+      { ...room, size: 300, fits: false },
+      book,
+    );
+    expect(block?.lines).toHaveLength(1);
+    expect(block?.overflows).toBe(true);
+  });
+  it('keeps the line breaks that were typed, and collapses other space', () => {
+    expect(cleanText('  Low \t Light\n Ferry\u0007 \n')).toBe('Low Light\nFerry');
+    expect(
+      setBlock('Low\nLight', style, { ...room, size: 20, fits: false }, book)?.lines,
+    ).toHaveLength(2);
+    expect(setBlock(' \n ', style, room, book)).toBeNull();
+  });
+  it('lets an element override its voice, without the axes of another font', () => {
+    const type = { ...defaultDoc().type, text: { ...defaultDoc().type.text, axes: { wdth: 80 } } };
+    const element = defaultDoc().elements.find(({ id }) => id === 'director') as TextElement;
+    expect(styleOf(element, type).axes).toEqual({ wdth: 80 });
+    const own = { ...element, style: { font: 'syne', weight: 800 } };
+    expect(styleOf(own, type)).toMatchObject({ font: 'syne', weight: 800, axes: {} });
+  });
+});
+
+describe('palette', () => {
+  const frames = film(48).samples as Frame[];
+  it('gives as many colors as asked for, or fewer if they look alike', () => {
+    expect(filmPalette(frames, { ...DEFAULT_PALETTE, size: 5 })).toHaveLength(5);
+    expect(filmPalette(frames, { ...DEFAULT_PALETTE, size: 12, merge: 0.3 }).length).toBeLessThan(
+      4,
+    );
+    const shares = filmPalette(frames, DEFAULT_PALETTE).reduce((sum, { share }) => sum + share, 0);
+    expect(shares).toBeCloseTo(1, 1);
+  });
+  it('keeps locked colors where they are while the others change', () => {
+    const fixed = [null, '#ff0044', null];
+    const [first, second] = [0, 5].map((variant) =>
+      filmPalette(frames, { ...DEFAULT_PALETTE, size: 4, fixed, variant }),
+    );
+    expect(first?.[1]).toMatchObject({ hex: '#ff0044', isFixed: true });
+    expect(second?.[1]?.hex).toBe('#ff0044');
+    expect(first).toHaveLength(4);
+  });
+  it('sorts by light, share and time', () => {
+    const light = filmPalette(frames, { ...DEFAULT_PALETTE, order: 'light' }).map((c) => c.lab[0]);
+    expect(light).toEqual(light.toSorted((a, b) => b - a));
+    const share = filmPalette(frames, { ...DEFAULT_PALETTE, order: 'share' }).map((c) => c.share);
+    expect(share).toEqual(share.toSorted((a, b) => b - a));
+  });
+  it('leaves colors alone without settings, and keeps the hue with them', () => {
+    const blue: Rgb = [20, 40, 220];
+    expect(adjust(blue, DEFAULT_PALETTE)).toBe(toHex(blue));
+    const [, a, b] = toLab(blue);
+    const [, a2, b2] = intoGamut([0.75, a * 1.5, b * 1.5]);
+    expect(Math.atan2(b2, a2)).toBeCloseTo(Math.atan2(b, a), 5);
+    expect(Math.hypot(a2, b2)).toBeLessThan(Math.hypot(a, b) * 1.5);
+  });
+  it('mixes papers from the film', () => {
+    expect(paperHex('#123456', frames)).toBe('#123456');
+    expect(paperHex('film-dark', frames)).not.toBe(paperHex('film-light', frames));
+    expect(paperHex('film-light', [])).toMatch(/^#[0-9a-f]{6}$/);
+  });
+});
+
+describe('sceneToSvg', () => {
+  const svg = (over: Partial<PosterDoc> = {}, composition = 'barcode', options = {}) =>
+    sceneToSvg(compose(doc(over, composition), film(20), book), { title: 'A & B <c>', ...options });
+
+  it('is safe to open anywhere', () => {
+    for (const { id } of COMPOSITIONS) {
+      const text = svg({}, id);
+      expect(text, id).toContain('<title>A &amp; B &lt;c&gt;</title>');
+      expect(text, id).not.toMatch(/<script|<foreignObject|javascript:|href="(?!#|data:image)/i);
+      expect(text, id).not.toMatch(/NaN|undefined|Infinity/);
+    }
+  });
+  it('writes a picture once, however often it is shown', () => {
+    const text = svg({}, 'mosaic');
+    expect(text.match(/<image /g)?.length).toBeLessThanOrEqual(20);
+    expect(text.match(/<use /g)?.length).toBeGreaterThan(100);
+  });
+  it('can carry the bleed, a size and no paper', () => {
+    const size = { width: '506mm', height: '706mm' };
+    const text = svg({ format: FORMATS.portrait }, 'barcode', {
+      size,
+      withBleed: true,
+      isTransparent: true,
+    });
+    expect(text).toContain('width="506mm" height="706mm" viewBox="-12.86 -12.86');
+    expect(text).not.toContain('#f4f3ee');
+  });
+});
