@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_DURATION, drawDemoFrame } from '../../src/core/demo.ts';
-import { frameHex, sampleDemo } from '../../src/core/film.ts';
+import { drawSample, type Encode, frameHex } from '../../src/core/film.ts';
+import { midpoints } from '../../src/core/sampling.ts';
 
 const blank = () => 'data:,';
+
+const sampleDemo = (count: number, encode: Encode) =>
+  midpoints(DEMO_DURATION, count).map((time) => drawSample(time, encode));
 
 describe('synthetic demo', () => {
   it('is deterministic', () => {

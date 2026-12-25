@@ -1,6 +1,18 @@
 export type Rgb = readonly [r: number, g: number, b: number];
 export type Lab = readonly [L: number, a: number, b: number];
 
+/** Which of its measured colors speaks for a frame. */
+export const METHODS = [
+  'average',
+  'dominant',
+  'vivid',
+  'muted',
+  'typical',
+  'highlight',
+  'shadow',
+] as const;
+export type Method = (typeof METHODS)[number];
+
 export interface Swatch {
   rgb: Rgb;
   /** Fraction (0–1) of the measured pixels this color stands for. */
@@ -16,10 +28,29 @@ export interface FrameColor {
   dominantShare: number;
   /** The palette color with the best balance of colorfulness and area. */
   vivid: Rgb;
+  /** The calmest color that still fills a good part of the frame. */
+  muted: Rgb;
+  /** The main color that is, on the whole, closest to all the others. */
+  typical: Rgb;
+  /** Mean of the lightest and of the darkest tenth of the pixels. */
+  highlight: Rgb;
+  shadow: Rgb;
+  light: Light;
+  /** Mean OKLab chroma. */
+  chroma: number;
   /** Up to six main colors of the frame, largest first. Shares add up to 1. */
   palette: readonly Swatch[];
   /** Linear-light mean of each of `PROFILE_ROWS` equal slices, top to bottom. */
   profile: readonly Rgb[];
+  /** Linear-light means of `GRID_COLUMNS` by `GRID_ROWS` cells, as red, green, blue, row by row. */
+  grid: readonly number[];
+}
+
+/** OKLab lightness, 0 to 1. `low` and `high` leave out one pixel in twenty at either end. */
+export interface Light {
+  low: number;
+  mean: number;
+  high: number;
 }
 
 /** A window into a larger buffer, in whole pixels. */
@@ -31,6 +62,8 @@ export interface Region {
 }
 
 export const PROFILE_ROWS = 24;
+export const GRID_COLUMNS = 16;
+export const GRID_ROWS = 9;
 export const PALETTE_SIZE = 6;
 const LEVELS = 16;
 const BIN_COUNT = LEVELS ** 3;
@@ -83,24 +116,31 @@ export interface WeightedColor {
 }
 
 /** Colors closer than this in OKLab read as one color, so their clusters are joined. */
-const SAME_COLOR = 0.045;
+export const SAME_COLOR = 0.045;
 
 /**
  * Groups weighted colors into at most `size` clusters: k-means in OKLab, where equal
  * distances look about equally different. The seeds are fixed (the heaviest color, then
  * whichever color is worst served by the seeds so far), so the result is deterministic.
  * A `hue` weight above 1 keeps small colorful areas from dissolving into large gray ones.
+ * `first` starts from a lighter color than the heaviest, which leads to another, equally fair answer.
  * Returns the clusters, heaviest first, with weights as fractions of the total.
  */
 export function clusterColors(
   colors: readonly WeightedColor[],
   size: number,
   hue = 1,
+  merge = SAME_COLOR,
+  first = 0,
 ): { lab: Lab; share: number }[] {
   const total = colors.reduce((sum, c) => sum + c.weight, 0);
   if (total === 0) return [];
   let heaviest = colors[0] as WeightedColor;
   for (const color of colors) if (color.weight > heaviest.weight) heaviest = color;
+  if (first > 0) {
+    const byWeight = colors.toSorted((p, q) => q.weight - p.weight);
+    heaviest = byWeight[(first * 7) % byWeight.length] as WeightedColor;
+  }
   const centers: Lab[] = [heaviest.lab];
   const nearest = colors.map((c) => labDistance(c.lab, heaviest.lab, hue));
   while (centers.length < size) {
@@ -151,7 +191,7 @@ export function clusterColors(
   clusters.sort((p, q) => q.share - p.share);
   const kept: { lab: Lab; share: number }[] = [];
   for (const cluster of clusters) {
-    const twin = kept.find((k) => labDistance(k.lab, cluster.lab) < SAME_COLOR);
+    const twin = kept.find((k) => labDistance(k.lab, cluster.lab) < merge);
     if (!twin) kept.push({ ...cluster });
     else {
       const share = twin.share + cluster.share;
@@ -178,6 +218,49 @@ export function mostVivid(clusters: readonly { lab: Lab; share: number }[]): Lab
   const score = (c: { lab: Lab; share: number }) =>
     c.share < SPECK ? 0 : Math.max(0, chroma(c.lab) - GRAY) * Math.cbrt(c.share);
   return clusters.reduce((best, c) => (score(c) > score(best) ? c : best)).lab;
+}
+
+/** A color that fills less of a frame than this is too small to speak for its calm side. */
+const CALM_SHARE = 0.08;
+
+/** The least colorful of the larger clusters. Black and white count only if there is nothing else. */
+function calmest(clusters: readonly { lab: Lab; share: number }[]): Lab {
+  const large = clusters.filter(({ share }) => share >= CALM_SHARE);
+  const tones = large.filter(({ lab }) => lab[0] > 0.2 && lab[0] < 0.95);
+  const pool = tones.length > 0 ? tones : large.length > 0 ? large : clusters;
+  return pool.reduce((best, c) => (chroma(c.lab) < chroma(best.lab) ? c : best)).lab;
+}
+
+/** The cluster with the smallest total distance to all the others, weighted by their area. */
+function mostTypical(clusters: readonly { lab: Lab; share: number }[]): Lab {
+  const cost = (lab: Lab) =>
+    clusters.reduce((sum, c) => sum + c.share * labDistance(lab, c.lab), 0);
+  return clusters.reduce((best, c) => (cost(c.lab) < cost(best.lab) ? c : best)).lab;
+}
+
+/** The mean of the first `part` of the weight of `colors`, in the order they come in. */
+function meanOfFirst(colors: readonly WeightedColor[], part: number): Lab {
+  let left = part;
+  const sum = [0, 0, 0];
+  for (const { lab, weight } of colors) {
+    const taken = Math.min(left, weight);
+    lab.forEach((v, k) => {
+      sum[k] = (sum[k] as number) + v * taken;
+    });
+    left -= taken;
+    if (left <= 0) break;
+  }
+  return sum.map((v) => v / part) as unknown as Lab;
+}
+
+/** The lightness that `part` of the weight of `colors`, sorted by lightness, stays below. */
+function lightnessAt(colors: readonly WeightedColor[], part: number): number {
+  let sum = 0;
+  for (const { lab, weight } of colors) {
+    sum += weight;
+    if (sum >= part) return lab[0];
+  }
+  return colors.at(-1)?.lab[0] ?? 0;
 }
 
 function assertPixels(data: ArrayLike<number>): void {
@@ -226,33 +309,46 @@ export function measureFrame(
   const sums = new Float64Array(BIN_COUNT * 3);
   /** Linear red, green, blue and pixel count of each profile slice. */
   const slices = new Float64Array(PROFILE_ROWS * 4);
+  const cells = new Float64Array(GRID_COLUMNS * GRID_ROWS * 4);
+  const columns = Array.from({ length: GRID_COLUMNS + 1 }, (_, c) =>
+    Math.round((region.w * c) / GRID_COLUMNS),
+  );
 
   for (let row = 0; row < region.h; row++) {
     const slice = Math.floor((row * PROFILE_ROWS) / region.h) * 4;
+    const line = Math.floor((row * GRID_ROWS) / region.h) * GRID_COLUMNS;
     const from = ((region.y + row) * width + region.x) * 4;
-    let linearR = 0;
-    let linearG = 0;
-    let linearB = 0;
-    let opaque = 0;
-    for (let i = from; i < from + region.w * 4; i += 4) {
-      if ((data[i + 3] as number) < 128) continue;
-      const r = data[i] as number;
-      const g = data[i + 1] as number;
-      const b = data[i + 2] as number;
-      linearR += SRGB_TO_LINEAR[r] as number;
-      linearG += SRGB_TO_LINEAR[g] as number;
-      linearB += SRGB_TO_LINEAR[b] as number;
-      const bin = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
-      count[bin] = (count[bin] as number) + 1;
-      sums[bin * 3] = (sums[bin * 3] as number) + r;
-      sums[bin * 3 + 1] = (sums[bin * 3 + 1] as number) + g;
-      sums[bin * 3 + 2] = (sums[bin * 3 + 2] as number) + b;
-      opaque++;
+    for (let column = 0; column < GRID_COLUMNS; column++) {
+      const end = from + (columns[column + 1] as number) * 4;
+      let linearR = 0;
+      let linearG = 0;
+      let linearB = 0;
+      let opaque = 0;
+      for (let i = from + (columns[column] as number) * 4; i < end; i += 4) {
+        if ((data[i + 3] as number) < 128) continue;
+        const r = data[i] as number;
+        const g = data[i + 1] as number;
+        const b = data[i + 2] as number;
+        linearR += SRGB_TO_LINEAR[r] as number;
+        linearG += SRGB_TO_LINEAR[g] as number;
+        linearB += SRGB_TO_LINEAR[b] as number;
+        const bin = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+        count[bin] = (count[bin] as number) + 1;
+        sums[bin * 3] = (sums[bin * 3] as number) + r;
+        sums[bin * 3 + 1] = (sums[bin * 3 + 1] as number) + g;
+        sums[bin * 3 + 2] = (sums[bin * 3 + 2] as number) + b;
+        opaque++;
+      }
+      for (const [target, at] of [
+        [slices, slice],
+        [cells, (line + column) * 4],
+      ] as const) {
+        target[at] = (target[at] as number) + linearR;
+        target[at + 1] = (target[at + 1] as number) + linearG;
+        target[at + 2] = (target[at + 2] as number) + linearB;
+        target[at + 3] = (target[at + 3] as number) + opaque;
+      }
     }
-    slices[slice] = (slices[slice] as number) + linearR;
-    slices[slice + 1] = (slices[slice + 1] as number) + linearG;
-    slices[slice + 2] = (slices[slice + 2] as number) + linearB;
-    slices[slice + 3] = (slices[slice + 3] as number) + opaque;
   }
   const whole = [0, 1, 2, 3].map((k) => {
     let sum = 0;
@@ -301,13 +397,33 @@ export function measureFrame(
     const hasPixels = (slices[slice * 4 + 3] as number) > 0;
     profile.push(hasPixels ? mean(slices, slice * 4) : (profile.at(-1) ?? average));
   }
+  const grid: number[] = [];
+  for (let cell = 0; cell < cells.length; cell += 4) {
+    // Only a region smaller than the grid leaves a cell empty.
+    const empty = (cells[cell + 3] as number) === 0;
+    grid.push(...(empty ? average : mean(cells, cell)));
+  }
+  const byLight = occupied.sort((p, q) => p.lab[0] - q.lab[0]);
+  const weigh = (value: (lab: Lab) => number) =>
+    byLight.reduce((sum, { lab, weight }) => sum + value(lab) * weight, 0) / total;
   return {
     average,
     dominant: [channel(0), channel(1), channel(2)],
     dominantShare: population / total,
     vivid: fromLab(mostVivid(clusters)),
+    muted: fromLab(calmest(clusters)),
+    typical: fromLab(mostTypical(clusters)),
+    shadow: fromLab(meanOfFirst(byLight, total / 10)),
+    highlight: fromLab(meanOfFirst(byLight.toReversed(), total / 10)),
+    light: {
+      low: lightnessAt(byLight, total * 0.05),
+      mean: weigh((lab) => lab[0]),
+      high: lightnessAt(byLight, total * 0.95),
+    },
+    chroma: weigh(chroma),
     palette: clusters.map(({ lab, share }) => ({ rgb: fromLab(lab), share })),
     profile,
+    grid,
   };
 }
 

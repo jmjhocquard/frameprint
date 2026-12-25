@@ -1,5 +1,44 @@
 # Changelog
 
+## 2.0.0
+
+Frameprint is now a studio: every part of a poster can be designed, and projects are kept.
+
+### Reading a film
+
+- Frames are decoded directly in the background and carry their own times. The app says how sure it is of them.
+- A film is read once, up to 240 moments. Another number of frames, or another way to choose them, shows at once.
+- Scenes, fades, dark frames and repeats are found.
+- Five ways to choose frames: evenly, by scene, by change, by color or by hand. In and out points, a film strip to work on, and a closer look at any place, up to 600 moments.
+- Films that name no color matrix have the same colors in every browser, and the ones that players show.
+
+### Artwork and color
+
+- 33 artworks instead of ten, each with settings. Rows is now Barcode with its stripes across, Pictures is Contact sheet, and Grid is Color field.
+- Sixteen looks, and your own, which can be shared as files.
+- Seven colors of a frame instead of three.
+- A palette of 2 to 16 colors that can be locked, merged, sorted, adjusted and replaced, and exported as CSS, JSON, GPL or ASE.
+
+### Type and layout
+
+- 89 open font families with 18 pairings, and fonts of your own. Text is set with HarfBuzz, and every file has the same letters as the screen. Only letters that no bundled font has can differ, in an SVG on another device.
+- Fields for title, director, year, credits and more, and free texts of your own.
+- Nine layouts. Every element can be moved, resized, turned, aligned, layered, locked and hidden, by pointer or keyboard.
+- 18 sheet sizes and your own, in millimeters, inches or pixels.
+
+### Projects and files
+
+- Projects save themselves in the browser, and can be saved as files. Another film begins a project of its own.
+- New: PDF with bleed and crop marks, JPEG and WebP. PNG goes up to 20,000 pixels a side. Presets for exports.
+- SVG files need no fonts, except for letters that no bundled font has: all others are outlines.
+
+### Also changed
+
+- The default sheet is 50 × 70 cm at 300 dpi.
+- The content security policy allows compiling WebAssembly from the same site, for the typesetter. Requests to other sites stay blocked.
+- Version 1 kept nothing, so there is nothing to move over.
+- Safari itself has still not been tested, only WebKit for Linux.
+
 ## 1.1.0
 
 A new engine, ten poster layouts and a new workspace.

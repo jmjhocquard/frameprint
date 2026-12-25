@@ -1,7 +1,7 @@
 {
   "name": "frameprint",
-  "version": "1.1.0",
-  "description": "Turn motion into color. A local-first generator of posters from the colors of a film.",
+  "version": "2.0.0",
+  "description": "Turn motion into color. A studio for posters made from the frames, colors and scenes of a film, entirely in the browser.",
   "private": true,
   "license": "MIT",
   "homepage": "https://jmjhocquard.github.io/frameprint/",
@@ -27,6 +27,9 @@
   "dependencies": {
     "@base-ui/react": "1.10.0",
     "@fontsource-variable/archivo": "5.3.1",
+    "brotli": "2.2.0",
+    "harfbuzzjs": "1.6.4",
+    "mediabunny": "1.66.8",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

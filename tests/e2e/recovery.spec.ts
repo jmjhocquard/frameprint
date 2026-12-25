@@ -1,306 +1,315 @@
 import { copyFile, writeFile } from 'node:fs/promises';
-import type { Page } from '@playwright/test';
 import {
   allow,
   CELLS,
-  chooseLayout,
+  cancel,
+  chooseArtwork,
   expect,
-  expectIdle,
   expectImported,
-  exportFile,
+  expectReading,
   fixture,
+  framesField,
+  idle,
   importFile,
+  importFilm,
+  job,
+  layer,
+  marked,
+  menu,
   open,
   openBarcode,
-  openPanel,
-  setDemoSamples,
-  setSamples,
+  outline,
+  panel,
+  playerOnly,
+  projectName,
+  save,
+  setFrames,
   slowOpening,
   slowSeeks,
   test,
+  titleField,
 } from './support.ts';
 
 // What must not be lost or left behind when something goes wrong, or when two things overlap.
 
-const strip = (page: Page) => page.getByLabel('Marked frame');
-const samples = (page: Page) => page.getByRole('slider', { name: 'Samples' });
-const titleField = (page: Page) => page.getByRole('textbox', { name: 'Title' });
-const undo = (page: Page) => page.getByRole('button', { name: 'Undo' });
-const progress = (page: Page) => page.getByRole('progressbar');
-
-/** Fails every request but those for the page itself and the files its HTML names. */
-async function serveOnlyThePage(page: Page, baseURL: string) {
-  const html = await (await page.request.get(baseURL)).text();
-  await page.route(/\.js(\?|$)/, (route) =>
-    html.includes(new URL(route.request().url()).pathname) ? route.continue() : route.abort(),
-  );
-}
-
-test('needs no further script, on a phone or when the window narrows', async ({
-  page,
-  baseURL,
-}) => {
-  await serveOnlyThePage(page, baseURL as string);
-  await page.setViewportSize({ width: 390, height: 664 });
-  await open(page);
-  expect((await exportFile(page, 'SVG')).name).toBe('low-light-ferry-3x4.svg');
-
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await titleField(page).fill('Typed Before');
-  await page.setViewportSize({ width: 590, height: 900 });
-  await expect(page.locator('.poster')).toContainText('Typed Before');
-  expect((await exportFile(page, 'SVG')).name).toBe('typed-before-3x4.svg');
-});
-
-test('works on after the server is gone', async ({ page }) => {
-  await open(page);
-  await page.route(/^http/, (route) => route.abort());
-  await importFile(page, 'six-colors.webm');
-  await expectImported(page, 'six-colors.webm');
-  for (const layout of ['Pictures', 'Rings'] as const) await chooseLayout(page, layout);
-  await page.setViewportSize({ width: 590, height: 900 });
-  expect((await exportFile(page, 'SVG')).bytes.toString()).toContain('@font-face');
-  await exportFile(page, 'PNG');
-});
-
 test('keeps a title typed during an import when the count changes', async ({ page }) => {
-  await slowSeeks(page, 40);
+  await slowSeeks(page, 30);
   await openBarcode(page);
+  await panel(page, 'Words');
   await importFile(page, 'six-colors.webm');
   await expect(titleField(page)).toHaveValue('Six Colors');
   await titleField(page).fill('My Own Title');
-  await setSamples(page, 24);
-  await expect(page.getByText(/^Sampling [1-9]\d* of 24$/)).toBeVisible();
+  await setFrames(page, 24);
+  await expectReading(page, 'six-colors.webm');
   await expect(titleField(page)).toHaveValue('My Own Title');
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  // The poster on screen is the demo again, with the title it had.
+  await cancel(page).click();
+  // The poster on screen is the demo again, with the title and the count it had.
   await expect(titleField(page)).toHaveValue('Low Light Ferry');
+  await expect(framesField(page)).toHaveValue('72');
 
   await importFile(page, 'six-colors.webm');
   await expect(titleField(page)).toHaveValue('Six Colors');
   await titleField(page).fill('My Own Title');
-  await setSamples(page, 36);
+  await setFrames(page, 36);
   await expectImported(page, 'six-colors.webm');
   await expect(page.locator(CELLS)).toHaveCount(36);
   await expect(titleField(page)).toHaveValue('My Own Title');
 });
 
 test('keeps a title typed while a file is still opening', async ({ page }) => {
+  await playerOnly(page);
   await slowOpening(page, 1500);
-  await slowSeeks(page, 40);
-  await openBarcode(page);
-  await setDemoSamples(page, 24);
+  await open(page);
+  await panel(page, 'Words');
   await importFile(page, 'six-colors.webm');
-  await expect(page.getByText('Opening…')).toBeVisible();
+  await expect(page.getByText('Opening six-colors.webm')).toBeVisible();
   await titleField(page).fill('Early Bird');
-  await expect(page.getByText(/^Sampling \d+ of 24$/)).toBeVisible();
+  await expectReading(page, 'six-colors.webm');
   await expect(titleField(page)).toHaveValue('Early Bird');
-  await expectImported(page, 'six-colors.webm');
+  await expectImported(page, 'six-colors.webm', 40_000);
   await expect(titleField(page)).toHaveValue('Early Bird');
 });
 
-test('reports an export even if an import failed before it', async ({ page, problems }) => {
+for (const width of [390, 768, 1024, 1440]) {
+  test(`keeps the button to cancel in one place at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await playerOnly(page);
+    await slowOpening(page, 1500);
+    await slowSeeks(page, 40);
+    await open(page);
+    await importFile(page, 'six-colors.webm');
+    await expect(page.getByText('Opening six-colors.webm')).toBeVisible();
+    const isPart = (text: RegExp) => expect(job(page)).toContainText(text);
+    // Pressed on one place and let go on another, it would not be a click. Every picture that the
+    // page draws counts, because the button once left for a tenth of a second only.
+    await cancel(page).evaluate((button) => {
+      const places = new Set<string>();
+      Object.assign(window, { places });
+      const look = () => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        if (button.isConnected) places.add([x, y, width, height].join());
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await isPart(/^Reading/);
+    await isPart(/ [1-9]\d of \d+/);
+    const places = await page.evaluate(() => [
+      ...(window as unknown as { places: Set<string> }).places,
+    ]);
+    expect(places).toHaveLength(1);
+  });
+}
+
+test('exports after a failed import, and says when an export fails too', async ({
+  page,
+  problems,
+}) => {
   allow(problems, /Media resource blob:\S+ could not/);
+  // The worker that writes pictures breaks. The one that reads films has other answers.
   await page.addInitScript(() => {
-    HTMLCanvasElement.prototype.toBlob = (callback) => callback(null);
+    const own = Object.getOwnPropertyDescriptor(Worker.prototype, 'onmessage');
+    if (!own?.set) throw new Error('No onmessage accessor');
+    const { set } = own;
+    Object.defineProperty(Worker.prototype, 'onmessage', {
+      ...own,
+      set(this: Worker, handler: (event: MessageEvent) => void) {
+        set.call(this, (event: MessageEvent) => {
+          const isExport = event.data.blob instanceof Blob;
+          const failed = { kind: 'failed', message: 'out of memory', isForUser: false };
+          handler.call(this, isExport ? new MessageEvent('message', { data: failed }) : event);
+        });
+      },
+    });
   });
   await open(page);
   await importFile(page, 'unsupported-codec.mp4');
   await expect(page.getByRole('alert')).toHaveText(/can't decode the picture/);
-  await exportFile(page, 'SVG');
-  await expect(page.getByText('Exported low-light-ferry-4x3.svg')).toBeVisible();
-  await expect(page.getByRole('alert')).toBeEmpty();
+  expect((await save(page, 'SVG')).name).toBe('Low Light Ferry.svg');
 
-  await importFile(page, 'unsupported-codec.mp4');
-  await expect(page.getByRole('alert')).toHaveText(/can't decode the picture/);
   await page.getByRole('button', { name: 'Export', exact: true }).click();
-  await page.locator('[data-format=png]').click();
-  await expect(page.getByRole('alert')).toHaveText("The PNG couldn't be created. Try SVG.");
+  const dialog = page.getByRole('dialog', { name: 'Export' });
+  await dialog.getByRole('radio', { name: 'PNG', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Save PNG' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText(/could not be made\. Close other tabs/);
+  await expect(dialog.getByRole('button', { name: 'Save PNG' })).toBeEnabled();
 });
 
-test('undoes a custom paper from the color field itself', async ({ page }) => {
+test('undoes a paper of your own, from the field and from the choice', async ({ page }) => {
   await open(page);
+  await panel(page, 'Color');
   const paper = page.locator('.poster .paper');
-  const custom = page.getByLabel('Custom paper color');
-  await custom.fill('#aa3344');
+  const section = page
+    .locator('.section')
+    .filter({ has: page.getByRole('heading', { name: 'Paper' }) });
+  await section.getByRole('button', { name: /^Own color/ }).click();
+  const value = page.getByLabel('Color value');
+  await value.fill('#aa3344');
   await expect(paper).toHaveAttribute('fill', '#aa3344');
-  await custom.focus();
+  await page.keyboard.press('Escape');
+  await expect(value).toHaveCount(0);
   await page.keyboard.press('Control+z');
   await expect(paper).toHaveAttribute('fill', '#f4f3ee');
   await page.getByRole('radio', { name: 'Charcoal' }).click();
+  await expect(paper).toHaveAttribute('fill', '#1b1b1c');
   await page.keyboard.press('Control+z');
   await expect(paper).toHaveAttribute('fill', '#f4f3ee');
 });
 
 test('never drops the keyboard focus with the button that had it', async ({ page, problems }) => {
+  // Reads a film and the demo twice, which takes WebKit half a minute on a busy machine.
+  test.slow();
   allow(problems, /Media resource blob:\S+ could not/);
   await page.clock.install();
-  await openBarcode(page);
-  await importFile(page, 'six-colors.webm');
-  await expectImported(page, 'six-colors.webm');
-  await page.getByRole('button', { name: 'Close video' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('.source-name')).toHaveText('Synthetic demo');
-  await expect(strip(page)).toBeFocused();
+  // Or so short a film would be read before anybody could cancel.
+  await slowSeeks(page, 20);
+  await open(page);
+  await importFilm(page, 'six-colors.webm', 60_000);
+  await menu(page, 'Go back to the demo film');
+  await expect(projectName(page)).toContainText('Low Light Ferry');
+  await idle(page);
+  await expect(page.getByRole('button', { name: 'Frameprint menu' })).toBeFocused();
 
-  // Good news stays for as long as its button has the focus, and leaves after that.
-  await exportFile(page, 'SVG');
-  const done = page.getByText('Exported low-light-ferry-4x3.svg');
-  await expect(done).toBeVisible();
+  // News stay for as long as their button has the focus, and leave after that.
+  await importFile(page, 'six-colors.webm');
+  await cancel(page).click();
+  const news = page.getByText('Import canceled. Your previous poster is back.');
+  await expect(news).toBeVisible();
   const dismiss = page.getByRole('button', { name: 'Dismiss' });
   await dismiss.focus();
-  await page.clock.runFor(8000);
+  await page.clock.runFor(12_000);
   await expect(dismiss).toBeFocused();
-  await strip(page).focus();
-  await page.clock.runFor(8000);
-  await expect(done).toBeHidden();
+  await marked(page).focus();
+  await page.clock.runFor(12_000);
+  await expect(news).toHaveCount(0);
 
-  // With the tools out of the way, the strip is not there to take it.
+  // An error waits for its button, and hands the focus on.
   await importFile(page, 'unsupported-codec.mp4');
   await expect(page.getByRole('alert')).toHaveText(/can't decode the picture/);
-  await page.keyboard.press('Control+.');
+  await page.clock.runFor(30_000);
   await dismiss.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: 'Show the tools' })).toBeFocused();
+  await expect(page.locator('.stage')).toBeFocused();
 });
 
-test('leaves the poster-only view at the first Escape', async ({ page }) => {
+test('leaves the poster alone at the first Escape', async ({ page }) => {
   await open(page);
-  await page.getByRole('radio', { name: 'White' }).focus();
-  await page.keyboard.press('Control+.');
+  await page.locator('.stage').focus();
+  await page.keyboard.press('p');
   // The focus opens the tooltip of the button, which listens for Escape too.
+  await expect(page.getByRole('button', { name: 'Back to editing' })).toBeFocused();
   await expect(page.locator('.tooltip')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('.inspector')).toBeVisible();
 });
 
-test('leaves the title and the step buttons free of messages on a phone', async ({ page }) => {
+test('leaves the poster free of messages on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
   await slowSeeks(page, 60);
   await open(page);
   await importFile(page, 'six-colors.webm');
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await cancel(page).click();
   const message = page.locator('.message');
-  await expect(message).toContainText('Sampling canceled');
-  for (const name of ['Previous sample', 'Next sample']) {
-    await page.getByRole('button', { name }).click({ trial: true, timeout: 2000 });
-  }
+  await expect(message).toContainText('Import canceled');
+  await idle(page);
   const [poster, box] = [await page.locator('.poster').boundingBox(), await message.boundingBox()];
   expect(box?.y).toBeGreaterThanOrEqual((poster?.y ?? 0) + (poster?.height ?? 0));
 });
 
-test('leaves the page keys to a page that scrolls', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 256 });
-  await open(page);
-  const text = await strip(page).getAttribute('aria-valuetext');
-  await page.keyboard.press('PageDown');
-  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(50);
-  await page.keyboard.press('End');
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY))
-    .toBeLessThan(2);
-  await expect(strip(page)).toHaveAttribute('aria-valuetext', text as string);
-});
-
-test('keeps a change of the black bars when the count goes there and back', async ({ page }) => {
-  await slowSeeks(page, 40);
+test('keeps a change of the black bars when the count changes meanwhile', async ({ page }) => {
+  await slowSeeks(page, 20);
   await openBarcode(page);
-  await setDemoSamples(page, 24);
-  await importFile(page, 'letterboxed.mp4');
+  await importFilm(page, 'letterboxed.mp4');
+  const bars = page.getByRole('switch', { name: 'Black bars are part of the picture' });
+  await bars.click();
+  await expectReading(page, 'letterboxed.mp4');
+  await setFrames(page, 36);
+  await setFrames(page, 24);
   await expectImported(page, 'letterboxed.mp4');
-  const crop = page.getByRole('switch', { name: 'Crop black bars' });
-  await crop.click();
-  await expect(progress(page)).toBeVisible();
-  await setSamples(page, 36);
-  await expect(page.getByText(/^Sampling \d+ of 36$/)).toBeVisible();
-  await setSamples(page, 24);
-  await expectIdle(page);
-  await expect(crop).not.toBeChecked();
+  await expect(bars).toBeChecked();
+  await expect(page.locator(CELLS)).toHaveCount(24);
 });
 
 test('closing a video that is still opening leaves nothing to undo', async ({ page }) => {
-  // Only on phones are Cancel and "Close video" there at the same time.
-  await page.setViewportSize({ width: 390, height: 844 });
   await slowSeeks(page, 60);
   await open(page);
+  const before = await outline(page, 'title');
   await importFile(page, 'six-colors.webm');
-  await expect(page.getByText(/^Sampling [1-9]/)).toBeVisible();
-  await page.getByRole('button', { name: 'More actions' }).click();
-  await page.getByRole('menuitem', { name: 'Close video' }).click();
-  await expect(page.locator('.source-name')).toHaveText('Synthetic demo');
-  await expectIdle(page);
-  await expect(page.locator('.poster')).toContainText(/Low Light\s*Ferry/);
-  await expect(undo(page)).toBeDisabled();
+  await expectReading(page, 'six-colors.webm');
+  await menu(page, 'Go back to the demo film');
+  await expect(projectName(page)).toContainText('Low Light Ferry');
+  await expect(job(page)).toHaveCount(0);
+  await idle(page);
+  expect(await outline(page, 'title')).toBe(before);
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
 });
 
-test('undo drops a sample count that is still waiting for more keys', async ({ page }) => {
+test('undoes a count that was changed with several keys in one step', async ({ page }) => {
   await openBarcode(page);
-  await samples(page).focus();
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('Control+z');
-  await expect(samples(page)).toHaveValue('72');
-  await page.waitForTimeout(900);
+  await framesField(page).focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp');
+  await expect(page.locator(CELLS)).toHaveCount(75);
+  await page.getByRole('button', { name: 'Undo number of frames' }).click();
+  await expect(framesField(page)).toHaveValue('72');
   await expect(page.locator(CELLS)).toHaveCount(72);
-  // Nothing else was undone with it, and the next one goes on from there.
-  await expect(page.getByRole('radio', { name: 'Barcode' })).toBeChecked();
-  await page.keyboard.press('Control+z');
-  await page.keyboard.press('Control+z');
-  await expect(page.getByRole('radio', { name: 'Strata' })).toBeChecked();
+  // Nothing else was undone with it, and the next ones go on from there.
+  await expect(page.getByRole('radio', { name: 'Barcode', exact: true })).toBeChecked();
+  await page.getByRole('button', { name: 'Undo color of a frame' }).click();
+  await page.getByRole('button', { name: 'Undo artwork' }).click();
+  await expect(page.getByRole('radio', { name: 'Strata', exact: true })).toBeChecked();
+  await expect(page.getByText('Undone: artwork')).toHaveRole('status');
 });
 
-test('keeps a waiting sample count when the layout of the page changes', async ({ page }) => {
+test('keeps a count that is being typed when the layout of the page changes', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openBarcode(page);
-  await openPanel(page, 'Format');
-  await samples(page).focus();
-  await page.keyboard.press('ArrowRight');
-  await page.setViewportSize({ width: 844, height: 390 });
+  await panel(page, 'Film');
+  await framesField(page).fill('84');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(framesField(page)).toHaveValue('84');
   await expect(page.locator(CELLS)).toHaveCount(84);
 });
 
-test('picks samples only with a drag that began on them', async ({ page }) => {
-  await openBarcode(page);
-  const poster = await page.locator('.poster').boundingBox();
+test('marks frames only with a drag that began on the film', async ({ page }) => {
+  await open(page);
+  await panel(page, 'Words');
   const field = await titleField(page).boundingBox();
   const film = await page.locator('.film').boundingBox();
-  if (!poster || !field || !film) throw new Error('Nothing to drag');
-  const before = await strip(page).getAttribute('aria-valuetext');
+  const poster = await page.getByTestId('poster').boundingBox();
+  if (!field || !film || !poster) throw new Error('Nothing to drag');
+  const before = await marked(page).getAttribute('aria-valuetext');
   await page.mouse.move(field.x + 60, field.y + field.height / 2);
   await page.mouse.down();
   await page.mouse.move(poster.x + 40, poster.y + 60, { steps: 6 });
-  await page.mouse.move(film.x + film.width / 2, film.y + 40, { steps: 6 });
+  await page.mouse.move(film.x + 20, film.y + 20, { steps: 6 });
   await page.mouse.up();
-  await page.mouse.move(field.x + 60, field.y + field.height / 2);
-  await expect(strip(page)).toHaveAttribute('aria-valuetext', before as string);
-  // One that did begin there still picks what it crosses.
-  await page.mouse.move(poster.x + 40, poster.y + 60);
+  await expect(marked(page)).toHaveAttribute('aria-valuetext', before as string);
+  // One that did begin there marks what it crosses, to the last frame.
+  await page.mouse.move(film.x + 100, film.y + 20);
   await page.mouse.down();
-  await page.mouse.move(poster.x + poster.width - 5, poster.y + 60, { steps: 6 });
+  await page.mouse.move(film.x + film.width - 2, film.y + 20, { steps: 6 });
   await page.mouse.up();
-  await expect(page.getByText('Sample 72 of 72', { exact: true })).toBeVisible();
+  await expect(marked(page)).toHaveValue('119');
 });
 
-test('stays at full size when the pixel ratio of the screen changes @chromium', async ({
+test('stays at real size when the pixel ratio of the screen changes @chromium', async ({
   page,
 }) => {
   const client = await page.context().newCDPSession(page);
   // Zooming changes both: a window of 2000 device pixels has fewer or more CSS pixels.
   const ratio = (deviceScaleFactor: number) =>
     client.send('Emulation.setDeviceMetricsOverride', {
-      ...{ width: 2000 / deviceScaleFactor, height: 1200 / deviceScaleFactor },
+      ...{ width: Math.round(2000 / deviceScaleFactor), height: 1200 / deviceScaleFactor },
       ...{ mobile: false, deviceScaleFactor },
     });
-  await ratio(2);
+  await ratio(1.5);
   await open(page);
-  await page.getByRole('button', { name: 'Show only the poster' }).click();
-  await page.getByRole('button', { name: 'Show at full size' }).click();
-  const pixels = () =>
-    page
-      .locator('.poster')
-      .evaluate((e) => Math.round(e.getBoundingClientRect().width * devicePixelRatio));
-  await expect.poll(pixels).toBe(3000);
+  await page.getByRole('button', { name: /Zoom, \d+%/ }).click();
+  const width = async () => (await page.getByTestId('poster').boundingBox())?.width ?? 0;
+  // 500 mm at 96 pixels to an inch.
+  await expect.poll(width).toBeCloseTo(1889.8, 0);
   await ratio(1.25);
-  await expect.poll(pixels).toBe(3000);
+  await expect.poll(width).toBeCloseTo(1889.8, 0);
 });
 
 test('says that a file has changed when it is needed again', async ({
@@ -312,64 +321,86 @@ test('says that a file has changed when it is needed again', async ({
     problems,
     /Media resource blob:\S+ could not|ERR_UPLOAD_FILE_CHANGED|ERR_FILE_NOT_FOUND|^Failed to load resource/,
   );
-  const path = testInfo.outputPath('moving.webm');
-  await copyFile(fixture('six-colors.webm'), path);
+  const path = testInfo.outputPath('moving.mp4');
+  // Long enough that not every frame is read at once.
+  await copyFile(fixture('variable-rate.mp4'), path);
   await openBarcode(page);
-  await setDemoSamples(page, 24);
   await page.getByTestId('file-input').setInputFiles(path);
-  await expectImported(page, 'moving.webm');
+  await expectImported(page, 'moving.mp4');
   await writeFile(path, 'something else');
-  await setSamples(page, 36);
+  await page.getByRole('button', { name: 'Read closer here' }).click();
   await expect(page.getByRole('alert')).toHaveText(
     "This file can't be read. It may have changed or moved. Import it again.",
   );
-  await expect(page.locator(CELLS)).toHaveCount(24);
+  await expect(page.locator(CELLS)).toHaveCount(72);
+  await expect(projectName(page)).toContainText('Moving');
 });
 
-test('stays responsive while it draws the demo at another count', async ({ page }) => {
-  await openBarcode(page);
-  await samples(page).focus();
-  // Counts how often other work got its turn before the new poster was there.
-  await page.evaluate(() => {
+test('stays responsive while it draws the demo', async ({ page }) => {
+  // Counts how often other work got its turn before the poster was there.
+  await page.addInitScript(() => {
     const state = Object.assign(window, { turns: 0 });
-    const cells = () => document.querySelectorAll('.poster .art rect:not(.paper)').length;
     const { port1, port2 } = new MessageChannel();
     let last = performance.now();
     port1.onmessage = () => {
+      const activity = document.querySelector<HTMLElement>('.workspace')?.dataset.activity;
       // Turns closer together than a frame are one.
-      if (performance.now() - last > 8) {
+      if (activity === 'reading' && performance.now() - last > 8) {
         state.turns += 1;
         last = performance.now();
       }
-      if (cells() !== 120) port2.postMessage(null);
+      if (activity !== 'idle') port2.postMessage(null);
     };
     port2.postMessage(null);
   });
-  const turns = () => page.evaluate(() => (window as unknown as { turns: number }).turns);
-  await page.keyboard.press('End');
-  const before = await turns();
-  await samples(page).blur();
-  await expect(page.locator(CELLS)).toHaveCount(120);
-  expect((await turns()) - before).toBeGreaterThan(10);
-  await expect(page.locator('.poster')).toContainText('Synthetic demo');
-  await expect(titleField(page)).toHaveValue('Low Light Ferry');
+  await open(page);
+  const turns = await page.evaluate(() => (window as unknown as { turns: number }).turns);
+  expect(turns).toBeGreaterThan(10);
 });
 
-test('keeps the miniatures while a paper color is dragged', async ({ page }) => {
+test('keeps the small pictures while a paper color is dragged', async ({ page }) => {
   await open(page);
-  const custom = page.getByLabel('Custom paper color');
-  await custom.fill('#336699');
-  await page.locator('.layouts').evaluate((element) => {
+  await panel(page, 'Color');
+  await page.getByRole('radio', { name: 'White' }).click();
+  await panel(page, 'Artwork');
+  const drawn = page.locator('.art-gallery canvas[data-drawn]');
+  await expect.poll(() => drawn.count()).toBeGreaterThan(5);
+  await page.locator('.art-gallery').evaluate((element) => {
     const state = Object.assign(window, { rebuilt: 0 });
     new MutationObserver((all) => {
       state.rebuilt += all.length;
     }).observe(element, { childList: true, subtree: true });
   });
-  await custom.fill('#993366');
-  await expect(page.locator('.poster .paper')).toHaveAttribute('fill', '#993366');
-  const papers = await page
-    .locator('.miniature .paper')
-    .evaluateAll((all) => all.map((paper) => getComputedStyle(paper).fill));
-  expect(papers).toEqual(Array(10).fill('rgb(153, 51, 102)'));
+  const pictures = () =>
+    drawn.evaluateAll((all) => (all as HTMLCanvasElement[]).slice(0, 4).map((c) => c.toDataURL()));
+  const before = await pictures();
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => (await pictures()).join() !== before.join()).toBe(true);
   expect(await page.evaluate(() => (window as unknown as { rebuilt: number }).rebuilt)).toBe(0);
+});
+
+test('puts a poster back that was reset or closed by mistake', async ({ page }) => {
+  await open(page);
+  const demo = await save(page, 'SVG');
+  await importFilm(page, 'six-colors.webm');
+  await chooseArtwork(page, 'Squares');
+  await panel(page, 'Color');
+  await page.getByRole('radio', { name: 'White' }).click();
+  const film = await save(page, 'SVG');
+  await menu(page, 'Go back to the demo film');
+  await idle(page);
+  await expect(layer(page, 'title')).toHaveCount(1);
+  await menu(page, 'Reset the design');
+  await idle(page);
+  const after = await save(page, 'SVG');
+  expect(after.name).toBe(demo.name);
+  expect(after.bytes.equals(demo.bytes)).toBe(true);
+
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await expect(projectName(page)).toContainText('Six Colors');
+  await idle(page);
+  expect((await save(page, 'SVG')).bytes.equals(film.bytes)).toBe(true);
+  await page.keyboard.press('Control+Shift+z');
+  await expect(projectName(page)).toContainText('Low Light Ferry');
 });

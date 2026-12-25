@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { clampSampleCount, formatTime, sampleTimes } from '../../src/core/sampling.ts';
+import { formatTime, midpoints } from '../../src/core/sampling.ts';
 
-describe('sampleTimes', () => {
+describe('midpoints', () => {
   it('returns evenly spaced midpoints strictly inside the running time', () => {
-    const times = sampleTimes(48, 24);
+    const times = midpoints(48, 24);
     expect(times).toHaveLength(24);
     expect(times[0]).toBe(1);
     expect(times[23]).toBe(47);
@@ -13,15 +13,7 @@ describe('sampleTimes', () => {
   });
 
   it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])('rejects a duration of %s', (duration) => {
-    expect(() => sampleTimes(duration, 24)).toThrow(RangeError);
-  });
-
-  it('clamps the sample count to 24–120', () => {
-    expect(clampSampleCount(1)).toBe(24);
-    expect(clampSampleCount(500)).toBe(120);
-    expect(clampSampleCount(47.6)).toBe(48);
-    expect(clampSampleCount(Number.NaN)).toBe(24);
-    expect(sampleTimes(10, 9999)).toHaveLength(120);
+    expect(() => midpoints(duration, 24)).toThrow(RangeError);
   });
 });
 

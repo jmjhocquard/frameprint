@@ -64,6 +64,20 @@ function absorb(runs: Run[], shortest: number): void {
   }
 }
 
+/** Joins neighbors for as long as two of them differ by no more than `alike`. */
+function unite(runs: Run[], alike: number): void {
+  const apart = (i: number) => {
+    const [p, q] = [runs[i] as Run, runs[i + 1] as Run];
+    return labDistance(p.mean[0], q.mean[0]) + labDistance(p.mean[1], q.mean[1]);
+  };
+  while (runs.length > 1) {
+    let best = 0;
+    for (let i = 1; i < runs.length - 1; i++) if (apart(i) < apart(best)) best = i;
+    if (apart(best) > alike) return;
+    join(runs, best);
+  }
+}
+
 const bare = (runs: readonly Run[]): Act[] => runs.map(({ from, to }) => ({ from, to }));
 
 /**
@@ -71,11 +85,18 @@ const bare = (runs: readonly Run[]): Act[] => runs.map(({ from, to }) => ({ from
  * `shortest` samples unless the film is. Every sample starts as a run. Short ones are absorbed
  * once the obvious neighbors have found each other, and before the last, hardest joins. That
  * way a passage of quick cuts becomes one scene instead of vanishing into those beside it.
+ * With `alike` above zero there can be fewer: neighbors that differ by no more are one scene.
  */
-export function findScenes(frames: readonly Colors[], count: number, shortest: number): Act[] {
+export function findScenes(
+  frames: readonly Colors[],
+  count: number,
+  shortest: number,
+  alike = 0,
+): Act[] {
   const runs = frames.map(single);
   reduce(runs, Math.max(count * 2, Math.round(frames.length / 3)));
   absorb(runs, shortest);
   reduce(runs, count);
+  if (alike > 0) unite(runs, alike);
   return bare(runs);
 }

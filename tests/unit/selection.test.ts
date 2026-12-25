@@ -1,0 +1,170 @@
+import { describe, expect, it } from 'vitest';
+import type { Rgb } from '../../src/core/color.ts';
+import type { Frame } from '../../src/core/film.ts';
+import { parseTime } from '../../src/core/sampling.ts';
+import { scenesOf, describe as traitsOf } from '../../src/core/scan.ts';
+import {
+  apportion,
+  DEFAULT_SELECTION,
+  indexAt,
+  type Mode,
+  nearestIndex,
+  type Selection,
+  select,
+} from '../../src/core/selection.ts';
+import { frame } from './support.ts';
+
+/** A flat picture of one color. */
+const plain = (time: number, rgb: Rgb, light = 0.6): Frame =>
+  frame(time, {
+    time,
+    average: rgb,
+    dominant: rgb,
+    vivid: rgb,
+    grid: Array.from({ length: 16 * 9 }, () => rgb).flat(),
+    light: { low: 0.1, mean: light / 2, high: light },
+  });
+const RED: Rgb = [200, 30, 30];
+const BLUE: Rgb = [30, 60, 200];
+const GREEN: Rgb = [30, 140, 60];
+
+const scanOf = (frames: Frame[]) => ({
+  frames,
+  traits: traitsOf(frames),
+  scenes: scenesOf(frames, (frames.at(-1)?.time ?? 0) + 1),
+});
+/** Sixty red moments, then six blue, then thirty-four green. */
+const film = scanOf(
+  Array.from({ length: 100 }, (_, i) => plain(i, i < 60 ? RED : i < 66 ? BLUE : GREEN)),
+);
+const pick = (over: Partial<Selection>, scan = film) =>
+  select(scan, { ...DEFAULT_SELECTION, count: 10, ...over });
+
+describe('select', () => {
+  it('spreads even samples over the film', () => {
+    expect(pick({})).toEqual([4, 14, 24, 34, 44, 54, 64, 74, 84, 94]);
+  });
+
+  it.each<Mode>(['even', 'scenes', 'change', 'color'])(
+    'takes the wanted number in %s mode, in order, without repeats, every time',
+    (mode) => {
+      for (const count of [1, 2, 7, 24, 72, 99, 100]) {
+        const taken = pick({ mode, count });
+        expect(taken).toHaveLength(count);
+        expect(new Set(taken).size).toBe(count);
+        expect(taken).toEqual([...taken].sort((a, b) => a - b));
+        expect(pick({ mode, count })).toEqual(taken);
+      }
+      expect(pick({ mode, count: 500 })).toHaveLength(100);
+    },
+  );
+
+  it('gives every scene a sample, however short', () => {
+    expect(film.scenes.map(({ from, to }) => [from, to])).toEqual([
+      [0, 60],
+      [60, 66],
+      [66, 100],
+    ]);
+    const taken = pick({ mode: 'scenes', count: 3 });
+    expect(taken.map((i) => (i < 60 ? 'red' : i < 66 ? 'blue' : 'green'))).toEqual([
+      'red',
+      'blue',
+      'green',
+    ]);
+  });
+
+  it('gathers samples where the picture changes', () => {
+    const flicker = scanOf(
+      Array.from({ length: 100 }, (_, i) => plain(i, i < 80 || i % 2 ? RED : BLUE)),
+    );
+    const late = (mode: Mode) => pick({ mode, count: 20 }, flicker).filter((i) => i >= 80).length;
+    expect(late('even')).toBe(4);
+    expect(late('change')).toBeGreaterThan(12);
+  });
+
+  it('finds the most different colors first', () => {
+    const colors = pick({ mode: 'color', count: 3 }).map((i) => film.frames[i]?.average);
+    expect(new Set(colors)).toEqual(new Set([RED, BLUE, GREEN]));
+  });
+
+  it('keeps to the in and out points', () => {
+    const taken = pick({ from: 20, to: 40, count: 5 });
+    expect(Math.min(...taken)).toBeGreaterThanOrEqual(20);
+    expect(Math.max(...taken)).toBeLessThanOrEqual(40);
+    expect(pick({ from: 200, to: 300 })).toEqual([]);
+  });
+
+  it('honors moments that are excluded, included, swapped and picked by hand', () => {
+    expect(pick({ excluded: [4, 14] })).not.toContain(4);
+    const kept = pick({ included: [1, 2] });
+    expect(kept).toHaveLength(10);
+    expect(kept.slice(0, 2)).toEqual([1, 2]);
+    expect(pick({ replaced: [[4, 7]] })[0]).toBe(7);
+    expect(pick({ mode: 'manual', included: [50, 3, 3, 77.0004] })).toEqual([3, 50, 77]);
+    expect(pick({ mode: 'manual', included: [50, 3], excluded: [3] })).toEqual([50]);
+  });
+
+  it('puts samples in a custom order, and unknown ones after them', () => {
+    const chosen = { mode: 'manual', included: [10, 20, 30, 40] } as const;
+    expect(pick({ ...chosen, order: [30, 10, 99] })).toEqual([30, 10, 20, 40]);
+  });
+
+  it('skips dark, empty and repeated moments, unless nothing else is left', () => {
+    const dark = scanOf(
+      Array.from({ length: 40 }, (_, i) => plain(i, i % 2 ? RED : BLUE, i < 20 ? 0.1 : 0.6)),
+    );
+    expect(Math.min(...pick({ skipDark: true }, dark))).toBe(20);
+    expect(pick({ skipDark: true, to: 10, count: 4 }, dark)).toHaveLength(4);
+    expect(pick({ skipRepeats: true, count: 50 })).toEqual([0, 60, 66]);
+  });
+});
+
+describe('traits', () => {
+  it('tells a fade from a cut', () => {
+    const levels = [0.8, 0.8, 0.5, 0.25, 0.02, 0.8];
+    const frames = levels.map((high, i) => frame(i, { light: { low: 0, mean: high / 2, high } }));
+    expect(traitsOf(frames).map(({ fade }) => fade)).toEqual([
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(traitsOf(frames).map(({ dark }) => dark)).toEqual([
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+    ]);
+  });
+});
+
+describe('helpers', () => {
+  it('shares samples out by length, at least one each', () => {
+    expect(apportion([60, 6, 34], 10)).toEqual([6, 1, 3]);
+    expect(apportion([5, 0, 5], 4)).toEqual([2, 0, 2]);
+    expect(apportion([9, 1, 5], 2)).toEqual([1, 0, 1]);
+    expect(apportion([2, 2], 10)).toEqual([2, 2]);
+  });
+
+  it('finds moments by time', () => {
+    expect(indexAt(film.frames, 12.001)).toBe(12);
+    expect(indexAt(film.frames, 12.4)).toBe(-1);
+    expect(nearestIndex(film.frames, 12.6)).toBe(13);
+    expect(nearestIndex(film.frames, -5)).toBe(0);
+    expect(nearestIndex(film.frames, 1e6)).toBe(99);
+    expect(nearestIndex([], 3)).toBe(-1);
+  });
+
+  it('reads times as people type them', () => {
+    expect(['75', '1:15', '1:15.5', '1:02:03', ' 0:07,5 '].map(parseTime)).toEqual([
+      75, 75, 75.5, 3723, 7.5,
+    ]);
+    expect(['', 'a', '1:75', '1.5:20', '1:2:3:4', '-3'].map(parseTime)).toEqual(
+      Array(6).fill(null),
+    );
+  });
+});
