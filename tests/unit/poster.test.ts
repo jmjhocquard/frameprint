@@ -454,6 +454,13 @@ describe('palette', () => {
   it('sorts by light, share and time', () => {
     const light = filmPalette(frames, { ...DEFAULT_PALETTE, order: 'light' }).map((c) => c.lab[0]);
     expect(light).toEqual(light.toSorted((a, b) => b - a));
+    const sum = (lightWeight: number) => {
+      const found = filmPalette(frames, { ...DEFAULT_PALETTE, size: 4, lightWeight });
+      // Shares stay parts of the film, however much its light areas count.
+      expect(found.reduce((all, c) => all + c.share, 0)).toBeCloseTo(1, 5);
+      return found.reduce((all, c) => all + c.lab[0], 0);
+    };
+    expect(sum(1)).toBeGreaterThan(sum(-1));
     const share = filmPalette(frames, { ...DEFAULT_PALETTE, order: 'share' }).map((c) => c.share);
     expect(share).toEqual(share.toSorted((a, b) => b - a));
   });

@@ -102,6 +102,8 @@ export interface PaletteSettings {
   size: number;
   /** How much a colorful area counts beside a gray one: 1 is by area alone. */
   hueWeight: number;
+  /** The same for light areas beside dark ones: 0 is by area alone, below it dark ones win. */
+  lightWeight: number;
   /** Added to the lightness, and multiplied with the chroma, of every color. */
   lightness: number;
   saturation: number;
@@ -176,6 +178,7 @@ export const fieldElement = (source: Field | 'facts'): TextElement => ({
 export const DEFAULT_PALETTE: PaletteSettings = {
   size: 8,
   hueWeight: 2.5,
+  lightWeight: 0,
   lightness: 0,
   saturation: 1,
   contrast: 1,

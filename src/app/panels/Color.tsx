@@ -225,6 +225,12 @@ export function ColorPanel() {
           onChange={(hueWeight) => edit('Weight of colorful areas', { hueWeight }, 'hue-weight')}
         />
         <Range
+          label="Weight of light areas"
+          value={palette.lightWeight}
+          {...{ min: -1, max: 1, step: 0.05, usual: 0, unit: '%' }}
+          onChange={(lightWeight) => edit('Weight of light areas', { lightWeight }, 'light-weight')}
+        />
+        <Range
           label="Merge similar colors"
           value={palette.merge}
           {...{ min: 0, max: 0.2, step: 0.005, usual: DEFAULT_PALETTE.merge }}

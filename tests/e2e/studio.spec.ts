@@ -212,6 +212,65 @@ test.describe('working on a poster', () => {
     await expect.poll(async () => (await title.boundingBox())?.y).toBeCloseTo(box.y, 0);
   });
 
+  test('selects with a frame, and works from the menu of the right button', async ({ page }) => {
+    await openStudio(page);
+    const poster = await page.getByTestId('poster').boundingBox();
+    if (!poster) throw new Error('There is no poster on the page.');
+    const selected = page.locator('.outline:not(.quiet)');
+    // From beside the sheet across the title and the facts, which both are below the artwork.
+    await page.mouse.move(poster.x - 20, poster.y + poster.height + 10);
+    await page.mouse.down();
+    await page.mouse.move(poster.x + poster.width - 30, poster.y + poster.height * 0.88, {
+      steps: 6,
+    });
+    await expect(page.locator('.selecting')).toBeVisible();
+    await page.mouse.up();
+    await expect(page.locator('.selecting')).toHaveCount(0);
+    await expect(selected).toHaveCount(2);
+
+    const title = await layer(page, 'title').boundingBox();
+    if (!title) throw new Error('The title is not on the page.');
+    await page.keyboard.press('Escape');
+    await expect(selected).toHaveCount(0);
+    await page.mouse.click(title.x + title.width / 2, title.y + title.height / 2, {
+      button: 'right',
+    });
+    await expect(selected).toHaveCount(1);
+    await page.getByRole('menuitem', { name: 'Remove' }).click();
+    await expect(layer(page, 'title')).toHaveCount(0);
+    await page.keyboard.press('Control+z');
+    await expect(layer(page, 'title')).toHaveCount(1);
+  });
+
+  test('exports by presets, and keeps one of its own', async ({ page }) => {
+    await openStudio(page);
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Export' });
+    const choose = async (name: string) => {
+      await dialog.getByRole('combobox', { name: 'Preset' }).click();
+      await page.getByRole('option', { name }).click();
+    };
+    await choose('Print shop');
+    await expect(dialog.getByRole('radio', { name: 'PDF' })).toBeChecked();
+    await expect(dialog.getByRole('switch', { name: 'With crop marks' })).toBeChecked();
+    await expect(dialog.getByText('The dashed line is where it is cut')).toBeVisible();
+    await dialog.getByRole('switch', { name: 'With crop marks' }).click();
+    await dialog.getByRole('button', { name: 'Keep as preset' }).click();
+    await dialog.getByLabel('Name of the preset').fill('Riso');
+    await dialog.getByRole('button', { name: 'Keep', exact: true }).click();
+    await expect(dialog.getByRole('combobox', { name: 'Preset' })).toHaveText(/Riso/);
+    await choose('Design app');
+    await expect(dialog.getByRole('radio', { name: 'SVG' })).toBeChecked();
+
+    await page.reload();
+    await idle(page);
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    await choose('Riso');
+    await expect(dialog.getByRole('radio', { name: 'PDF' })).toBeChecked();
+    await dialog.getByRole('button', { name: 'Delete preset' }).click();
+    await expect(dialog.getByRole('combobox', { name: 'Preset' })).not.toHaveText(/Riso/);
+  });
+
   test('keeps the project for the next visit', async ({ page }) => {
     await openStudio(page);
     await panel(page, 'Words');

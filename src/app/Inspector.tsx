@@ -624,12 +624,13 @@ function FilmSection() {
   const isReadable = useStudio(canRead);
   const isBusy = useStudio((state) => state.job !== null);
   if (isDemo(film)) return null;
-  const { name, width, height, duration, coding, accuracy, keepBars, crop } = film;
+  const { name, width, height, duration, rate, coding, accuracy, keepBars, crop } = film;
   return (
     <Section title="Film">
       <p className="film-name">{name}</p>
       <p className="secondary number">
-        {width} × {height}, {formatTime(duration)}, {coding}
+        {width} × {height}, {formatTime(duration)}
+        {rate > 0 && `, ${Number(rate.toFixed(2))} pictures per second`}, {coding}
       </p>
       <p className="secondary">{ACCURACY[accuracy]}</p>
       {(crop || keepBars) && file && (

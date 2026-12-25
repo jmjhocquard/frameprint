@@ -99,6 +99,12 @@ describe('readDoc', () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
+  it('opens projects from before light areas had a weight, but not a wrong one', () => {
+    const { lightWeight: _, ...palette } = copy().palette;
+    expect(readDoc({ ...copy(), palette }).palette.lightWeight).toBe(0);
+    expect(() => readDoc(withValue('palette.lightWeight', 'much'))).toThrow(DocError);
+  });
+
   it('drops characters that XML and PDF cannot hold', () => {
     const read = readDoc(withValue('fields.title', 'a\u0000b\uFFFEc\nd'));
     expect(read.fields.title).toBe('abc\nd');

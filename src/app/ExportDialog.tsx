@@ -6,6 +6,13 @@ import { PALETTE_FILES, type PaletteFile, paletteFile } from '../export/palette.
 import { ExportError } from '../export/raster.ts';
 import type { Scene } from '../poster/scene.ts';
 import {
+  EXPORT_PRESETS,
+  type ExportPreset,
+  matching,
+  readExportPresets,
+  sheetFor,
+} from '../state/exportPresets.ts';
+import {
   DEFAULT_EXPORT,
   download,
   type ExportSettings,
@@ -18,6 +25,7 @@ import {
   stillsFor,
   withStills,
 } from '../state/exports.ts';
+import { readSetting, writeSetting } from '../state/storage.ts';
 import { canRead, docOf } from '../state/studio.ts';
 import { Icon } from '../ui/Icon.tsx';
 import {
@@ -29,8 +37,10 @@ import {
   usePoster,
   useStudio,
 } from './context.ts';
-import { NumberInput, Range, Section, Segments, Toggle } from './fields.tsx';
+import { NumberInput, Picker, Range, Section, Segments, TextInput, Toggle } from './fields.tsx';
+import { chooseFile, VIDEO_TYPES } from './files.ts';
 import { Modal } from './Modal.tsx';
+import { drawThumb } from './thumbs.ts';
 import { atom, useAtom } from './ui.ts';
 
 const KINDS: readonly { value: FileKind; label: string }[] = [
@@ -61,6 +71,130 @@ type Work =
 
 const sizeText = (bytes: number) =>
   bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} kB` : `${(bytes / 1e6).toFixed(1)} MB`;
+
+/** The file as it will be, painted by the same code that writes the pictures. */
+function Preview(props: { scene: Scene; isTransparent: boolean; withBleed: boolean }) {
+  const { scene, isTransparent, withBleed } = props;
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const { width, height, bleed } = scene;
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const side = 384 * Math.min(2, devicePixelRatio);
+    void drawThumb(element, scene, side, {
+      ...{ bleed: withBleed ? bleed : 0, isTransparent, isLarge: true, signal },
+    });
+    return () => controller.abort();
+  }, [scene, bleed, isTransparent, withBleed]);
+  const [across, down] = [width, height].map((side) => `${(bleed / (side + bleed * 2)) * 100}%`);
+  return (
+    <figure className="export-preview">
+      <div className="export-sheet" data-transparent={isTransparent || undefined}>
+        <canvas ref={canvas} role="img" aria-label="How the file will look" />
+        {withBleed && (
+          <span
+            className="export-cut"
+            style={{ left: across, right: across, top: down, bottom: down }}
+          />
+        )}
+      </div>
+      {withBleed && (
+        <figcaption className="secondary">The dashed line is where it is cut</figcaption>
+      )}
+    </figure>
+  );
+}
+
+const OWN = 'export-presets';
+/** The user's own ways of exporting, kept in this browser. */
+const ownPresets = atom<readonly ExportPreset[]>([]);
+let hasAsked = false;
+async function loadPresets() {
+  if (hasAsked) return;
+  hasAsked = true;
+  const stored = readExportPresets(await readSetting(OWN));
+  if (ownPresets.get().length === 0) ownPresets.set(stored);
+}
+function keepPresets(presets: readonly ExportPreset[]) {
+  ownPresets.set(presets);
+  void writeSetting(OWN, presets);
+}
+
+/** Choosing, keeping and deleting ways of exporting. */
+function Presets(props: { chosen: ExportSettings; onUse: (preset: ExportPreset) => void }) {
+  const { chosen, onUse } = props;
+  const { format } = useDoc();
+  const own = useAtom(ownPresets);
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => void loadPresets(), []);
+  const all = [...EXPORT_PRESETS, ...own];
+  const current = matching(all, chosen, format);
+  if (name !== null) {
+    const keep = () => {
+      const given = name.trim() || 'My export';
+      const { dpi, unit, bleed } = format;
+      const kept = {
+        ...{ name: given, settings: chosen, dpi: unit === 'px' ? null : dpi },
+        bleed: chosen.withBleed ? bleed : 0,
+      };
+      // The same name again means the same preset, changed.
+      keepPresets([...own.filter((known) => known.name !== given), kept]);
+      setName(null);
+    };
+    return (
+      <form
+        className="preset-row"
+        onSubmit={(event) => {
+          event.preventDefault();
+          keep();
+        }}
+      >
+        <TextInput label="Name of the preset" value={name} maxLength={100} onChange={setName} />
+        <Button className="button" type="submit">
+          Keep
+        </Button>
+        <Button className="button quiet" onClick={() => setName(null)}>
+          Cancel
+        </Button>
+      </form>
+    );
+  }
+  return (
+    <div className="preset-row">
+      <Picker
+        label="Preset"
+        value={current ? String(all.indexOf(current)) : ''}
+        options={[
+          ...(current ? [] : [{ value: '', label: 'Settings of your own' }]),
+          ...all.map(({ name: label }, i) => ({ value: String(i), label })),
+        ]}
+        onChange={(place) => {
+          const wanted = all[Number(place)];
+          if (place !== '' && wanted) onUse(wanted);
+        }}
+      />
+      {current && own.includes(current) ? (
+        <Button
+          className="button quiet"
+          onClick={() => keepPresets(own.filter((known) => known !== current))}
+        >
+          Delete preset
+        </Button>
+      ) : (
+        <Button
+          className="button quiet"
+          disabled={current !== undefined}
+          focusableWhenDisabled
+          onClick={() => setName('')}
+        >
+          Keep as preset
+        </Button>
+      )}
+    </div>
+  );
+}
 
 export default function ExportDialog() {
   const doc = useDoc();
@@ -143,143 +277,169 @@ export default function ExportDialog() {
     studio.announce('Saved the palette');
   };
 
+  const applyPreset = (preset: ExportPreset) => {
+    const sheet = sheetFor(preset, format);
+    if (sheet) studio.edit('Export preset', setIn('format', sheet));
+    change(preset.settings);
+  };
+
   return (
     <Modal title="Export" className="export" isBusy={isWorking}>
-      <Segments
-        isBare
-        label="Kind of file"
-        value={kind}
-        options={KINDS}
-        disabled={isWorking}
-        onChange={(next) => change({ kind: next })}
-      />
-      <p className="secondary">{NOTES[kind]}</p>
-      <dl className="facts number">
-        <div>
-          <dt>Size</dt>
-          <dd>
-            {isRaster || format.unit === 'px'
-              ? `${width} × ${height} px`
-              : `${format.width} × ${format.height} ${format.unit}`}
-          </dd>
-        </div>
-      </dl>
-      {isRaster && format.unit !== 'px' && (
-        <NumberInput
-          label="Resolution"
-          unit="dpi"
-          value={badDpi ?? format.dpi}
-          {...{ min: DPI.min, max: DPI.max, step: 10 }}
-          disabled={isWorking}
-          onChange={(dpi) => {
-            // Stored, such a sheet could not be opened again.
-            const isPossible = formatProblem({ ...format, dpi }) === null;
-            setBadDpi(isPossible ? null : dpi);
-            if (isPossible) studio.edit('Resolution', setIn('format', { dpi }), 'dpi');
-          }}
+      <div className="export-columns">
+        <Preview
+          scene={scene}
+          isTransparent={isTransparent && kind !== 'jpeg'}
+          withBleed={withBleed && format.bleed > 0}
         />
-      )}
-      {(kind === 'jpeg' || kind === 'webp') && (
-        <Range
-          label="Quality"
-          value={quality}
-          {...{ min: 0.4, max: 1, step: 0.01, usual: DEFAULT_EXPORT.quality, unit: '%' }}
-          disabled={isWorking}
-          onChange={(next) => change({ quality: next })}
-        />
-      )}
-      {kind !== 'jpeg' && (
-        <Toggle
-          label="Without paper"
-          note="The background stays transparent"
-          value={isTransparent}
-          disabled={isWorking}
-          onChange={(on) => change({ isTransparent: on })}
-        />
-      )}
-      <Toggle
-        label="With bleed"
-        note={
-          format.bleed > 0
-            ? `${format.bleed} mm on every side, to be cut off`
-            : 'Set a bleed in the format first'
-        }
-        value={withBleed && format.bleed > 0}
-        disabled={isWorking || format.bleed === 0}
-        onChange={(on) => change({ withBleed: on, ...(!on && { withMarks: false }) })}
-      />
-      {kind === 'pdf' && (
-        <Toggle
-          label="With crop marks"
-          value={withMarks}
-          disabled={isWorking}
-          onChange={(on) => change({ withMarks: on })}
-        />
-      )}
-      {wanted.length > 0 && !isReadable && (
-        <p className="secondary">
-          <Icon name="WarningCircle" size={14} /> Pictures will look soft at this size, because the
-          video is not connected. Choose it again under Format to export them sharp.
-        </p>
-      )}
-      {poster.isEmpty && (
-        <p className="secondary">
-          No frames are selected at the moment, so this is the poster from before.
-        </p>
-      )}
-      {problem && (
-        <p className="problem" role="alert">
-          {problem}
-        </p>
-      )}
-      {work.step === 'failed' && (
-        <p className="problem" role="alert">
-          {work.why ??
-            'The file could not be made. Close other tabs or lower the resolution, then try again.'}
-        </p>
-      )}
-      <div className="export-actions">
-        {isWorking ? (
-          <>
-            <progress
-              aria-label="Export"
-              max={work.step === 'pictures' ? work.total : 1}
-              value={work.done}
+        <div className="export-settings">
+          {!isWorking && <Presets chosen={chosen} onUse={applyPreset} />}
+          <Segments
+            isBare
+            label="Kind of file"
+            value={kind}
+            options={KINDS}
+            disabled={isWorking}
+            onChange={(next) => change({ kind: next })}
+          />
+          <p className="secondary">{NOTES[kind]}</p>
+          <dl className="facts number">
+            <div>
+              <dt>Size</dt>
+              <dd>
+                {isRaster || format.unit === 'px'
+                  ? `${width} × ${height} px`
+                  : `${format.width} × ${format.height} ${format.unit}`}
+              </dd>
+            </div>
+          </dl>
+          {isRaster && format.unit !== 'px' && (
+            <NumberInput
+              label="Resolution"
+              unit="dpi"
+              value={badDpi ?? format.dpi}
+              {...{ min: DPI.min, max: DPI.max, step: 10 }}
+              disabled={isWorking}
+              onChange={(dpi) => {
+                // Stored, such a sheet could not be opened again.
+                const isPossible = formatProblem({ ...format, dpi }) === null;
+                setBadDpi(isPossible ? null : dpi);
+                if (isPossible) studio.edit('Resolution', setIn('format', { dpi }), 'dpi');
+              }}
             />
-            <span className="secondary number" role="status">
-              {work.step === 'pictures'
-                ? `Reading sharp pictures, ${work.done} of ${work.total}`
-                : `Writing, ${Math.round(work.done * 100)}%`}
-            </span>
-            <Button className="button" onClick={() => running.current?.abort()}>
-              Cancel
-            </Button>
-          </>
-        ) : (
-          <>
-            <span className="secondary" role="status">
-              {work.step === 'done' && `Saved ${work.name}, ${sizeText(work.size)}`}
-            </span>
-            <Button
-              className="button primary"
-              disabled={problem !== null || isBusy}
-              onClick={() => void make()}
-            >
-              Save {KINDS.find(({ value }) => value === kind)?.label}
-            </Button>
-          </>
-        )}
-      </div>
-      <Section title="Palette only">
-        <div className="palette-files">
-          {(Object.keys(PALETTE_FILES) as PaletteFile[]).map((file) => (
-            <Button key={file} className="button" onClick={() => savePalette(file)}>
-              {PALETTE_FILES[file].label}
-              <span className="secondary">{PALETTE_FILES[file].note}</span>
-            </Button>
-          ))}
+          )}
+          {(kind === 'jpeg' || kind === 'webp') && (
+            <Range
+              label="Quality"
+              value={quality}
+              {...{ min: 0.4, max: 1, step: 0.01, usual: DEFAULT_EXPORT.quality, unit: '%' }}
+              disabled={isWorking}
+              onChange={(next) => change({ quality: next })}
+            />
+          )}
+          {kind !== 'jpeg' && (
+            <Toggle
+              label="Without paper"
+              note="The background stays transparent"
+              value={isTransparent}
+              disabled={isWorking}
+              onChange={(on) => change({ isTransparent: on })}
+            />
+          )}
+          <Toggle
+            label="With bleed"
+            note={
+              format.bleed > 0
+                ? `${format.bleed} mm on every side, to be cut off`
+                : 'Set a bleed in the format first'
+            }
+            value={withBleed && format.bleed > 0}
+            disabled={isWorking || format.bleed === 0}
+            onChange={(on) => change({ withBleed: on, ...(!on && { withMarks: false }) })}
+          />
+          {kind === 'pdf' && (
+            <Toggle
+              label="With crop marks"
+              value={withMarks}
+              disabled={isWorking}
+              onChange={(on) => change({ withMarks: on })}
+            />
+          )}
+          {wanted.length > 0 && !isReadable && (
+            <div className="row">
+              <p className="secondary">
+                <Icon name="WarningCircle" size={14} /> Pictures will look soft at this size,
+                because the video is not connected.
+              </p>
+              <Button
+                className="button"
+                onClick={() =>
+                  void chooseFile(VIDEO_TYPES).then((file) => file && studio.reconnect(file))
+                }
+              >
+                Choose the video again
+              </Button>
+            </div>
+          )}
+          {poster.isEmpty && (
+            <p className="secondary">
+              No frames are selected at the moment, so this is the poster from before.
+            </p>
+          )}
+          {problem && (
+            <p className="problem" role="alert">
+              {problem}
+            </p>
+          )}
+          {work.step === 'failed' && (
+            <p className="problem" role="alert">
+              {work.why ??
+                'The file could not be made. Close other tabs or lower the resolution, then try again.'}
+            </p>
+          )}
+          <div className="export-actions">
+            {isWorking ? (
+              <>
+                <progress
+                  aria-label="Export"
+                  max={work.step === 'pictures' ? work.total : 1}
+                  value={work.done}
+                />
+                <span className="secondary number" role="status">
+                  {work.step === 'pictures'
+                    ? `Reading sharp pictures, ${work.done} of ${work.total}`
+                    : `Writing, ${Math.round(work.done * 100)}%`}
+                </span>
+                <Button className="button" onClick={() => running.current?.abort()}>
+                  Cancel
+                </Button>
+              </>
+            ) : (
+              <>
+                <span className="secondary" role="status">
+                  {work.step === 'done' && `Saved ${work.name}, ${sizeText(work.size)}`}
+                </span>
+                <Button
+                  className="button primary"
+                  disabled={problem !== null || isBusy}
+                  onClick={() => void make()}
+                >
+                  Save {KINDS.find(({ value }) => value === kind)?.label}
+                </Button>
+              </>
+            )}
+          </div>
+          <Section title="Palette only">
+            <div className="palette-files">
+              {(Object.keys(PALETTE_FILES) as PaletteFile[]).map((file) => (
+                <Button key={file} className="button" onClick={() => savePalette(file)}>
+                  {PALETTE_FILES[file].label}
+                  <span className="secondary">{PALETTE_FILES[file].note}</span>
+                </Button>
+              ))}
+            </div>
+          </Section>
         </div>
-      </Section>
+      </div>
     </Modal>
   );
 }

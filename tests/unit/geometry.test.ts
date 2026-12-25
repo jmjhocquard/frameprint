@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   angleTo,
   around,
+  between,
   boundsOf,
   fitView,
   HANDLES,
   holdView,
   isOn,
   layersAt,
+  layersIn,
   linesOf,
   pullOf,
   resize,
@@ -99,6 +101,26 @@ describe('snapping', () => {
   it('moves only the edges that a handle pulls', () => {
     const snapped = snapHandle(box, 'e', [97, 40], lines, 8);
     expect(snapped).toEqual({ dx: 100, dy: 40, guides: { x: [500], y: [] } });
+  });
+});
+
+describe('a frame drawn around elements', () => {
+  const layer = (id: string, x: number, y: number, rotation = 0): Layer => ({
+    ...{ id, box: { x, y, w: 10, h: 10 }, rotation, opacity: 1, nodes: [] },
+  });
+  const ground = { ...layer('art', 0, 0), box: { x: 0, y: 0, w: 100, h: 60 } };
+  const layers = [ground, layer('near', 20, 20), layer('far', 80, 20), layer('below', 20, 70)];
+  const found = (from: Point, to: Point) =>
+    layersIn(layers, between(from, to), from).map(({ id }) => id);
+
+  it('takes what it touches, but not the ground that it begins on', () => {
+    expect(found([5, 5], [25, 25])).toEqual(['near']);
+    expect(found([5, 5], [85, 75])).toEqual(['near', 'far', 'below']);
+    expect(found([5, 65], [25, 55])).toEqual(['art']);
+  });
+  it('can be drawn in every direction', () => {
+    expect(between([5, 60], [40, 10])).toEqual({ x: 5, y: 10, w: 35, h: 50 });
+    expect(found([40, 40], [25, 25])).toEqual(['near']);
   });
 });
 

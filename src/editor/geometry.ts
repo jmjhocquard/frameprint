@@ -156,6 +156,22 @@ export function snapHandle(
 export const layersAt = (layers: readonly Layer[], point: Point, reach = 0): Layer[] =>
   layers.filter((layer) => isOn(layer.box, layer.rotation, point, reach)).reverse();
 
+/** The box between two corners, whichever way it was drawn. */
+export const between = ([ax, ay]: Point, [bx, by]: Point): Box => ({
+  ...{ x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(ax - bx), h: Math.abs(ay - by) },
+});
+
+/**
+ * The layers that a frame drawn from `start` touches. Whatever lies under its first corner is the
+ * ground that it is drawn on, such as the artwork, and is not meant.
+ */
+export const layersIn = (layers: readonly Layer[], frame: Box, start: Point): Layer[] =>
+  layers.filter((layer) => {
+    if (isOn(layer.box, layer.rotation, start, 0)) return false;
+    const { x, y, w, h } = boundsOf(layer.box, layer.rotation);
+    return x < frame.x + frame.w && x + w > frame.x && y < frame.y + frame.h && y + h > frame.y;
+  });
+
 /* The view of the sheet */
 
 /** Pixels of the window for one unit of the sheet, and where the sheet's corner is. */

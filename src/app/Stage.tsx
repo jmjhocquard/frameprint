@@ -1,4 +1,5 @@
 import { Button } from '@base-ui/react/button';
+import { ContextMenu } from '@base-ui/react/context-menu';
 import { Menu } from '@base-ui/react/menu';
 import {
   type PointerEvent as ReactPointerEvent,
@@ -17,6 +18,7 @@ import {
   type Area,
   angleTo,
   around,
+  between,
   boundsOf,
   fitView,
   HANDLES,
@@ -24,6 +26,7 @@ import {
   holdView,
   isCorner,
   layersAt,
+  layersIn,
   linesOf,
   pullOf,
   resize,
@@ -34,17 +37,16 @@ import {
   type View,
   zoomAt,
 } from '../editor/geometry.ts';
-import { center, type Layer, type Point, zoneAt } from '../poster/scene.ts';
+import { type Box, center, type Layer, type Point, zoneAt } from '../poster/scene.ts';
 import type { Poster } from '../state/poster.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { studio, useDoc, usePoster, useStudio } from './context.ts';
 import { PosterSvg } from './PosterSvg.tsx';
 import { placeElements } from './places.ts';
+import { editWords, StageMenu } from './StageMenu.tsx';
 import {
   askZoom,
-  editField,
-  editOwnText,
   type Guides,
   guides as guidesAtom,
   hoverTime,
@@ -63,6 +65,8 @@ const NO_GUIDES: Snapped['guides'] = { x: [], y: [] };
 type Gesture =
   | { kind: 'press'; start: Point; id: string | null; canDrag: boolean; isAdding: boolean }
   | { kind: 'pan'; start: Point; view: View }
+  /** A frame drawn around elements, on the sheet. Those that were selected `before` stay. */
+  | { kind: 'frame'; start: Point; before: readonly string[] }
   | { kind: 'pinch'; distance: number; middle: Point; view: View }
   | { kind: 'move'; start: Point; layers: ReadonlyMap<string, Layer>; ids: readonly string[] }
   | { kind: 'resize'; start: Point; handle: Handle; layer: Layer; element: Element }
@@ -160,6 +164,7 @@ export function Stage() {
   const touches = useRef(new Map<number, Point>());
   const [met, setMet] = useState<Snapped['guides']>(NO_GUIDES);
   const [isDragging, setDragging] = useState(false);
+  const [frame, setFrame] = useState<Box | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [isSpace, setSpace] = useState(false);
   const { snap } = useAtom(guidesAtom);
@@ -272,7 +277,11 @@ export function Stage() {
       case 'press': {
         if (Math.hypot(at[0] - now.start[0], at[1] - now.start[1]) < SLOP) return;
         if (!now.canDrag || now.id === null) {
-          gesture.current = { kind: 'pan', start: now.start, view };
+          // Fingers move the sheet. A mouse has its wheel and the space bar for that.
+          gesture.current =
+            event.pointerType === 'touch'
+              ? { kind: 'pan', start: now.start, view }
+              : { kind: 'frame', start: onSheet(now.start), before: now.isAdding ? selected : [] };
           return;
         }
         const all = selected.includes(now.id) ? selected : [now.id];
@@ -293,6 +302,13 @@ export function Stage() {
           });
         }
         break;
+      case 'frame': {
+        const drawn = between(now.start, point);
+        const found = layersIn(scene.layers.filter(isFree), drawn, now.start).map(({ id }) => id);
+        setFrame(drawn);
+        studio.select([...new Set([...now.before, ...found])]);
+        break;
+      }
       case 'pinch': {
         const [a, b] = [...touches.current.values()] as [Point, Point | undefined];
         if (!b || !size) return;
@@ -359,6 +375,7 @@ export function Stage() {
   const endDrag = () => {
     studio.settle();
     setMet(NO_GUIDES);
+    setFrame(null);
     setDragging(false);
   };
 
@@ -381,9 +398,18 @@ export function Stage() {
 
   const doubleClick = () => {
     const element = selected.length === 1 ? elementOf(doc, selected[0] as string) : undefined;
-    if (element?.kind !== 'text') return;
-    if (element.source !== 'free' && element.source !== 'facts') editField(element.source);
-    else editOwnText();
+    if (element?.kind === 'text' && !element.locked) editWords(element);
+  };
+
+  /** The menu is about what lies under the pointer, if that is not selected already. */
+  const openMenu = (event: { clientX: number; clientY: number }) => {
+    gesture.current = null;
+    if (!scene || !view) return;
+    const point = onSheet(inRoom(event));
+    const hits = layersAt(scene.layers, point, REACH / view.scale);
+    if (!hits.some(({ id }) => selected.includes(id))) {
+      studio.select(hits[0] ? [hits[0].id] : []);
+    }
   };
 
   const chosen = scene?.layers.filter(({ id }) => selected.includes(id)) ?? [];
@@ -393,47 +419,57 @@ export function Stage() {
 
   return (
     <section className="stage" aria-label="Poster" tabIndex={-1}>
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: for the pointer only; the layers panel, the inspector and the arrow keys do the same from the keyboard */}
-      <div
-        ref={room}
-        className="stage-room"
-        data-panning={isSpace || (isAlone && own !== null) || undefined}
-        data-dragging={isDragging || undefined}
-        onPointerDown={pointerDown}
-        onPointerMove={pointerMove}
-        onPointerUp={pointerUp}
-        onPointerCancel={pointerUp}
-        onPointerLeave={() => {
-          setHovered(null);
-          hoverTime.set(null);
-        }}
-        onDoubleClick={doubleClick}
-      >
-        {poster && scene && view && (
-          <div
-            className="sheet-view"
-            style={{
-              width: scene.width * view.scale,
-              height: scene.height * view.scale,
-              transform: `translate(${view.x}px, ${view.y}px)`,
-            }}
-          >
-            <PosterSvg scene={scene} label={describe(poster, doc.fields.title)} />
-            {!isAlone && (
-              <svg className="overlay" aria-hidden="true">
-                <title>Editing marks</title>
-                <GuideLines view={view} poster={poster} margin={doc.layout.margin} met={met} />
-                {pointed && !isDragging && <Outline layer={pointed} scale={view.scale} isQuiet />}
-                {chosen.map((layer) => (
-                  <Outline key={layer.id} layer={layer} scale={view.scale} />
-                ))}
-              </svg>
-            )}
-            {!isAlone && only && canEdit && <Handles layer={only} scale={view.scale} />}
-          </div>
-        )}
-        {!poster && <p className="stage-wait">Setting up the studio…</p>}
-      </div>
+      {/* For the pointer only: the layers panel, the inspector and the arrow keys do the same. */}
+      <StageMenu>
+        <ContextMenu.Trigger
+          ref={room}
+          className="stage-room"
+          data-panning={isSpace || (isAlone && own !== null) || undefined}
+          data-dragging={isDragging || undefined}
+          onPointerDown={pointerDown}
+          onPointerMove={pointerMove}
+          onPointerUp={pointerUp}
+          onPointerCancel={pointerUp}
+          onPointerLeave={() => {
+            setHovered(null);
+            hoverTime.set(null);
+          }}
+          onDoubleClick={doubleClick}
+          onContextMenu={openMenu}
+        >
+          {poster && scene && view && (
+            <div
+              className="sheet-view"
+              style={{
+                width: scene.width * view.scale,
+                height: scene.height * view.scale,
+                transform: `translate(${view.x}px, ${view.y}px)`,
+              }}
+            >
+              <PosterSvg scene={scene} label={describe(poster, doc.fields.title)} />
+              {!isAlone && (
+                <svg className="overlay" aria-hidden="true">
+                  <title>Editing marks</title>
+                  <GuideLines view={view} poster={poster} margin={doc.layout.margin} met={met} />
+                  {pointed && !isDragging && <Outline layer={pointed} scale={view.scale} isQuiet />}
+                  {chosen.map((layer) => (
+                    <Outline key={layer.id} layer={layer} scale={view.scale} />
+                  ))}
+                  {frame && (
+                    <rect
+                      className="selecting"
+                      {...{ x: frame.x * view.scale, y: frame.y * view.scale }}
+                      {...{ width: frame.w * view.scale, height: frame.h * view.scale }}
+                    />
+                  )}
+                </svg>
+              )}
+              {!isAlone && only && canEdit && <Handles layer={only} scale={view.scale} />}
+            </div>
+          )}
+          {!poster && <p className="stage-wait">Setting up the studio…</p>}
+        </ContextMenu.Trigger>
+      </StageMenu>
       {!isAlone && poster?.isEmpty && (
         <p className="stage-note" role="status">
           No moments are left to show, so the poster stays as it was. Change the selection in the

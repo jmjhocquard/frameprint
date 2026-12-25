@@ -17,7 +17,7 @@ import { filmOf } from '../state/studio.ts';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { roomLight } from '../ui/room.ts';
-import { COMPACT, useMedia } from '../ui/useMedia.ts';
+import { COMPACT, LOW, useMedia } from '../ui/useMedia.ts';
 import {
   fonts,
   keeper,
@@ -178,6 +178,7 @@ function Workspace() {
   const summary = useStudio((state) => state.summary);
   const isCompact = useMedia(COMPACT);
   const isRoomy = useMedia(ROOMY);
+  const isLow = useMedia(LOW);
   const isAlone = useAtom(isPreview);
   const [isDropping, setDropping] = useState(false);
   const activity = useActivity();
@@ -268,7 +269,7 @@ function Workspace() {
       ) : (
         <Toolbar />
       )}
-      <Panels {...{ isCompact, isRoomy, isHidden: isAlone }} />
+      <Panels {...{ isCompact, isRoomy, isLow, isHidden: isAlone }} />
       <main className="stage-area">
         <Stage />
         <DemoNote />
@@ -279,7 +280,7 @@ function Workspace() {
           <Inspector />
         </aside>
       )}
-      {!isAlone && !isCompact && (
+      {!isAlone && !isCompact && !isLow && (
         <section className="timeline" aria-label="Film">
           <Timeline />
         </section>
@@ -294,8 +295,13 @@ function Workspace() {
   );
 }
 
-function Panels(props: { isCompact: boolean; isRoomy: boolean; isHidden: boolean }) {
-  const { isCompact, isRoomy, isHidden } = props;
+function Panels(props: {
+  isCompact: boolean;
+  isRoomy: boolean;
+  isLow: boolean;
+  isHidden: boolean;
+}) {
+  const { isCompact, isRoomy, isLow, isHidden } = props;
   const wanted = useAtom(openPanel);
   const isSelecting = useStudio((state) => state.selected.length > 0);
   /** What was open before a click or a key press, to tell the second one on a tab from the first. */
@@ -310,7 +316,7 @@ function Panels(props: { isCompact: boolean; isRoomy: boolean; isHidden: boolean
             icon: isSelecting ? 'SlidersHorizontal' : 'FrameCorners',
           } as const,
         ]),
-    ...(isCompact
+    ...(isCompact || isLow
       ? [{ id: 'film', label: 'Film', icon: 'FilmStrip', Panel: Timeline } as const]
       : []),
   ];

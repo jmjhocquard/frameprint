@@ -68,6 +68,11 @@ export const orNull =
   <T>(read: Read<T>): Read<T | null> =>
   (value, path) =>
     value === null ? null : read(value, path);
+/** For fields that were added later: what was stored without them gets the usual value. */
+export const orUsual =
+  <T>(read: Read<T>, usual: T): Read<T> =>
+  (value, path) =>
+    value === undefined ? usual : read(value, path);
 /** Reads exactly the named fields. Others are left behind, so nothing unknown gets in. */
 export const shape =
   <T extends object>(fields: { [K in keyof T]-?: Read<T[K]> }): Read<T> =>

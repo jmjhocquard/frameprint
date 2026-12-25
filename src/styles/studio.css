@@ -1397,6 +1397,13 @@ button.chip {
   stroke-width: 1;
 }
 
+.selecting {
+  fill: rgb(255 255 255 / 0.12);
+  stroke: #fff;
+  stroke-width: 1;
+  filter: drop-shadow(0 0 1px #000);
+}
+
 .guide {
   fill: none;
   stroke: #3fd0ff;
@@ -1535,9 +1542,9 @@ button.chip {
   right: 11.5rem;
   bottom: 0.5rem;
   left: 0.75rem;
-  display: flex;
-  align-items: center;
-  height: var(--target);
+  display: grid;
+  align-content: center;
+  min-height: var(--target);
   color: var(--muted);
   pointer-events: none;
 }
@@ -1924,6 +1931,64 @@ progress::-moz-progress-bar {
   font-stretch: 125%;
 }
 
+.dialog.export {
+  width: min(47rem, calc(100vw - 1rem));
+}
+
+.export-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 27rem);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.export-settings {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.export-preview {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: center;
+  margin: 0;
+}
+
+.export-sheet {
+  position: relative;
+  max-width: 100%;
+  background: #fff;
+}
+
+/* Where there is no paper, the usual squares show through. */
+.export-sheet[data-transparent] {
+  background: repeating-conic-gradient(#fff 0 25%, #d5d5d5 0 50%) 0 0 / 14px 14px;
+}
+
+.export-sheet canvas {
+  display: block;
+  max-width: 100%;
+  max-height: min(24rem, 60dvh);
+}
+
+.export-cut {
+  position: absolute;
+  outline: 1px dashed #000;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.7);
+  pointer-events: none;
+}
+
+.preset-row {
+  display: flex;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.preset-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
 .facts > div {
   display: flex;
   gap: 0.75rem;
@@ -1953,8 +2018,13 @@ progress::-moz-progress-bar {
 }
 
 .palette-files .button {
-  justify-content: flex-start;
-  overflow: hidden;
+  display: grid;
+  place-content: center start;
+  gap: 0;
+  height: auto;
+  padding-block: 0.375rem;
+  text-align: left;
+  white-space: normal;
 }
 
 .project-entry {
@@ -2097,7 +2167,7 @@ progress::-moz-progress-bar {
 
 /* Phones: the poster on top, below it one panel at a time over a bar of tabs */
 
-@media (max-width: 599px) {
+@media (max-width: 599px) and (min-height: 400px) {
   .workspace {
     grid-template:
       "toolbar" 3.25rem
@@ -2155,6 +2225,14 @@ progress::-moz-progress-bar {
     display: none;
   }
 
+  .export-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .export-sheet canvas {
+    max-height: 26dvh;
+  }
+
   .moment-words {
     flex: 1 1 0;
   }
@@ -2179,10 +2257,32 @@ progress::-moz-progress-bar {
   }
 }
 
+@media (max-height: 499px) and (min-width: 600px), (max-height: 399px) {
+  .workspace {
+    grid-template-rows: 2.75rem minmax(0, 1fr) 0;
+  }
+
+  .rail-tab {
+    height: 2.75rem;
+  }
+
+  .strip {
+    flex: none;
+    height: 5rem;
+  }
+}
+
+/* Beside a panel there is no room for the note, and the poster itself says that it is a demo. */
+@media (max-height: 399px) and (max-width: 759px) {
+  .demo-note {
+    display: none;
+  }
+}
+
 @media (max-width: 359px) {
   /* A letter or two of it would say nothing. The menu leads to the list of projects. */
   .project,
-  .demo-note span {
+  .demo-extra {
     display: none;
   }
 

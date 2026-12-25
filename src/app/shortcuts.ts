@@ -56,6 +56,10 @@ export const SHORTCUTS: readonly {
   },
 ];
 
+export function selectAll() {
+  const { elements } = docOf(studio.getState());
+  studio.select(elements.filter((e) => e.visible && !e.locked).map(({ id }) => id));
+}
 export function duplicateSelected() {
   const { selected } = studio.getState();
   let made: string[] = [];
@@ -102,8 +106,10 @@ export function shortcutFor(event: KeyboardEvent): (() => void) | null {
   const isTyping = target?.closest(TYPING) != null;
   const hasMod = isMac ? event.metaKey : event.ctrlKey;
   const key = event.key.toLowerCase();
-  // An open dialog or menu has the keyboard to itself.
-  if (dialog.get() || target?.closest('[role=dialog], [role=menu], [role=listbox]')) return null;
+  // An open dialog or menu has the keyboard to itself. One that is fading out has not: whoever
+  // removes something from a menu can take it back at once.
+  const popup = target?.closest('[role=dialog], [role=menu], [role=listbox]');
+  if (dialog.get() || (popup && !popup.hasAttribute('data-closed'))) return null;
 
   if (hasMod && !event.altKey) {
     if (key === 's') return () => void saveNow();
@@ -117,9 +123,7 @@ export function shortcutFor(event: KeyboardEvent): (() => void) | null {
     if (key === 'y') return studio.redo;
     const { selected } = studio.getState();
     if (key === 'a') {
-      const { elements } = docOf(studio.getState());
-      return () =>
-        studio.select(elements.filter((e) => e.visible && !e.locked).map(({ id }) => id));
+      return selectAll;
     }
     if (selected.length === 0) return null;
     if (key === 'd') return duplicateSelected;

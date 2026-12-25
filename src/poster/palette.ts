@@ -71,8 +71,17 @@ export function adjustLab([L, a, b]: Lab, tone: Tone): Lab {
 export const adjust = (rgb: Rgb, tone: Tone): string =>
   toHex(isPlain(tone) ? rgb : fromLab(adjustLab(toLab(rgb), tone)));
 
-const colorsOf = (frames: readonly Frame[]): WeightedColor[] =>
-  frames.flatMap((f) => f.palette.map(({ rgb, share }) => ({ lab: toLab(rgb), weight: share })));
+/**
+ * The main colors of all frames. `lightWeight` lets light areas count for more, or dark ones: at
+ * its ends, white counts 20 times as much as black for the same area, or the other way around.
+ */
+const colorsOf = (frames: readonly Frame[], lightWeight = 0): WeightedColor[] =>
+  frames.flatMap((f) =>
+    f.palette.map(({ rgb, share }) => {
+      const lab = toLab(rgb);
+      return { lab, weight: share * Math.exp(lightWeight * Math.log(20) * (lab[0] - 0.5)) };
+    }),
+  );
 
 /** The main colors of some frames as measured, and what part of their area each of them covers. */
 export const mainColors = (
@@ -130,8 +139,9 @@ function sort(
 
 /** The palette of a film, as the settings ask for it. Empty only if there are no frames. */
 export function filmPalette(frames: readonly Frame[], settings: PaletteSettings): PaletteColor[] {
-  const { size, fixed, skipDark, skipLight, hueWeight, merge, variant, order } = settings;
-  const all = colorsOf(frames);
+  const { size, fixed, skipDark, skipLight, hueWeight, lightWeight } = settings;
+  const { merge, variant, order } = settings;
+  const all = colorsOf(frames, lightWeight);
   const isWanted = ({ lab }: WeightedColor) =>
     !(skipDark && lab[0] < DARK) && !(skipLight && lab[0] > LIGHT);
   const wanted = all.filter(isWanted);
@@ -154,11 +164,13 @@ export function filmPalette(frames: readonly Frame[], settings: PaletteSettings)
       found.push({ hex: toHex(fromLab(lab)), lab, share: next.share, isFixed: false });
     }
   }
-  if (locked.length === 0) return found;
-  // With colors set by hand, shares are counted again, by which color each part is closest to.
-  const total = all.reduce((sum, { weight }) => sum + weight, 0) || 1;
+  if (locked.length === 0 && lightWeight === 0) return found;
+  // With colors set by hand, or areas that count for more than they cover, shares are counted
+  // again, by which color each part is closest to.
+  const areas = colorsOf(frames);
+  const total = areas.reduce((sum, { weight }) => sum + weight, 0) || 1;
   const shares = found.map(() => 0);
-  for (const { lab, weight } of all) {
+  for (const { lab, weight } of areas) {
     const home = nearest(adjustLab(lab, settings), found, hueWeight);
     shares[home] = (shares[home] as number) + weight / total;
   }

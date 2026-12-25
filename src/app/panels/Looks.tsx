@@ -156,6 +156,15 @@ function OwnPreset({ preset, base }: { preset: Preset; base: PosterDoc }) {
                 </Menu.Item>
                 <Menu.Item
                   className="menu-item"
+                  onClick={() => {
+                    const copy = `${preset.name.slice(0, 95)} copy`;
+                    void storePresets([{ name: copy, parts: preset.parts }]);
+                  }}
+                >
+                  Duplicate
+                </Menu.Item>
+                <Menu.Item
+                  className="menu-item"
                   onClick={() => download(presetFile([preset]), fileName(preset.name, 'json'))}
                 >
                   Save as file

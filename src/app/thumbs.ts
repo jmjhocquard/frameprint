@@ -6,13 +6,18 @@ const cache = new Map<string, Promise<ImageBitmap | null>>();
 const MAX_KEPT = 400;
 const SIDE = 128;
 
+async function loadImage(href: string): Promise<HTMLImageElement> {
+  const image = new Image();
+  image.src = href;
+  await image.decode();
+  return image;
+}
+
 function smallPicture(href: string): Promise<ImageBitmap | null> {
   const known = cache.get(href);
   if (known) return known;
   const made = (async () => {
-    const image = new Image();
-    image.src = href;
-    await image.decode();
+    const image = await loadImage(href);
     const scale = Math.min(1, SIDE / Math.max(image.naturalWidth, image.naturalHeight));
     return createImageBitmap(image, {
       resizeWidth: Math.max(1, Math.round(image.naturalWidth * scale)),
@@ -25,10 +30,33 @@ function smallPicture(href: string): Promise<ImageBitmap | null> {
   return made;
 }
 
+interface ThumbOptions {
+  bleed?: number;
+  isTransparent?: boolean;
+  /** Takes the pictures as they are stored, for a drawing that is not that small. */
+  isLarge?: boolean;
+  signal?: AbortSignal;
+}
+
 /** Paints a scene into a canvas whose longest side becomes `side` pixels. */
-export async function drawThumb(canvas: HTMLCanvasElement, scene: Scene, side: number) {
+export async function drawThumb(
+  canvas: HTMLCanvasElement,
+  scene: Scene,
+  side: number,
+  { bleed = 0, isTransparent = false, isLarge = false, signal }: ThumbOptions = {},
+) {
   const hrefs = [...picturesOf(scene).keys()];
-  const loaded = await Promise.all(hrefs.map(smallPicture));
+  const large = (href: string) =>
+    loadImage(href)
+      .then((image) => createImageBitmap(image))
+      .catch(() => null);
+  const load = isLarge ? large : smallPicture;
+  const loaded = await Promise.all(hrefs.map(load));
+  // Small ones are kept for the next drawing, large ones take too much memory for that.
+  const release = () => {
+    if (isLarge) for (const image of loaded) image?.close();
+  };
+  if (signal?.aborted) return release();
   const pictures = new Map<string, Picture>();
   hrefs.forEach((href, i) => {
     const image = loaded[i];
@@ -36,21 +64,23 @@ export async function drawThumb(canvas: HTMLCanvasElement, scene: Scene, side: n
     const { width, height } = image;
     pictures.set(href, { image, left: 0, top: 0, width, height });
   });
-  const wanted = side / Math.max(scene.width, scene.height);
-  canvas.width = Math.round(scene.width * wanted);
-  canvas.height = Math.round(scene.height * wanted);
-  const scale = [canvas.width / scene.width, canvas.height / scene.height] as const;
+  const [across, down] = [scene.width + bleed * 2, scene.height + bleed * 2];
+  const wanted = side / Math.max(across, down);
+  canvas.width = Math.round(across * wanted);
+  canvas.height = Math.round(down * wanted);
+  const scale = [canvas.width / across, canvas.height / down] as const;
   const context = canvas.getContext('2d');
-  if (!context) return;
+  if (!context) return release();
   const tile = { left: 0, top: 0, width: canvas.width, height: canvas.height };
   paintScene(context, scene, {
-    ...{ pictures, scale, bleed: 0, isTransparent: false, tile },
+    ...{ pictures, scale, bleed, isTransparent, tile },
     makeContext(width, height) {
       const layer = document.createElement('canvas');
       Object.assign(layer, { width, height });
       return layer.getContext('2d') as CanvasRenderingContext2D;
     },
   });
+  release();
 }
 
 /* Thumbnails are made one after another while nothing else is going on. */

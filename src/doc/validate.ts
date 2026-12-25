@@ -25,6 +25,7 @@ import {
   num,
   oneOf,
   orNull,
+  orUsual,
   partial,
   pattern,
   type Read,
@@ -167,6 +168,7 @@ export const readPaper = pattern(/^(#[0-9a-f]{6}|film-light|film-dark)$/i, 'a pa
 export const readPalette = shape<PosterDoc['palette']>({
   size: (value, path) => Math.round(num(2, 16)(value, path)),
   hueWeight: num(1, 6),
+  lightWeight: orUsual(num(-1, 1), 0),
   lightness: num(-0.5, 0.5),
   saturation: num(0, 3),
   contrast: num(0.2, 3),

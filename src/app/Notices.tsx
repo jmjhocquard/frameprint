@@ -101,7 +101,9 @@ export function DemoNote() {
   if (!isShown) return null;
   return (
     <p className="demo-note">
-      <span>A demo film.&nbsp;</span>Import yours: it never leaves this browser.
+      <span>
+        <span className="demo-extra">A demo film. </span>Import yours: it never leaves this browser.
+      </span>
     </p>
   );
 }

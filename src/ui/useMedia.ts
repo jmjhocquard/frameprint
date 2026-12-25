@@ -1,7 +1,10 @@
 import { useSyncExternalStore } from 'react';
 
 /** Phones held upright: the artwork on top, one tool panel at a time below it. */
-export const COMPACT = '(max-width: 599px)';
+export const COMPACT = '(max-width: 599px) and (min-height: 400px)';
+
+/** Phones held sideways. The film would leave no room for the poster, so it becomes a panel. */
+export const LOW = '(max-height: 499px) and (min-width: 600px), (max-height: 399px)';
 
 /** Too narrow for every action in a row: the rare ones move into a menu. */
 export const SLIM = '(max-width: 899px)';
