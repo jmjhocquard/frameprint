@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { indexWebm } from '../../src/core/webm.ts';
+import { indexWebm } from '../../src/engine/webm.ts';
 
 type Bytes = number[];
 const signal = new AbortController().signal;

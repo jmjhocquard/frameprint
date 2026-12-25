@@ -19,11 +19,18 @@ export function frame(index: number, over: Partial<Frame> = {}): Frame {
     dominant: [rgb[2], rgb[0], rgb[1]],
     dominantShare: 0.5,
     vivid: [rgb[1], rgb[2], rgb[0]],
+    muted: rgb,
+    typical: rgb,
+    highlight: [240, 240, 240],
+    shadow: [16, 16, 16],
+    light: { low: 0.1, mean: 0.5, high: 0.9 },
+    chroma: 0.1,
     palette: [
       { rgb, share: 0.7 },
       { rgb: [255 - rgb[0], 200, 40], share: 0.3 },
     ],
     profile: Array.from({ length: 24 }, (): Rgb => rgb),
+    grid: Array.from({ length: 16 * 9 }, () => rgb).flat(),
     ...over,
   };
 }

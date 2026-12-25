@@ -64,7 +64,8 @@ describe('measureFrame', () => {
   it('is independent of pixel order, including on ties', () => {
     const a = measureFrame(pixels([[255, 0, 0], 50], [[0, 0, 255], 50]));
     const b = measureFrame(pixels([[0, 0, 255], 50], [[255, 0, 0], 50]));
-    expect(a).toEqual(b);
+    // The grid says where the colors are, so there the order has to count.
+    expect({ ...a, grid: null }).toEqual({ ...b, grid: null });
     expect(a.dominant).toEqual([0, 0, 255]);
   });
 

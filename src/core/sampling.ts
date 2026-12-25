@@ -32,3 +32,13 @@ export function formatTime(seconds: number): string {
   const s = String(whole % 60).padStart(2, '0');
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}.${tenths % 10}`;
 }
+
+/** Reads `75`, `1:15`, `1:15.5` or `1:02:03` as seconds, or returns `null`. */
+export function parseTime(text: string): number | null {
+  const parts = text.trim().replace(',', '.').split(':');
+  if (parts.length > 3 || !parts.every((part) => /^\d+(\.\d*)?$/.test(part))) return null;
+  // Only the last part may have a fraction, and only the first may be 60 or more.
+  if (parts.slice(0, -1).some((part) => part.includes('.'))) return null;
+  if (parts.slice(1).some((part) => Number(part) >= 60)) return null;
+  return parts.reduce((sum, part) => sum * 60 + Number(part), 0);
+}

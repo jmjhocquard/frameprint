@@ -3,7 +3,8 @@ import { DEMO_DURATION, DEMO_TITLE } from '../core/demo.ts';
 import { createEncoder } from '../core/export.ts';
 import { type Frame, sampleDemo, sampleDemoInTurns } from '../core/film.ts';
 import { titleFromFile } from '../core/type.ts';
-import { sampleVideo, UNREADABLE, VideoError } from '../core/video.ts';
+import { VideoError, videoError } from '../engine/errors.ts';
+import { FilmSource } from '../engine/source.ts';
 
 export const DEFAULT_SAMPLES = 72;
 
@@ -61,8 +62,17 @@ async function sample(
     rest.onStart(DEMO_DURATION);
     return demoWith(await sampleDemoInTurns(count, createEncoder(), rest.signal, rest.onFrame));
   }
-  const { duration, frames, cropped } = await sampleVideo(file, { count, keepBars, ...rest });
-  return { file, duration, frames, bars: keepBars ? 'kept' : cropped ? 'left-out' : 'none' };
+  const { signal, onStart, onFrame } = rest;
+  const source = await FilmSource.open(file, signal);
+  try {
+    const { duration } = source.info;
+    onStart(duration);
+    const moments = await source.moments(count, signal);
+    const { frames, crop } = await source.scan(moments, { signal, keepBars, onFrame });
+    return { file, duration, frames, bars: keepBars ? 'kept' : crop ? 'left-out' : 'none' };
+  } finally {
+    source.close();
+  }
 }
 
 /** Owns the current film and at most one sampling job; the film survives failed jobs. */
@@ -140,7 +150,7 @@ export function useFilm() {
             error instanceof VideoError &&
             ['codec', 'damaged', 'empty'].includes(error.code);
           const text = isChanged
-            ? UNREADABLE
+            ? videoError('unreadable').message
             : error instanceof VideoError
               ? error.message
               : 'This video could not be sampled. Try another MP4 or WebM.';

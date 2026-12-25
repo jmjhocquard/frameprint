@@ -1,0 +1,223 @@
+import { chroma, labDistance, toLab } from './color.ts';
+import type { Frame } from './film.ts';
+import type { Scene, Trait } from './scan.ts';
+
+/**
+ * How the samples of a poster are chosen from the moments of a scan:
+ * `even`: the same time apart; `scenes`: every scene gets its part, at least one each;
+ * `change`: close together where the picture changes, far apart where it rests;
+ * `color`: the moments that show the most different colors; `manual`: exactly those picked by hand.
+ */
+export type Mode = 'even' | 'scenes' | 'change' | 'color' | 'manual';
+
+export interface Selection {
+  mode: Mode;
+  count: number;
+  /** In and out points in seconds; `null` is the start or the end of the film. */
+  from: number | null;
+  to: number | null;
+  /** Leaves out moments that are dark, or empty, or repeat the one before. */
+  skipDark: boolean;
+  skipFlat: boolean;
+  skipRepeats: boolean;
+  /** Moments, by their time, that are never used, always used, or picked by hand. */
+  excluded: readonly number[];
+  included: readonly number[];
+  /** Samples whose picture has been swapped: the time that was chosen, and the one shown. */
+  replaced: readonly (readonly [chosen: number, shown: number])[];
+  /** Times in poster order, if it is not the order of the film. */
+  order: readonly number[] | null;
+}
+
+export const DEFAULT_SELECTION: Selection = {
+  mode: 'even',
+  count: 72,
+  from: null,
+  to: null,
+  skipDark: false,
+  skipFlat: false,
+  skipRepeats: false,
+  excluded: [],
+  included: [],
+  replaced: [],
+  order: null,
+};
+
+/** Times from a file or an older scan match a moment that is this close. */
+const SAME_TIME = 0.002;
+
+/** Index of the frame at `time`, or -1. `frames` are in the order of the film. */
+export function indexAt(frames: readonly Frame[], time: number): number {
+  const i = nearestIndex(frames, time);
+  const found = frames[i];
+  return found && Math.abs(found.time - time) <= SAME_TIME ? i : -1;
+}
+
+/** Index of the frame closest to `time`, or -1 if there are none. */
+export function nearestIndex(frames: readonly Frame[], time: number): number {
+  let [low, high] = [0, frames.length - 1];
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((frames[middle] as Frame).time < time) low = middle + 1;
+    else high = middle;
+  }
+  const [before, after] = [frames[low - 1], frames[low]];
+  return before && after && time - before.time <= after.time - time ? low - 1 : after ? low : -1;
+}
+
+/** `count` items of `pool`, spread evenly by the weight that `weigh` gives each of them. */
+function spread(pool: readonly number[], count: number, weigh: (i: number) => number): number[] {
+  if (pool.length <= count) return [...pool];
+  const sums: number[] = [];
+  let total = 0;
+  for (const i of pool) {
+    total += weigh(i);
+    sums.push(total);
+  }
+  const taken = new Set<number>();
+  let at = 0;
+  for (let n = 0; n < count; n++) {
+    const goal = ((n + 0.5) * total) / count;
+    while (at < pool.length - 1 && (sums[at] as number) < goal) at++;
+    // Heavy moments are asked for more than once. Their turn goes to the next free one, but
+    // enough have to be left for the samples still to come.
+    const last = pool.length - (count - n);
+    const free = [...taken].length === 0 ? 0 : Math.max(...taken) + 1;
+    taken.add(Math.min(last, Math.max(at, free)));
+  }
+  return [...taken].map((k) => pool[k] as number);
+}
+
+/** Shares `count` out in proportion to `sizes`, at least one each and never more than there are. */
+export function apportion(sizes: readonly number[], count: number): number[] {
+  const total = sizes.reduce((sum, size) => sum + size, 0);
+  const wanted = Math.min(count, total);
+  const shares = sizes.map((size): number => (size > 0 ? 1 : 0));
+  let given = shares.reduce((sum, share) => sum + share, 0);
+  while (given < wanted) {
+    let neediest = -1;
+    let most = Number.NEGATIVE_INFINITY;
+    sizes.forEach((size, i) => {
+      const share = shares[i] as number;
+      const need = (size / total) * wanted - share;
+      if (share < size && need > most) [neediest, most] = [i, need];
+    });
+    shares[neediest] = (shares[neediest] as number) + 1;
+    given++;
+  }
+  // More scenes than samples: the longest ones are kept.
+  while (given > wanted) {
+    let shortest = -1;
+    sizes.forEach((size, i) => {
+      if (shares[i] && (shortest < 0 || size < (sizes[shortest] as number))) shortest = i;
+    });
+    shares[shortest] = 0;
+    given--;
+  }
+  return shares;
+}
+
+/** Picks whatever looks least like all that has been picked, starting from the most colorful. */
+function mostDifferent(frames: readonly Frame[], pool: readonly number[], count: number): number[] {
+  if (pool.length <= count) return [...pool];
+  const labs = pool.map((i) => {
+    const { vivid, average } = frames[i] as Frame;
+    return [toLab(vivid), toLab(average)] as const;
+  });
+  let next = 0;
+  labs.forEach(([vivid], k) => {
+    if (chroma(vivid) > chroma((labs[next] as (typeof labs)[number])[0])) next = k;
+  });
+  const apart = labs.map(() => Number.POSITIVE_INFINITY);
+  const taken: number[] = [];
+  while (taken.length < count) {
+    taken.push(next);
+    const [vivid, average] = labs[next] as (typeof labs)[number];
+    let farthest = -1;
+    labs.forEach((lab, k) => {
+      const distance = labDistance(lab[0], vivid) + labDistance(lab[1], average);
+      apart[k] = taken.includes(k) ? -1 : Math.min(apart[k] as number, distance);
+      if (farthest < 0 || (apart[k] as number) > (apart[farthest] as number)) farthest = k;
+    });
+    next = farthest;
+  }
+  return taken.sort((a, b) => a - b).map((k) => pool[k] as number);
+}
+
+export interface Scan {
+  frames: readonly Frame[];
+  traits: readonly Trait[];
+  scenes: readonly Scene[];
+}
+
+/**
+ * The indexes of the moments that a selection takes from a scan, in poster order. The same scan
+ * and selection always give the same answer. It is empty only if nothing is left to choose from.
+ */
+export function select({ frames, traits, scenes }: Scan, selection: Selection): number[] {
+  const { mode, from, to, skipDark, skipFlat, skipRepeats } = selection;
+  const indexesOf = (times: readonly number[]) =>
+    times.map((time) => indexAt(frames, time)).filter((i) => i >= 0);
+  const excluded = new Set(indexesOf(selection.excluded));
+  const included = [...new Set(indexesOf(selection.included))].filter((i) => !excluded.has(i));
+
+  let chosen: number[];
+  if (mode === 'manual') chosen = included;
+  else {
+    const inRange = frames
+      .map((_, i) => i)
+      .filter((i) => {
+        const { time } = frames[i] as Frame;
+        return (
+          time >= (from ?? Number.NEGATIVE_INFINITY) && time <= (to ?? Number.POSITIVE_INFINITY)
+        );
+      });
+    const isSkipped = (i: number) => {
+      const { dark, flat, repeat } = traits[i] as Trait;
+      return (skipDark && dark) || (skipFlat && flat) || (skipRepeats && repeat);
+    };
+    const allowed = inRange.filter((i) => !excluded.has(i));
+    const good = allowed.filter((i) => !isSkipped(i));
+    const pool = (good.length > 0 ? good : allowed).filter((i) => !included.includes(i));
+    const count = Math.max(0, selection.count - included.length);
+    chosen = [...included, ...choose(mode, pool, count)];
+  }
+
+  function choose(way: Exclude<Mode, 'manual'>, pool: number[], count: number): number[] {
+    if (count === 0) return [];
+    switch (way) {
+      case 'even':
+        return spread(pool, count, () => 1);
+      case 'change': {
+        // Without a floor, a film that never cuts would leave its quiet parts out altogether.
+        const mean = pool.reduce((sum, i) => sum + (traits[i] as Trait).change, 0) / pool.length;
+        return spread(pool, count, (i) => (traits[i] as Trait).change + mean * 0.25);
+      }
+      case 'color':
+        return mostDifferent(frames, pool, count);
+      case 'scenes': {
+        const parts = scenes.map((scene) => pool.filter((i) => i >= scene.from && i < scene.to));
+        const shares = apportion(
+          parts.map((part) => part.length),
+          count,
+        );
+        return parts.flatMap((part, k) => spread(part, shares[k] as number, () => 1));
+      }
+    }
+  }
+
+  const inFilm = [...new Set(chosen)].sort((a, b) => a - b);
+  const swaps = new Map(
+    selection.replaced
+      .map(([chosenTime, shown]) => [indexAt(frames, chosenTime), indexAt(frames, shown)] as const)
+      .filter(([a, b]) => a >= 0 && b >= 0),
+  );
+  const shown = inFilm.map((i) => swaps.get(i) ?? i);
+  if (!selection.order) return shown;
+  // Samples that the custom order does not know stay where the film would put them, at the end.
+  const rank = new Map(indexesOf(selection.order).map((i, place) => [i, place]));
+  return shown
+    .map((i, place) => ({ i, rank: rank.get(i) ?? selection.count + frames.length + place }))
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ i }) => i);
+}
