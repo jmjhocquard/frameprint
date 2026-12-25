@@ -1,6 +1,6 @@
 # Architecture (v2, in development)
 
-Status on 2026-12-25: the engine (`src/engine`), the selection (`src/core/scan.ts`, `selection.ts`), the poster document (`src/doc`) and the typesetter (`src/type`) exist. The interface is still that of v1.1; it reads films through the new engine. The scene of version 2, the exports to PDF, the editor and the storage are decided but not built. Points marked "gate" have to be proven by a test before anything is built on them.
+Status on 2026-12-25: the engine (`src/engine`), the selection (`src/core/scan.ts`, `selection.ts`), the poster document (`src/doc`), the typesetter with its fonts (`src/type`), the renderer (`src/poster`) and the writers for files (`src/export`) exist. The interface is still that of v1.1; it reads films through the new engine, but does not use the new renderer or writers yet. The editor and the storage are decided but not built. Points marked "gate" have to be proven by a test before anything is built on them.
 
 ## The path of a film
 
@@ -16,6 +16,7 @@ Pure modules live in `src/core` and know nothing of React or the DOM. State live
 - Frames are decoded with WebCodecs in a worker, where they are also measured and shrunk. Every decoded frame carries its timestamp.
 - If the browser cannot decode the codec that way, a `<video>` element is sent to the middle of the wanted frame. The `mediaTime` it presents is compared with the time from the container, in both directions: v1.1 refused later frames only.
 - Firefox and WebKit answer with the time that was asked for instead of the time of the frame. That proves nothing, so there, and without a readable container, the film counts as unverified. The interface is to say which applied: exact, checked or unverified.
+- A video that names no color matrix is read as BT.601 up to 576 lines and below 1280 pixels in width, and as BT.709 above, as common players do.
 - Gate: whichever decoder is used has to match FFmpeg on numbered clips and on real films, in Chromium, Firefox and WebKit. A browser that says it supports a codec has not proven it. `tests/accuracy/run.mjs` makes the comparison; the gate is still open.
 
 ## Scan and selection
@@ -37,12 +38,14 @@ Pure modules live in `src/core` and know nothing of React or the DOM. State live
 
 `compose(doc, scan, type)` returns a `Scene`: layers with an id, a box, a rotation and an opacity, each holding rectangles, paths, pictures and, as a last resort, live text. Every output draws this one structure. The preview stays an SVG in the page, written by the same function as the SVG export; handles and guides are drawn above it and are never part of the scene.
 
+PNG files are encoded by the app in strips, so the size of a canvas does not limit them. PDF files are written by the app too: shapes and letters stay shapes, photographs keep their JPEG data, colors are plain RGB. They are not made for certified prepress. JPEG and WebP come from the browser and need one canvas for the whole picture.
+
 ## Type
 
 - HarfBuzz (MIT) shapes text and returns outlines, with any variable axis applied. Preview and all exports therefore share the same geometry, and exports need no fonts.
 - Letters that the chosen font lacks come from a bundled fallback, then from the fonts of the system. Those cannot be outlined: they stay live text, and are placed in a PDF as a picture. The interface says so.
 - Bundled fonts are WOFF2 files on the same origin, loaded when they are used. Only fonts whose license allows redistribution are bundled. A font that reserves its name is not modified.
-- The app unpacks its own WOFF2 files, which are packed without table transforms (`scripts/pack-fonts.py`).
+- The app unpacks its own WOFF2 files, which are packed without table transforms (`scripts/build-fonts.py`, which also holds the source and checksum of every font).
 - Gate: production build in three engines. So far the typesetter has only run in Node. WebAssembly needs `'wasm-unsafe-eval'` in the content security policy; nothing else in it is relaxed for this.
 
 ## Files on the device
