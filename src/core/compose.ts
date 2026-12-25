@@ -25,7 +25,8 @@ export type Layout =
   | 'contact'
   | 'palette';
 export type RatioId = '2:3' | '3:4' | '1:1' | '4:3' | '16:9';
-export type Method = 'average' | 'dominant' | 'vivid';
+export type Method =
+  'average' | 'dominant' | 'vivid' | 'muted' | 'typical' | 'highlight' | 'shadow';
 
 export const LONGEST_SIDE = 3000;
 
@@ -106,6 +107,10 @@ export function posterFacts(
     average: 'Average color of each frame',
     dominant: 'Dominant color of each frame',
     vivid: 'Most vivid main color of each frame',
+    muted: 'Calmest main color of each frame',
+    typical: 'Most typical main color of each frame',
+    highlight: 'Lightest tenth of each frame',
+    shadow: 'Darkest tenth of each frame',
   };
   return [
     `Running time ${duration < 60 ? formatTime(duration) : formatTime(duration).replace(/\.\d$/, '')}`,
