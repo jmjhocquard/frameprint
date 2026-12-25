@@ -2,7 +2,15 @@ import { readFile } from 'node:fs/promises';
 import { decompress } from 'brotli/decompress.js';
 import * as hb from 'harfbuzzjs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { fromLab, type Rgb, toHex, toLab } from '../../src/core/color.ts';
+import {
+  contrast,
+  fromLab,
+  type Method,
+  parseHex,
+  type Rgb,
+  toHex,
+  toLab,
+} from '../../src/core/color.ts';
 import type { Frame } from '../../src/core/film.ts';
 import {
   DEFAULT_PALETTE,
@@ -11,10 +19,10 @@ import {
   type PosterDoc,
   type TextElement,
 } from '../../src/doc/document.ts';
-import { compose, type Film, styleOf } from '../../src/poster/compose.ts';
+import { compose, type Film, styleOf, textOf } from '../../src/poster/compose.ts';
 import { COMPOSITIONS, compositionOf } from '../../src/poster/compositions/index.ts';
 import type { Control } from '../../src/poster/compositions/kit.ts';
-import { adjust, filmPalette, intoGamut, paperHex } from '../../src/poster/palette.ts';
+import { adjust, filmPalette, inkFor, intoGamut, paperHex } from '../../src/poster/palette.ts';
 import { type Node, type Scene, turned, zoneAt } from '../../src/poster/scene.ts';
 import { SCHEMES } from '../../src/poster/schemes.ts';
 import { sceneToSvg } from '../../src/poster/svg.ts';
@@ -224,6 +232,91 @@ describe('compositions', () => {
   it('answers with the first one for an id from another version', () => {
     expect(compositionOf('unheard-of').id).toBe('barcode');
   });
+});
+
+describe('what the artwork says about the film', () => {
+  const rects = (scene: Scene) =>
+    artOf(scene).nodes.flatMap((node) => (node.kind === 'rect' ? [node] : []));
+  /** Small samples with a palette of the given shares. */
+  const shared = (shares: readonly number[], count: number): Film => ({
+    samples: Array.from({ length: count }, (_, i) =>
+      frame(i, { palette: shares.map((share, k) => ({ rgb: [k * 40, 10, 10] as Rgb, share })) }),
+    ),
+    duration: count,
+  });
+
+  it('prints one bar for every sample, in order and without gaps', () => {
+    const samples = film(72);
+    const base = doc({}, 'barcode');
+    const own = { ...base, art: { ...base.art, method: 'average' as const } };
+    const scene = compose(own, samples, book);
+    const { box } = artOf(scene);
+    const bars = rects(scene);
+    expect(bars.map(({ fill }) => fill)).toEqual(
+      samples.samples.map((f) => toHex((f as Frame).average)),
+    );
+    bars.forEach((bar, i) => {
+      expect(bar.x).toBeCloseTo(box.x + (i * box.w) / 72, 1);
+      // Each runs on under the next one, or the paper would shine through between them.
+      const next = bars[i + 1]?.x ?? box.x + box.w;
+      expect(bar.x + bar.w).toBeGreaterThan(next - 0.05);
+    });
+  });
+
+  it.each([
+    [
+      [0.5, 0.3, 0.2],
+      [0.5, 0.3, 0.2],
+    ],
+    // Four of them are drawn, and share the whole area.
+    [
+      [0.3, 0.2, 0.15, 0.15, 0.1, 0.1],
+      [0.375, 0.25, 0.1875, 0.1875],
+    ],
+  ])('gives the colors %j in Squares their share of the area', (shares, expected) => {
+    const scene = compose(doc({}, 'squares'), shared(shares, 24), book);
+    const areas = rects(scene)
+      .slice(0, expected.length)
+      .map(({ w, h }) => w * h);
+    expected.forEach((share, i) => {
+      const seen = ((areas[i] as number) - (areas[i + 1] ?? 0)) / (areas[0] as number);
+      expect(seen).toBeCloseTo(share, 2);
+    });
+  });
+
+  it('draws no hairlines in Squares', () => {
+    const scene = compose(doc({}, 'squares'), shared([0.6, 0.38, 0.015, 0.005], 120), book);
+    expect(rects(scene)).toHaveLength(120 * 2);
+  });
+
+  it('describes the colors truthfully, and only the demo as synthetic', () => {
+    const facts = (over: { composition?: string; method?: Method; film?: Partial<Film> }) => {
+      const base = doc({}, over.composition ?? 'barcode');
+      const own = { ...base, art: { ...base.art, method: over.method ?? 'average' } };
+      const element = own.elements.find(({ id }) => id === 'facts') as TextElement;
+      return textOf(element, own, film(12, over.film));
+    };
+    expect(facts({ method: 'average' })).toMatch(/Average/);
+    expect(facts({ method: 'average' })).not.toMatch(/Dominant|vivid/i);
+    expect(facts({ method: 'dominant' })).toMatch(/Dominant/);
+    expect(facts({ method: 'dominant' })).not.toMatch(/Average/);
+    expect(facts({ method: 'vivid' })).toMatch(/vivid/i);
+    // It draws whole palettes, whatever the reading is set to.
+    expect(facts({ composition: 'squares', method: 'dominant' })).not.toMatch(/Dominant/);
+    expect(facts({})).toMatch(/12 samples, evenly spaced/);
+    expect(facts({ film: { isSynthetic: true } })).toMatch(/Synthetic demo/);
+    expect(facts({})).not.toMatch(/Synthetic/);
+  });
+
+  it.each(['#f4f3ee', '#ffffff', '#b4b5b2', '#242628', '#808080', '#c81e1e', '#000000'])(
+    'keeps text readable on %s',
+    (paper) => {
+      const { ink, quiet } = inkFor(paper);
+      const on = (hex: string) => contrast(parseHex(hex) as Rgb, parseHex(paper) as Rgb);
+      expect(on(ink)).toBeGreaterThan(3.8);
+      expect(on(quiet)).toBeGreaterThanOrEqual(Math.min(4.5, on(ink)));
+    },
+  );
 });
 
 describe('compose', () => {

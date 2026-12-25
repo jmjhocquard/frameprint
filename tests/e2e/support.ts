@@ -86,6 +86,22 @@ export async function chooseArtwork(page: Page, name: string) {
   await expect(option).toBeChecked();
 }
 
+/** One of the sizes on offer, upright or on its side. */
+export async function chooseFormat(page: Page, name: string, isWide = false) {
+  const tab = page.getByRole('tab', { name: 'Format', exact: true });
+  if ((await tab.count()) > 0) await panel(page, 'Format');
+  const format = page.getByRole('combobox', { name: 'Format', exact: true });
+  if ((await format.textContent())?.trim() !== name) {
+    await format.click();
+    await page.getByRole('option', { name, exact: true }).click();
+    await expect(format).toHaveText(name);
+  }
+  const turn = page.getByRole('button', { name: isWide ? 'Turn on its side' : 'Turn upright' });
+  if ((await turn.count()) > 0) await turn.click();
+  await expect(turn).toHaveCount(0);
+  await idle(page);
+}
+
 /** Which color of a frame is printed. The artwork panel has to be open. */
 export async function chooseColor(page: Page, name: 'Average' | 'Dominant' | 'Vivid') {
   await page.getByRole('combobox', { name: 'Color of a frame' }).click();
@@ -231,8 +247,10 @@ export async function readPixels(
 }
 
 /**
- * Decodes two exported files, shrinks both to 1/10 and returns how far their colors are apart,
- * from 0 to 255: at the worst pixel and on average.
+ * Decodes two exported files and compares the mean colors of all blocks of ten by ten pixels, which
+ * evens out how browsers smooth edges. The blocks are added up here, because browsers shrink
+ * pictures in ways of their own. A picture that is one pixel off gives a `worst` of 22 or more.
+ * `far` is the share of blocks that anybody could tell apart.
  */
 export async function comparePictures(page: Page, png: Buffer, svg: Buffer) {
   const blank = await page.context().newPage();
@@ -244,28 +262,36 @@ export async function comparePictures(page: Page, png: Buffer, svg: Buffer) {
           image.src = `data:${type};base64,${data}`;
           await image.decode();
           const canvas = document.createElement('canvas');
-          canvas.width = Math.round(image.naturalWidth / 10);
-          canvas.height = Math.round(image.naturalHeight / 10);
-          const full = document.createElement('canvas');
-          full.width = image.naturalWidth;
-          full.height = image.naturalHeight;
-          full.getContext('2d')?.drawImage(image, 0, 0);
+          canvas.width = image.naturalWidth;
+          canvas.height = image.naturalHeight;
           const context = canvas.getContext('2d', { willReadFrequently: true });
           if (!context) throw new Error('No canvas');
-          context.imageSmoothingQuality = 'high';
-          context.drawImage(full, 0, 0, canvas.width, canvas.height);
-          return context.getImageData(0, 0, canvas.width, canvas.height).data;
+          context.drawImage(image, 0, 0);
+          const { data: pixels, width } = context.getImageData(0, 0, canvas.width, canvas.height);
+          const columns = Math.ceil(width / 10);
+          const blocks = new Float64Array(columns * Math.ceil(canvas.height / 10) * 4);
+          for (let at = 0; at < pixels.length; at += 4) {
+            const x = (at / 4) % width;
+            const y = Math.floor(at / 4 / width);
+            const block = (Math.floor(y / 10) * columns + Math.floor(x / 10)) * 4;
+            for (let c = 0; c < 4; c++) {
+              blocks[block + c] = (blocks[block + c] as number) + (pixels[at + c] as number) / 100;
+            }
+          }
+          return blocks;
         }),
       );
       if (!a || !b || a.length !== b.length) throw new Error('The files differ in size');
       let worst = 0;
       let sum = 0;
+      let far = 0;
       a.forEach((v, i) => {
         const difference = Math.abs(v - (b[i] as number));
         worst = Math.max(worst, difference);
         sum += difference;
+        if (difference > 8) far += 1;
       });
-      return { worst, mean: sum / a.length };
+      return { worst, mean: sum / a.length, far: far / a.length };
     },
     [
       ['image/png', png.toString('base64')],

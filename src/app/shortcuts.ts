@@ -37,6 +37,7 @@ export const SHORTCUTS: readonly {
       ['0', 'Show the whole poster', true],
       ['1', 'Show at real size', true],
       ['Space and drag', 'Move the view'],
+      ['Arrow keys', 'Move the view while the poster is alone and zoomed in'],
     ],
   },
   {

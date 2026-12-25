@@ -87,7 +87,17 @@ export function Stage() {
   useLayoutEffect(() => {
     const element = room.current;
     if (!element) return;
-    const measure = () => setSize({ width: element.clientWidth, height: element.clientHeight });
+    let last: Area | null = null;
+    const measure = () => {
+      const next = { width: element.clientWidth, height: element.clientHeight };
+      const [dx, dy] = last ? [next.width - last.width, next.height - last.height] : [0, 0];
+      last = next;
+      setSize(next);
+      // What is in the middle of a magnified poster stays there when the room around it changes.
+      if (dx !== 0 || dy !== 0) {
+        setOwn((now) => now && { ...now, x: now.x + dx / 2, y: now.y + dy / 2 });
+      }
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
@@ -135,6 +145,24 @@ export function Stage() {
     else if (request.to === 'actual') zoomBy(actual / (view?.scale ?? actual));
     else zoomBy(request.to === 'in' ? 1.4 : 1 / 1.4);
   }, [request, zoomBy, actual, view]);
+
+  // Alone on the screen, a magnified poster can be moved with the keys as well as with a drag.
+  useEffect(() => {
+    if (!isAlone || !own || !view) return;
+    const move = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const step = event.shiftKey ? 400 : 80;
+      const by = {
+        ...{ ArrowLeft: [step, 0], ArrowRight: [-step, 0] },
+        ...{ ArrowUp: [0, step], ArrowDown: [0, -step] },
+      }[event.key];
+      if (!by) return;
+      event.preventDefault();
+      setOwn({ ...view, x: view.x + (by[0] as number), y: view.y + (by[1] as number) });
+    };
+    window.addEventListener('keydown', move);
+    return () => window.removeEventListener('keydown', move);
+  }, [isAlone, own, view]);
 
   // React adds wheel listeners that cannot keep the page from zooming, so this one is our own.
   useEffect(() => {

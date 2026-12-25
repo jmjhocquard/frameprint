@@ -192,10 +192,17 @@ function Workspace() {
       // Older browsers only ask if this is set.
       event.returnValue = true;
     };
+    // Firefox leaves a control where it is as long as a part of it can be seen.
+    const show = ({ target }: FocusEvent) => {
+      if (!(target instanceof HTMLElement) || !target.matches(':focus-visible')) return;
+      if (target.closest('.panel, .inspector')) target.scrollIntoView({ block: 'nearest' });
+    };
+    window.addEventListener('focusin', show);
     window.addEventListener('keydown', press);
     window.addEventListener('beforeunload', leavePage);
     document.addEventListener('visibilitychange', hide);
     return () => {
+      window.removeEventListener('focusin', show);
       window.removeEventListener('keydown', press);
       window.removeEventListener('beforeunload', leavePage);
       document.removeEventListener('visibilitychange', hide);

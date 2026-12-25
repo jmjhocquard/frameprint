@@ -2345,6 +2345,23 @@ progress::-moz-progress-bar {
   }
 }
 
+/* An open panel leaves no room for the poster, so messages lie over the whole window. */
+@media (max-width: 599px) and (max-height: 399px) {
+  .notices {
+    position: fixed;
+    /* Beside the tabs, which stay within reach. */
+    left: 4.5rem;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+    width: calc(100% - 4.75rem);
+    transform: none;
+  }
+
+  .message progress {
+    min-width: 1.5rem;
+  }
+}
+
 @media (max-width: 359px) {
   /* A letter or two of it would say nothing. The menu leads to the list of projects. */
   .project,
