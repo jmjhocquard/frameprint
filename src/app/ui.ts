@@ -36,7 +36,9 @@ export const openPanel = atom<ViewId | null>('looks');
 export const isPreview = atom(false);
 /** The time of the moment under the pointer, on the poster or in the timeline. */
 export const hoverTime = atom<number | null>(null);
-export const dialog = atom<'export' | 'projects' | 'shortcuts' | null>(null);
+export const dialog = atom<'export' | 'projects' | 'shortcuts' | 'leave' | null>(null);
+/** What was asked for while the poster on screen was not kept, to do it after all. */
+export const leaving = atom<{ go: () => Promise<void> } | null>(null);
 
 /** Rises whenever the presets of the user have changed. */
 export const presetsChanged = atom(0);

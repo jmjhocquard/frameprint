@@ -5,6 +5,7 @@ import { write } from '../state/storage.ts';
 import { docOf } from '../state/studio.ts';
 import { FontError } from '../type/woff2.ts';
 import { fonts, keeper, studio } from './context.ts';
+import { leaveFor } from './leave.ts';
 import { presetsChanged } from './ui.ts';
 
 export const VIDEO_TYPES = 'video/*,.mp4,.m4v,.mov,.webm,.mkv';
@@ -78,14 +79,17 @@ async function openJson(file: File): Promise<void> {
       }
       return;
     }
-    await keeper.take(readProject(source));
-    const missing = fonts.missingFamilies(docOf(studio.getState()));
-    studio.notify(
-      'info',
-      missing.length > 0
-        ? 'The project is open. It uses an imported font that is not in this browser, so Archivo stands in for it.'
-        : 'The project is open. Its video is not part of the file.',
-    );
+    const project = readProject(source);
+    await leaveFor(async (isForced) => {
+      await keeper.take(project, isForced);
+      const missing = fonts.missingFamilies(docOf(studio.getState()));
+      studio.notify(
+        'info',
+        missing.length > 0
+          ? 'The project is open. It uses an imported font that is not in this browser, so Archivo stands in for it.'
+          : 'The project is open. Its video is not part of the file.',
+      );
+    });
   } catch (error) {
     const why = error instanceof DocError ? error.message : 'The file could not be read.';
     studio.notify('error', `${file.name} was not opened. ${why}`);

@@ -208,6 +208,21 @@ test.describe('working on a poster', () => {
     await idle(page);
     await expect(page.locator('.project-name')).toContainText('Night Ferry');
   });
+
+  test('opens a film again that undo went away from and came back to', async ({ page }) => {
+    await openStudio(page);
+    await importFilm(page, 'six-colors.mp4');
+    const name = page.locator('.project-name');
+    for (const keys of [null, 'Control+z', 'Control+Shift+z']) {
+      if (keys) await page.keyboard.press(keys);
+      if (keys === 'Control+z') await expect(name).not.toContainText('Six Colors');
+      else await expect(name).toContainText('Six Colors');
+      await expect(page.getByText('Saved in this browser')).toBeVisible();
+    }
+    await page.reload();
+    await idle(page);
+    await expect(name).toContainText('Six Colors');
+  });
 });
 
 test('has no accessibility problems a tool can find @mobile', async ({ page }) => {

@@ -1,13 +1,15 @@
 import { Button } from '@base-ui/react/button';
 import { useCallback, useEffect, useState } from 'react';
-import { listProjects, type ProjectEntry } from '../state/projects.ts';
+import { listProjects, type ProjectEntry, UnkeptError } from '../state/projects.ts';
 import { StorageError } from '../state/storage.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { keeper, studio, useStudio } from './context.ts';
 import { TextInput } from './fields.tsx';
 import { chooseFile, openFile, PROJECT_TYPES } from './files.ts';
+import { leaveFor } from './leave.ts';
 import { Modal } from './Modal.tsx';
+import { newProject } from './Toolbar.tsx';
 import { dialog } from './ui.ts';
 
 const dateText = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' });
@@ -32,9 +34,14 @@ function Entry(props: { entry: ProjectEntry; onChange: () => Promise<void> }) {
     }
   };
   const open = async () => {
-    const isThere = await keeper.open(entry.id).catch(() => false);
-    if (isThere) dialog.set(null);
-    else studio.notify('error', `${label} is damaged and could not be opened.`);
+    await leaveFor(async (isForced) => {
+      const isThere = await keeper.open(entry.id, isForced).catch((error) => {
+        if (error instanceof UnkeptError) throw error;
+        return false;
+      });
+      if (isThere) dialog.set(null);
+      else studio.notify('error', `${label} is damaged and could not be opened.`);
+    });
   };
 
   return (
@@ -126,7 +133,7 @@ export default function ProjectsDialog() {
           className="button"
           onClick={() => {
             dialog.set(null);
-            void keeper.create();
+            void newProject();
           }}
         >
           New project

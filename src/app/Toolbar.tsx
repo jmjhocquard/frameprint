@@ -10,6 +10,7 @@ import { IconButton } from '../ui/IconButton.tsx';
 import { COMPACT, useMedia } from '../ui/useMedia.ts';
 import { keeper, studio, useDoc, useStudio } from './context.ts';
 import { chooseFile, openFile, PROJECT_TYPES, VIDEO_TYPES } from './files.ts';
+import { leaveFor } from './leave.ts';
 import { keysOf, MOD, saveNow } from './shortcuts.ts';
 import { dialog, isPreview } from './ui.ts';
 
@@ -17,6 +18,7 @@ export const importFilm = async () => {
   const file = await chooseFile(VIDEO_TYPES);
   if (file) await openFile(file);
 };
+export const newProject = () => leaveFor((isForced) => keeper.create(isForced));
 const openProjectFile = async () => {
   const file = await chooseFile(PROJECT_TYPES);
   if (file) await openFile(file);
@@ -125,7 +127,7 @@ export function Toolbar() {
         <Menu.Portal>
           <Menu.Positioner className="positioner" sideOffset={4} align="start">
             <Menu.Popup className="menu">
-              <Item icon="Plus" label="New project" onClick={() => void keeper.create()} />
+              <Item icon="Plus" label="New project" onClick={() => void newProject()} />
               <Item icon="Cards" label="Projects…" onClick={() => dialog.set('projects')} />
               <Item
                 icon="FolderOpen"

@@ -103,7 +103,7 @@ async function transact<T>(names: readonly Store[], mode: IDBTransactionMode, wo
       const transaction = db.transaction(names, mode);
       let result: T | undefined;
       transaction.oncomplete = () => resolve(result as T);
-      transaction.onerror = () => reject(transaction.error);
+      // An error of a request ends in this as well, and only here is it known what it was.
       transaction.onabort = () => reject(transaction.error);
       work(
         (name) => transaction.objectStore(name),
@@ -142,14 +142,14 @@ export const erase = (store: Exclude<Store, 'projects' | 'films'>, id: string): 
 export type SaveResult = 'saved' | 'conflict';
 
 /**
- * Keeps a project, and its film if that is new. If the stored project is not the one this page saw
- * last (`seen`), another tab has changed it, and nothing is written.
+ * Keeps a project, and its film if the store lacks it: a film never changes under its id, and
+ * another tab may have deleted it. If the stored project is not the one this page saw last
+ * (`seen`), another tab has changed it, and nothing is written.
  */
 export const saveProject = (
   project: StoredProject,
   film: StoredFilm & { id: string },
   seen: number | null,
-  isFilmNew: boolean,
 ): Promise<SaveResult> =>
   transact<SaveResult>(['projects', 'films'], 'readwrite', (stores, done) => {
     const known = stores('projects').get(project.id);
@@ -157,7 +157,10 @@ export const saveProject = (
       const stored = known.result as StoredProject | undefined;
       if (stored && stored.savedAt !== seen) return done('conflict');
       stores('projects').put(project);
-      if (isFilmNew) stores('films').put(film);
+      const kept = stores('films').getKey(film.id);
+      kept.onsuccess = () => {
+        if (kept.result === undefined) stores('films').put(film);
+      };
       if (stored && stored.filmId !== project.filmId) dropUnusedFilms(stores);
       done('saved');
     };

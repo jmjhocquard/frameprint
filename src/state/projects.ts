@@ -78,8 +78,29 @@ export async function listProjects(): Promise<ProjectEntry[]> {
     .sort((a, b) => b.savedAt - a.savedAt);
 }
 
+/**
+ * The name that a film is stored under: what it is, and which of its moments have been read. Two
+ * projects can go on from the same film in different ways, and neither may write over the other.
+ */
+export function filmKey(film: FilmScan): string {
+  let [a, b] = [0xdeadbeef, 0x41c6ce57];
+  for (const letter of film.frames.map(({ time }) => time).join()) {
+    const code = letter.charCodeAt(0);
+    a = Math.imul(a ^ code, 2654435761);
+    b = Math.imul(b ^ code, 1597334677);
+  }
+  const hash = [a, b].map((part) => (part >>> 0).toString(36)).join('');
+  // Every project has its own copy of the demo's moments under one name.
+  return `${isDemo(film) ? 'demo' : film.id}~${film.frames.length}-${hash}`;
+}
+
+/** The poster on screen would be lost, because it could not be kept. */
+export class UnkeptError extends Error {}
+
 /** Waits this long after the last change, so that a drag is not saved at every step. */
 const PAUSE = 900;
+/** Browsers can put off drawing while the page is hidden. Saving must not wait for that. */
+const PATIENCE = 3000;
 const LAST = 'last-project';
 
 /**
@@ -90,11 +111,12 @@ export class Keeper {
   private readonly studio: Studio;
   private readonly draw: () => Promise<string>;
   private timer: ReturnType<typeof setTimeout> | null = null;
-  private saving: Promise<void> = Promise.resolve();
+  private saving: Promise<boolean> = Promise.resolve(true);
+  private writing: Promise<boolean> = Promise.resolve(true);
   /** When the open project was last stored by this page, to notice changes from other tabs. */
   private seen: number | null = null;
-  /** Films that are in the store, with the number of their frames at that time. */
-  private readonly stored = new Map<string, number>();
+  /** The last small picture of the poster, and whether the poster has changed since. */
+  private thumb = { id: '', url: '', isOld: false };
   private hasFailed = false;
   /** What the last planned save was for. */
   private planned: readonly unknown[] = [];
@@ -114,96 +136,170 @@ export class Keeper {
     const about = [state.history.present.state, filmOf(state), project];
     if (this.timer && about.every((part, i) => part === this.planned[i])) return;
     this.planned = about;
+    this.thumb = { ...this.thumb, isOld: true };
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.save(), PAUSE);
   }
 
-  /** Stores the project now. Calls wait for each other, so that the last state wins. */
-  save(): Promise<void> {
+  /** Whether closing the page now would lose something. */
+  isAtRisk(): boolean {
+    const { status } = this.studio.getState().project;
+    return status === 'unsaved' || status === 'failed';
+  }
+
+  /** Stores the project now, with a new picture. Returns whether everything has been kept. */
+  save(): Promise<boolean> {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.saving = this.saving.then(() => this.store());
     return this.saving;
   }
 
-  private async store(): Promise<void> {
+  private async store(): Promise<boolean> {
+    const { id } = this.studio.getState().project;
+    if (!this.isAtRisk() && !(this.thumb.isOld && this.thumb.id === id)) return true;
+    const before = this.thumb.id === id ? this.thumb.url : '';
+    // A change while it is being drawn makes it old again.
+    this.thumb = { id, url: before, isOld: false };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<string>((resolve) => {
+      timer = setTimeout(() => resolve(before), PATIENCE);
+    });
+    const url = await Promise.race([this.draw().catch(() => ''), late]);
+    clearTimeout(timer);
+    this.thumb = { ...this.thumb, id, url };
+    if (this.isAtRisk()) return this.flush();
+    // Stored without waiting for the picture, which follows now.
+    if (this.studio.getState().project.id === id) {
+      await updateProject(id, { thumb: url }).catch(() => undefined);
+    }
+    return true;
+  }
+
+  /**
+   * Stores the project at once, with the picture from before. For a page that is about to go. Calls
+   * wait for each other, so that the last state wins.
+   */
+  flush(): Promise<boolean> {
+    this.writing = this.writing.then(() => this.write());
+    return this.writing;
+  }
+
+  private async write(): Promise<boolean> {
     const { studio } = this;
     const state = studio.getState();
     const { project } = state;
     const { doc } = designOf(state);
     const film = filmOf(state);
-    if (project.status === 'new' || project.status === 'saved' || film.expected !== null) return;
+    if (!this.isAtRisk()) return true;
+    if (film.expected !== null) return false;
     try {
-      const thumb = await this.draw().catch(() => '');
-      const savedAt = Date.now();
-      // Every project has its own copy of the demo's moments under one name.
-      const filmId = isDemo(film) ? `demo-${film.frames.length}` : film.id;
+      const savedAt = Math.max(Date.now(), (this.seen ?? 0) + 1);
+      const filmId = filmKey(film);
       const about = {
         ...{ title: doc.fields.title, film: film.name },
         count: film.frames.length,
       };
       const { id, name, createdAt } = project;
-      const entry: StoredProject = { id, name, createdAt, savedAt, filmId, doc, thumb, about };
-      const isNew = this.stored.get(filmId) !== film.frames.length;
-      const kept = { id: filmId, ...storedFilm(film) };
-      let result = await saveProject(entry, kept, this.seen, isNew);
-      if (result === 'conflict') {
+      if (this.thumb.id !== id) this.thumb = { id, url: '', isOld: true };
+      const thumb = this.thumb.url;
+      let entry: StoredProject = { id, name, createdAt, savedAt, filmId, doc, thumb, about };
+      const kept = { ...storedFilm(film), id: filmId };
+      if ((await saveProject(entry, kept, this.seen)) === 'conflict') {
         // Another tab has worked on it. Neither version may be lost, so this one becomes a copy.
         const copy = {
           id: crypto.randomUUID(),
           name: `${name ?? (doc.fields.title || 'Untitled')} (copy)`,
         };
-        result = await saveProject({ ...entry, ...copy }, kept, null, true);
+        entry = { ...entry, ...copy };
+        await saveProject(entry, kept, null);
         if (studio.getState().project.id === id) {
+          this.thumb = { ...this.thumb, id: copy.id };
           studio.setProject(copy);
           studio.notify('info', 'This project was changed in another tab, so yours is now a copy.');
         }
       }
-      this.stored.set(filmId, film.frames.length);
-      this.seen = savedAt;
       this.hasFailed = false;
       const now = studio.getState();
-      void writeSetting(LAST, now.project.id);
+      if (now.project.id !== entry.id) return false;
+      this.seen = savedAt;
+      void writeSetting(LAST, entry.id);
+      const isSame = now.project.name === entry.name && designOf(now).doc === doc;
+      if (isSame && filmOf(now) === film) {
+        studio.setProject({ status: 'saved' });
+        return true;
+      }
       // What changed while it was being written is saved next.
-      if (designOf(now).doc === doc && filmOf(now) === film) studio.setProject({ status: 'saved' });
-      else this.plan();
+      this.plan();
+      return false;
     } catch (error) {
-      studio.setProject({ status: 'failed' });
+      if (studio.getState().project.id === project.id) studio.setProject({ status: 'failed' });
       // Said once. The state stays visible beside the name of the project.
       if (!this.hasFailed && error instanceof StorageError) studio.notify('error', error.message);
       this.hasFailed = true;
+      return false;
     }
   }
 
-  /** Opens a stored project. Returns whether it could be read. */
-  async open(id: string): Promise<boolean> {
-    await this.save();
-    const entry = await readOne('projects', id);
-    const stored = entry && (await readOne('films', entry.filmId));
-    if (!entry || !stored) return false;
-    const doc = readDoc(entry.doc);
-    const film = readFilm(stored, entry.filmId);
-    const project: Project = {
-      ...{ id: entry.id, name: entry.name, createdAt: entry.createdAt, status: 'saved' },
-    };
-    this.seen = entry.savedAt;
-    this.stored.set(entry.filmId, film.frames.length);
-    this.studio.open(project, doc, film);
-    void writeSetting(LAST, id);
-    return true;
+  /** Makes sure that another project can take the place of the open one. */
+  private async leave(isForced: boolean): Promise<void> {
+    // More than once, since something can change while it is being written.
+    for (let i = 0; i < 3; i++) {
+      if (await this.save()) return;
+      const state = this.studio.getState();
+      if (state.project.status === 'failed' || filmOf(state).expected !== null) break;
+    }
+    if (!isForced) throw new UnkeptError();
   }
 
-  /** Opens what was open when the page was last closed. */
+  private async load(id: string) {
+    const entry = await readOne('projects', id);
+    const stored = entry && (await readOne('films', entry.filmId));
+    if (!entry || !stored) return null;
+    // Under its key a film is stored with what has been read of it. The demo keeps it, because the
+    // open one is not the demo of a new project.
+    const [root = ''] = entry.filmId.split('~');
+    const film = readFilm(stored, root === 'demo' ? entry.filmId : root);
+    return { entry, doc: readDoc(entry.doc), film };
+  }
+
+  private show({ entry, doc, film }: NonNullable<Awaited<ReturnType<Keeper['load']>>>) {
+    const { id, name, createdAt, savedAt, thumb } = entry;
+    this.seen = savedAt;
+    this.thumb = { id, url: thumb, isOld: false };
+    this.studio.open({ id, name, createdAt, status: 'saved' }, doc, film);
+    void writeSetting(LAST, id);
+  }
+
+  /**
+   * Opens a stored project. Returns whether it could be read. This, `take` and `create` throw an
+   * `UnkeptError` if the poster on screen would be lost, unless they are forced.
+   */
+  async open(id: string, isForced = false): Promise<boolean> {
+    await this.leave(isForced);
+    const found = await this.load(id);
+    if (found) this.show(found);
+    return found !== null;
+  }
+
+  /** Opens what was open when the page was last closed, unless something has begun already. */
   async resume(): Promise<boolean> {
     const last = await readSetting(LAST);
     if (typeof last !== 'string') return false;
     // A project that cannot be read any more must not keep the app from starting.
-    return this.open(last).catch(() => false);
+    const found = await this.load(last).catch(() => null);
+    const { project, job } = this.studio.getState();
+    if (!found || job || project.status !== 'new') return false;
+    this.show(found);
+    return true;
   }
 
+  /** The next visit begins with the demo. The project stays in the list. */
+  forgetLast = (): Promise<void> => writeSetting(LAST, null);
+
   /** Puts the content of a project file on screen, as a project of its own. */
-  async take({ name, doc, film }: ProjectContent): Promise<void> {
-    await this.save();
+  async take({ name, doc, film }: ProjectContent, isForced = false): Promise<void> {
+    await this.leave(isForced);
     this.seen = null;
     const project: Project = {
       ...{ id: crypto.randomUUID(), name, createdAt: Date.now(), status: 'unsaved' },
@@ -211,10 +307,10 @@ export class Keeper {
     this.studio.open(project, doc, film);
   }
 
-  async create(): Promise<void> {
-    await this.save();
+  async create(isForced = false): Promise<void> {
+    await this.leave(isForced);
     this.seen = null;
-    await writeSetting(LAST, null);
+    await this.forgetLast();
     await this.studio.create();
   }
 
@@ -235,7 +331,8 @@ export class Keeper {
     const next = name.trim().slice(0, 200) || null;
     if (this.studio.getState().project.id === id) {
       this.studio.setProject({ name: next, status: 'unsaved' });
-      return this.save();
+      await this.save();
+      return;
     }
     return updateProject(id, { name: next });
   }
@@ -245,11 +342,10 @@ export class Keeper {
     const isOpen = this.studio.getState().project.id === id;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    await this.saving;
+    await Promise.all([this.saving, this.writing]);
     await deleteProject(id);
-    this.stored.clear();
     if (!isOpen) return;
     this.studio.setProject({ status: 'new' });
-    await this.create();
+    await this.create(true);
   }
 }

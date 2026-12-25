@@ -30,6 +30,7 @@ import {
 } from './context.ts';
 import { openFile, VIDEO_TYPES } from './files.ts';
 import { Inspector } from './Inspector.tsx';
+import { LeaveDialog } from './LeaveDialog.tsx';
 import { DemoNote, Notices } from './Notices.tsx';
 import { ArtworkPanel } from './panels/Artwork.tsx';
 import { ColorPanel } from './panels/Color.tsx';
@@ -78,6 +79,7 @@ function Dialogs() {
         {open === 'export' && <ExportDialog />}
         {open === 'projects' && <ProjectsDialog />}
         {open === 'shortcuts' && <ShortcutsDialog />}
+        {open === 'leave' && <LeaveDialog />}
       </Suspense>
     </DialogGuard>
   );
@@ -111,13 +113,20 @@ class PageGuard extends Component<{ children: ReactNode }, { hasFailed: boolean 
         <h1>Frameprint stopped</h1>
         <p>
           Something went wrong while drawing the page. Your project is still here: save it as a
-          file, then reload.
+          file, then reload. If the same happens again, start with the demo. The project stays in
+          your list.
         </p>
         <Button className="button primary" onClick={saveProjectFile}>
           Save project file
         </Button>
         <Button className="button" onClick={() => location.reload()}>
           Reload
+        </Button>
+        <Button
+          className="button"
+          onClick={() => void keeper.forgetLast().then(() => location.reload())}
+        >
+          Start with the demo
         </Button>
       </main>
     );
@@ -131,7 +140,8 @@ async function begin() {
   hasBegun = true;
   try {
     singleKeys.set((await readSetting('single-keys')) !== false);
-    await fonts.restoreLocal();
+    // The project opens without its imported fonts too, and says which ones are missing.
+    await fonts.restoreLocal().catch(() => undefined);
     await keeper.resume();
   } catch {
     // Without a store the app starts as on a first visit.
@@ -183,11 +193,18 @@ function Workspace() {
       run();
     };
     // A phone can end a page in the background without another word.
-    const hide = () => document.visibilityState === 'hidden' && void keeper.save();
+    const hide = () => document.visibilityState === 'hidden' && void keeper.flush();
+    const leavePage = (event: BeforeUnloadEvent) => {
+      if (!keeper.isAtRisk()) return;
+      void keeper.flush();
+      event.preventDefault();
+    };
     window.addEventListener('keydown', press);
+    window.addEventListener('beforeunload', leavePage);
     document.addEventListener('visibilitychange', hide);
     return () => {
       window.removeEventListener('keydown', press);
+      window.removeEventListener('beforeunload', leavePage);
       document.removeEventListener('visibilitychange', hide);
     };
   }, []);

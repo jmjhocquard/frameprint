@@ -9,6 +9,10 @@ export const measure: Measure = Object.assign(
   { bearing: (text: string, _: FontRole, size: number) => (/^[BDL]/.test(text) ? 0.09 * size : 0) },
 );
 
+/** The beginning of a JPEG of 512 by 288 pixels: enough to be taken for one, not to be drawn. */
+export const JPEG =
+  'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/wAARCAEgAgADASIAAhEBAxEB';
+
 export function frame(index: number, over: Partial<Frame> = {}): Frame {
   const rgb: Rgb = [(index * 47) % 256, (index * 91) % 256, index % 256];
   return {
