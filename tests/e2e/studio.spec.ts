@@ -15,6 +15,10 @@ const outline = (page: Page, id: string) =>
   layer(page, id)
     .locator('path')
     .evaluateAll((paths) => paths.map((path) => path.getAttribute('d')).join(' '));
+async function menu(page: Page, item: string) {
+  await page.getByRole('button', { name: 'Frameprint menu' }).click();
+  await page.getByRole('menuitem', { name: item }).click();
+}
 const panel = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).click();
 
 async function importFilm(page: Page, name: string) {
@@ -231,6 +235,35 @@ test.describe('working on a poster', () => {
     await page.reload();
     await idle(page);
     await expect(name).toContainText('Six Colors');
+  });
+
+  test('keeps both versions when a project is changed in two tabs', async ({ page, context }) => {
+    await openStudio(page);
+    await panel(page, 'Words');
+    const title = page.getByLabel('Title', { exact: true });
+    await title.fill('Night Ferry');
+    await expect(page.getByText('Saved in this browser')).toBeVisible();
+
+    // The second tab has something else open and names the first one's project in the list.
+    const other = await context.newPage();
+    await openStudio(other);
+    await expect(other.locator('.project-name')).toContainText('Night Ferry');
+    await menu(other, 'New project');
+    await expect(other.locator('.project-name')).not.toContainText('Night Ferry');
+    await menu(other, 'Projects');
+    const list = other.getByRole('dialog', { name: 'Projects' });
+    await list.getByRole('button', { name: 'Rename Night Ferry' }).click();
+    await list.getByLabel('New name').fill('The crossing');
+    await list.getByRole('button', { name: 'Rename', exact: true }).click();
+    await expect(list.getByText('The crossing')).toBeVisible();
+
+    await title.fill('Night Ferry II');
+    await expect(page.locator('.project-name')).toContainText('Night Ferry II (copy)');
+    await expect(page.getByText('Saved in this browser')).toBeVisible();
+    await menu(page, 'Projects');
+    const entries = page.getByRole('dialog', { name: 'Projects' }).getByRole('listitem');
+    await expect(entries).toHaveCount(2);
+    await expect(entries.filter({ hasText: 'The crossing' })).toHaveCount(1);
   });
 });
 
