@@ -142,18 +142,29 @@ const mapped = (grid, map) =>
     return grid[at] * map[0][k] + grid[at + 1] * map[1][k] + grid[at + 2] * map[2][k] + map[3][k];
   });
 
+/** The place in `near` that looks most like `grid`, and what that says about the frame at `own`. */
+function closest(grid, near, own) {
+  const errors = near.map((frame) => distance(grid, frame.grid));
+  const best = errors.indexOf(Math.min(...errors));
+  const isStill = distance(near[best].grid, near[own].grid) < SAME;
+  const verdict = best === own ? 'right' : isStill ? 'still' : 'wrong';
+  return { verdict, steps: best - own, error: errors[own] };
+}
+
 /**
  * Compares samples with the frames that FFmpeg finds around them. `samples` holds `{ grid, near,
  * own }`, `own` being the place in `near` of the frame that the sample is said to be.
  *
- * A browser and FFmpeg turn the same frame into slightly different colors, and in a fade or a slow
- * pan that difference is larger than one between neighbors: the wrong one looks nearer. So one
- * linear map of colors is fitted for the whole film. The map that is used on a sample is fitted on
- * all the others, so a wrong frame cannot explain itself away.
+ * `right`: no neighbor looks more like it. `still`: one does, but the two hardly differ.
+ * `wrong`: a neighbor looks more like it, whichever way it is compared.
  *
- * `right`: no neighbor fits better. `still`: one does, but the two hardly differ. Or `wrong`.
+ * `tone`: a neighbor looks more like it only as long as colors are taken as they are. A browser and
+ * FFmpeg turn the same frame into slightly different colors, and in a fade or a slow pan that
+ * difference is larger than one between neighbors. So one linear map of colors is fitted on all the
+ * other samples of the film. If every sample is off by a frame, the map can learn that too, so this
+ * verdict proves nothing by itself: `strict` turns it into `wrong`, and `offset` finds such a shift.
  */
-export function judge(samples) {
+export function judge(samples, strict = false) {
   const known = samples.filter(({ near, own }) => near?.[own]);
   const each = new Map(known.map((s) => [s, sums(s.grid, s.near[s.own].grid)]));
   const none = sums([], []);
@@ -164,17 +175,25 @@ export function judge(samples) {
   for (let i = 0; i < 4; i++) a[i][i] += 1e-3;
   return samples.map((sample) => {
     const part = each.get(sample);
-    if (!part) return { verdict: 'unknown', steps: 0, raw: 0, error: 0 };
+    if (!part) return { verdict: 'unknown', steps: 0, error: 0, fitted: 0 };
     const { grid, near, own } = sample;
-    const fitted = mapped(grid, solve(plus(a, part.a, -1), plus(b, part.b, -1)));
-    const errors = near.map((frame) => distance(fitted, frame.grid));
-    const best = errors.indexOf(Math.min(...errors));
-    const isStill = distance(near[best].grid, near[own].grid) < SAME;
-    return {
-      verdict: best === own ? 'right' : isStill ? 'still' : 'wrong',
-      steps: best - own,
-      raw: distance(grid, near[own].grid),
-      error: errors[own],
-    };
+    const plain = closest(grid, near, own);
+    const map = solve(plus(a, part.a, -1), plus(b, part.b, -1));
+    const fitted = closest(mapped(grid, map), near, own);
+    const isTone = !strict && plain.verdict === 'wrong' && fitted.verdict !== 'wrong';
+    return { ...plain, verdict: isTone ? 'tone' : plain.verdict, fitted: fitted.error };
   });
+}
+
+/**
+ * By how many frames all samples together seem to be off: the step at which their plain errors have
+ * the smallest sum. Differences of color weigh on every step alike, so they do not move it.
+ */
+export function offset(samples, reach = 2) {
+  const known = samples.filter(({ near, own }) => near?.[own - reach] && near[own + reach]);
+  const steps = Array.from({ length: reach * 2 + 1 }, (_, i) => i - reach);
+  const errors = steps.map((step) =>
+    known.reduce((sum, { grid, near, own }) => sum + distance(grid, near[own + step].grid), 0),
+  );
+  return known.length ? steps[errors.indexOf(Math.min(...errors))] : null;
 }
