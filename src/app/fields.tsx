@@ -8,7 +8,7 @@ import { RadioGroup } from '@base-ui/react/radio-group';
 import { Select } from '@base-ui/react/select';
 import { Slider } from '@base-ui/react/slider';
 import { Switch } from '@base-ui/react/switch';
-import { type ComponentProps, type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { fromLab, type Lab, parseHex, toHex, toLab } from '../core/color.ts';
 import { oklchText, rgbText } from '../export/palette.ts';
 import { intoGamut } from '../poster/palette.ts';
@@ -260,7 +260,8 @@ interface TextInputProps {
   isLong?: boolean;
   isBare?: boolean;
   maxLength?: number;
-  inputProps?: ComponentProps<'input'> & { 'data-field'?: string };
+  /** Names the input, so that other parts can put the cursor into it. */
+  field?: string;
   onChange: (value: string) => void;
 }
 export function TextInput(props: TextInputProps) {
@@ -269,6 +270,7 @@ export function TextInput(props: TextInputProps) {
   const shared = {
     ...{ id, value, placeholder, maxLength, className: 'text-input', autoComplete: 'off' },
     ...(isBare && { 'aria-label': label }),
+    ...(props.field && { 'data-field': props.field }),
     onBlur: () => studio.settle(),
   };
   // As high as its lines, so that nothing that was typed is out of sight.
@@ -283,7 +285,7 @@ export function TextInput(props: TextInputProps) {
       {isLong ? (
         <textarea {...shared} rows={rows} onChange={(e) => props.onChange(e.target.value)} />
       ) : (
-        <input {...shared} {...props.inputProps} onChange={(e) => props.onChange(e.target.value)} />
+        <input {...shared} onChange={(e) => props.onChange(e.target.value)} />
       )}
     </div>
   );

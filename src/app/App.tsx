@@ -1,0 +1,330 @@
+import '../styles/studio.css';
+import { Button } from '@base-ui/react/button';
+import { Tabs } from '@base-ui/react/tabs';
+import { Tooltip } from '@base-ui/react/tooltip';
+import {
+  Component,
+  type DragEvent,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import { filmOf } from '../state/studio.ts';
+import { readSetting } from '../state/storage.ts';
+import { Icon, type IconName } from '../ui/Icon.tsx';
+import { IconButton } from '../ui/IconButton.tsx';
+import { roomLight } from '../ui/room.ts';
+import { COMPACT, useMedia } from '../ui/useMedia.ts';
+import {
+  fonts,
+  keeper,
+  markedFrame,
+  studio,
+  useDoc,
+  useFonts,
+  usePoster,
+  useStudio,
+} from './context.ts';
+import { openFile, VIDEO_TYPES } from './files.ts';
+import { Inspector } from './Inspector.tsx';
+import { DemoNote, Notices } from './Notices.tsx';
+import { ArtworkPanel } from './panels/Artwork.tsx';
+import { ColorPanel } from './panels/Color.tsx';
+import { LayersPanel } from './panels/Layers.tsx';
+import { LayoutPanel } from './panels/Layout.tsx';
+import { LooksPanel } from './panels/Looks.tsx';
+import { TypePanel } from './panels/Type.tsx';
+import { WordsPanel } from './panels/Words.tsx';
+import { Stage } from './Stage.tsx';
+import { saveProjectFile, Toolbar } from './Toolbar.tsx';
+import { Timeline } from './Timeline.tsx';
+import { shortcutFor } from './shortcuts.ts';
+import {
+  dialog,
+  isPreview,
+  isStarting,
+  openPanel,
+  singleKeys,
+  useAtom,
+  type ViewId,
+} from './ui.ts';
+
+/** From here on the inspector has a column of its own. Below, it is one of the panels. */
+const ROOMY = '(min-width: 1280px)';
+
+const PANELS: readonly { id: ViewId; label: string; icon: IconName; Panel: () => ReactNode }[] = [
+  { id: 'looks', label: 'Looks', icon: 'Cards', Panel: LooksPanel },
+  { id: 'artwork', label: 'Artwork', icon: 'SquaresFour', Panel: ArtworkPanel },
+  { id: 'color', label: 'Color', icon: 'Palette', Panel: ColorPanel },
+  { id: 'type', label: 'Type', icon: 'TextAa', Panel: TypePanel },
+  { id: 'layout', label: 'Layout', icon: 'Layout', Panel: LayoutPanel },
+  { id: 'words', label: 'Words', icon: 'Article', Panel: WordsPanel },
+  { id: 'layers', label: 'Layers', icon: 'Stack', Panel: LayersPanel },
+];
+
+// The dialogs come when they are first opened. If that fails, the poster is not in danger.
+const ExportDialog = lazy(() => import('./ExportDialog.tsx'));
+const ProjectsDialog = lazy(() => import('./ProjectsDialog.tsx'));
+const ShortcutsDialog = lazy(() => import('./ShortcutsDialog.tsx'));
+
+function Dialogs() {
+  const open = useAtom(dialog);
+  return (
+    <DialogGuard key={open}>
+      <Suspense fallback={null}>
+        {open === 'export' && <ExportDialog />}
+        {open === 'projects' && <ProjectsDialog />}
+        {open === 'shortcuts' && <ShortcutsDialog />}
+      </Suspense>
+    </DialogGuard>
+  );
+}
+
+/** Keeps a part that could not be loaded from taking the whole page with it. */
+class DialogGuard extends Component<{ children: ReactNode }, { hasFailed: boolean }> {
+  override state = { hasFailed: false };
+  static getDerivedStateFromError = () => ({ hasFailed: true });
+  override componentDidCatch() {
+    dialog.set(null);
+    studio.notify(
+      'error',
+      'This part of Frameprint could not be loaded. Save your project as a file, then reload the page.',
+      { label: 'Save file', run: saveProjectFile },
+    );
+  }
+  override render() {
+    return this.state.hasFailed ? null : this.props.children;
+  }
+}
+
+/** The last resort. The project itself is kept apart from the interface, so it can be saved. */
+class PageGuard extends Component<{ children: ReactNode }, { hasFailed: boolean }> {
+  override state = { hasFailed: false };
+  static getDerivedStateFromError = () => ({ hasFailed: true });
+  override render() {
+    if (!this.state.hasFailed) return this.props.children;
+    return (
+      <main className="crash">
+        <h1>Frameprint stopped</h1>
+        <p>
+          Something went wrong while drawing the page. Your project is still here: save it as a
+          file, then reload.
+        </p>
+        <Button className="button primary" onClick={saveProjectFile}>
+          Save project file
+        </Button>
+        <Button className="button" onClick={() => location.reload()}>
+          Reload
+        </Button>
+      </main>
+    );
+  }
+}
+
+/** Looks for the last project, then draws the demo if there is none. Runs once a page. */
+let hasBegun = false;
+async function begin() {
+  if (hasBegun) return;
+  hasBegun = true;
+  try {
+    singleKeys.set((await readSetting('single-keys')) !== false);
+    await fonts.restoreLocal();
+    await keeper.resume();
+  } catch {
+    // Without a store the app starts as on a first visit.
+  }
+  isStarting.set(false);
+  await studio.start();
+}
+
+export function App() {
+  return (
+    <PageGuard>
+      <Tooltip.Provider delay={500}>
+        <Workspace />
+      </Tooltip.Provider>
+    </PageGuard>
+  );
+}
+
+/** One word for what the app is doing, for the page and for tests that wait for it. */
+function useActivity(): 'starting' | 'reading' | 'drawing' | 'idle' {
+  const isEarly = useAtom(isStarting);
+  const isReading = useStudio((state) => state.job !== null || filmOf(state).expected !== null);
+  const poster = usePoster();
+  const doc = useDoc();
+  const { loading } = useFonts();
+  if (isEarly) return 'starting';
+  if (isReading) return 'reading';
+  return poster && (loading.size === 0 || fonts.isReady(doc)) ? 'idle' : 'drawing';
+}
+
+function Workspace() {
+  const frame = useStudio(markedFrame);
+  const summary = useStudio((state) => state.summary);
+  const isCompact = useMedia(COMPACT);
+  const isRoomy = useMedia(ROOMY);
+  const isAlone = useAtom(isPreview);
+  const [isDropping, setDropping] = useState(false);
+  const activity = useActivity();
+  const exit = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    void begin();
+    const press = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      const run = shortcutFor(event);
+      if (!run) return;
+      event.preventDefault();
+      run();
+    };
+    // A phone can end a page in the background without another word.
+    const hide = () => document.visibilityState === 'hidden' && void keeper.save();
+    window.addEventListener('keydown', press);
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      window.removeEventListener('keydown', press);
+      document.removeEventListener('visibilitychange', hide);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isAlone) exit.current?.focus();
+  }, [isAlone]);
+
+  const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files');
+  return (
+    <div
+      className="workspace"
+      style={roomLight(frame)}
+      data-activity={activity}
+      data-alone={isAlone || undefined}
+      onDragOver={(event) => {
+        // The whole page accepts files: a miss would make the browser open the file itself.
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        setDropping(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false);
+      }}
+      onDrop={(event) => {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        setDropping(false);
+        const [file] = event.dataTransfer.files;
+        if (file) void openFile(file);
+      }}
+    >
+      <p className="visually-hidden" role="status">
+        {summary}
+      </p>
+      <input
+        type="file"
+        accept={VIDEO_TYPES}
+        hidden
+        data-testid="file-input"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          // Clearing the value lets the same file be chosen twice in a row.
+          event.currentTarget.value = '';
+          if (file) void openFile(file);
+        }}
+      />
+      {isAlone ? (
+        <div className="alone-bar">
+          <IconButton ref={exit} label="Back to editing" onClick={() => isPreview.set(false)}>
+            <Icon name="CornersIn" size={18} />
+          </IconButton>
+        </div>
+      ) : (
+        <Toolbar />
+      )}
+      <Panels {...{ isCompact, isRoomy, isHidden: isAlone }} />
+      <div className="stage-area">
+        <Stage />
+        <DemoNote />
+        <Notices />
+      </div>
+      {!isAlone && isRoomy && (
+        <aside className="inspector" aria-label="Properties">
+          <Inspector />
+        </aside>
+      )}
+      {!isAlone && !isCompact && (
+        <section className="timeline" aria-label="Film">
+          <Timeline />
+        </section>
+      )}
+      {isDropping && (
+        <div className="drop-note" aria-hidden="true">
+          Drop a video, a project, presets or a font
+        </div>
+      )}
+      <Dialogs />
+    </div>
+  );
+}
+
+function Panels(props: { isCompact: boolean; isRoomy: boolean; isHidden: boolean }) {
+  const { isCompact, isRoomy, isHidden } = props;
+  const wanted = useAtom(openPanel);
+  const isSelecting = useStudio((state) => state.selected.length > 0);
+  /** What was open when the pointer went down, to tell a second click from the first. */
+  const before = useRef<ViewId | null>(null);
+  const views = [
+    ...PANELS,
+    ...(isRoomy
+      ? []
+      : [
+          {
+            ...{ id: 'selected', label: isSelecting ? 'Selected' : 'Format', Panel: Inspector },
+            icon: isSelecting ? 'SlidersHorizontal' : 'FrameCorners',
+          } as const,
+        ]),
+    ...(isCompact
+      ? [{ id: 'film', label: 'Film', icon: 'FilmStrip', Panel: Timeline } as const]
+      : []),
+  ];
+  // A window that has grown shows these two in places of their own.
+  const open = views.some(({ id }) => id === wanted) ? wanted : null;
+  if (isHidden) return null;
+  return (
+    <Tabs.Root
+      className="panels"
+      orientation={isCompact ? 'horizontal' : 'vertical'}
+      value={open}
+      onValueChange={(next) => openPanel.set(next as ViewId | null)}
+    >
+      <Tabs.List className="rail" aria-label="Tools">
+        {views.map(({ id, label, icon }) => (
+          <Tabs.Tab
+            key={id}
+            value={id}
+            className="rail-tab"
+            onPointerDown={() => {
+              before.current = openPanel.get();
+            }}
+            onClick={() => {
+              // The open tab closes its panel, which gives the poster more room.
+              if (before.current === id) openPanel.set(null);
+              before.current = null;
+            }}
+          >
+            <Icon name={icon} size={20} />
+            <span>{label}</span>
+          </Tabs.Tab>
+        ))}
+      </Tabs.List>
+      {views.map(({ id, label, Panel }) => (
+        <Tabs.Panel key={id} value={id} className="panel" data-panel={id}>
+          <h2 className={id === 'film' ? 'visually-hidden' : 'panel-title'}>{label}</h2>
+          <Panel />
+        </Tabs.Panel>
+      ))}
+    </Tabs.Root>
+  );
+}

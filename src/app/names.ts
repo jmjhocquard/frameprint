@@ -26,3 +26,7 @@ export function nameOf(element: Element): string {
     }
   }
 }
+
+/** The name of what is selected, for buttons and headings. */
+export const selectionName = (elements: readonly Element[]): string =>
+  elements.length === 1 ? nameOf(elements[0] as Element) : `${elements.length} elements`;

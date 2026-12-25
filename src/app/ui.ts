@@ -38,6 +38,13 @@ export const isPreview = atom(false);
 export const hoverTime = atom<number | null>(null);
 export const dialog = atom<'export' | 'projects' | 'shortcuts' | null>(null);
 
+/** Rises whenever the presets of the user have changed. */
+export const presetsChanged = atom(0);
+/** Shortcuts of a single key can be in the way of speech input, so they can be turned off. */
+export const singleKeys = atom(true);
+/** Until the last project has been looked for. */
+export const isStarting = atom(true);
+
 export interface Guides {
   margins: boolean;
   thirds: boolean;
@@ -58,7 +65,7 @@ export function editField(field: string) {
   openPanel.set('words');
   isPreview.set(false);
   requestAnimationFrame(() => {
-    const input = document.querySelector<HTMLInputElement>(`[data-field="${CSS.escape(field)}"]`);
+    const input = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-field="${CSS.escape(field)}"]`);
     input?.focus();
     input?.select();
   });

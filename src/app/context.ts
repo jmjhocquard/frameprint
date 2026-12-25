@@ -17,6 +17,8 @@ class PosterView {
   private last: Poster | null = null;
   private readonly listeners = new Set<() => void>();
   private prepared: unknown = null;
+  /** What the last poster shows, once all of its fonts are there. */
+  private settled: { doc: unknown; film: unknown } | null = null;
 
   constructor() {
     const change = () => {
@@ -41,8 +43,14 @@ class PosterView {
     const { doc } = designOf(studio.getState());
     const film = filmOf(studio.getState());
     const { book } = fonts.getState();
+    if (!book) return null;
+    const isReady = fonts.isReady(doc);
+    if (!isReady) this.settled = null;
+    // Fonts that only the pickers and small pictures need do not change this poster.
+    else if (this.settled?.doc === doc && this.settled.film === film) return this.last;
     // The old poster stays while a font is on its way, instead of a flash of another one.
-    if (book && (fonts.isReady(doc) || !this.last)) this.last = this.composer(doc, film, book);
+    if (isReady || !this.last) this.last = this.composer(doc, film, book);
+    if (isReady) this.settled = { doc, film };
     return this.last;
   };
   subscribe = (listener: () => void) => {

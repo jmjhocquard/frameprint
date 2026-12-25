@@ -1,6 +1,6 @@
 # Architecture (v2, in development)
 
-Status on 2026-12-25: the engine (`src/engine`), the selection (`src/core/scan.ts`, `selection.ts`), the poster document (`src/doc`), the typesetter with its fonts (`src/type`), the renderer (`src/poster`) and the writers for files (`src/export`) exist. The interface is still that of v1.1; it reads films through the new engine, but does not use the new renderer or writers yet. A store with undo, the storage of projects and the first part of the editor (`src/state`, `src/editor`, `src/app`) are written and partly covered by unit tests. They have not run in a browser, and the app does not start them yet. Points marked "gate" have to be proven by a test before anything is built on them.
+Status on 2026-12-25: the engine (`src/engine`), the selection (`src/core/scan.ts`, `selection.ts`), the poster document (`src/doc`), the typesetter with its fonts (`src/type`), the renderer (`src/poster`) and the writers for files (`src/export`) exist. The interface is still that of v1.1; it reads films through the new engine, but does not use the new renderer or writers yet. A store with undo, the storage of projects and the new studio (`src/state`, `src/editor`, `src/app`) are written, but have not run in a browser yet. The app starts the studio only with `?studio` in the address. Points marked "gate" have to be proven by a test before anything is built on them.
 
 ## The path of a film
 

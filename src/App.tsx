@@ -1,3 +1,4 @@
+import './styles/app.css';
 import { Tooltip } from '@base-ui/react/tooltip';
 import {
   type DragEvent,

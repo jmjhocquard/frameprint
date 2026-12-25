@@ -1,0 +1,218 @@
+import { readFile } from 'node:fs/promises';
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+import { expect, fixture, REEL, test, TOLERANCE } from './support.ts';
+
+/** The new studio beside the old workspace. Every test waits for the page to say it is idle. */
+const idle = (page: Page) =>
+  expect(page.locator('.workspace')).toHaveAttribute('data-activity', 'idle', { timeout: 20_000 });
+async function openStudio(page: Page) {
+  await page.goto('./?studio');
+  await idle(page);
+}
+const layer = (page: Page, id: string) => page.locator(`.poster [data-layer="${id}"]`);
+const outline = (page: Page, id: string) =>
+  layer(page, id)
+    .locator('path')
+    .evaluateAll((paths) => paths.map((path) => path.getAttribute('d')).join(' '));
+const panel = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).click();
+
+async function importFilm(page: Page, name: string) {
+  await page.getByTestId('file-input').setInputFiles(fixture(name));
+  await expect(page.getByRole('status').filter({ hasText: `moments from ${name}` })).toBeAttached({
+    timeout: 20_000,
+  });
+  await idle(page);
+}
+
+test.describe('type in the production build', () => {
+  test('sets the title as outlines, in fonts of every kind', async ({ page }) => {
+    const files: string[] = [];
+    page.on('response', (response) => {
+      if (/\.(wasm|woff2)$/.test(response.url())) files.push(response.url());
+    });
+    await openStudio(page);
+    // Text that is still text would mean that HarfBuzz or the font did not arrive.
+    await expect(page.locator('.poster text')).toHaveCount(0);
+    const first = await outline(page, 'title');
+    expect(first.length).toBeGreaterThan(200);
+    expect(files.some((url) => url.endsWith('.wasm'))).toBe(true);
+    expect(files.some((url) => url.includes('/fonts/archivo/'))).toBe(true);
+
+    await panel(page, 'Type');
+    const seen = new Set([first]);
+    // One with several axes, one whose name is reserved, and one with a single weight.
+    for (const name of ['Fraunces', 'Bluu Next', 'Anton']) {
+      await page.getByRole('combobox', { name: 'Font' }).first().click();
+      await page.getByRole('combobox', { name: 'Search fonts' }).or(page.getByLabel('Search fonts')).fill(name);
+      await page.getByRole('option', { name }).first().click();
+      await idle(page);
+      await expect.poll(async () => seen.has(await outline(page, 'title'))).toBe(false);
+      seen.add(await outline(page, 'title'));
+      await expect(page.locator('.poster text')).toHaveCount(0);
+    }
+  });
+
+  test('sets letters that the font lacks in a stand-in', async ({ page }) => {
+    await openStudio(page);
+    await panel(page, 'Words');
+    for (const title of ['Ночной паром', 'القطار', 'रात की नाव']) {
+      const before = await outline(page, 'title');
+      await page.getByLabel('Title', { exact: true }).fill(title);
+      await expect.poll(() => outline(page, 'title')).not.toBe(before);
+      await idle(page);
+      await expect(page.locator('.poster text')).toHaveCount(0);
+    }
+  });
+});
+
+test.describe('files', () => {
+  /** Width and height as the file itself gives them. */
+  const pngSize = (bytes: Buffer) => [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+
+  for (const kind of ['PNG', 'PDF', 'SVG', 'JPEG', 'WebP']) {
+    test(`writes a ${kind} of the poster`, async ({ page }) => {
+      await openStudio(page);
+      await page.getByRole('button', { name: 'Export', exact: true }).click();
+      const dialog = page.getByRole('dialog', { name: 'Export' });
+      await dialog.getByRole('radio', { name: kind, exact: true }).click();
+      if (kind !== 'PDF' && kind !== 'SVG') {
+        const field = dialog.getByLabel('Resolution');
+        await field.fill('100');
+        await field.press('Tab');
+        await expect(dialog.getByText('1969 × 2756 px')).toBeVisible();
+      }
+      const pending = page.waitForEvent('download');
+      await dialog.getByRole('button', { name: `Save ${kind}` }).click();
+      const file = await pending;
+      const bytes = await readFile(await file.path());
+      await expect(dialog.getByText(/^Saved /)).toBeVisible();
+      const start = bytes.subarray(0, 16).toString('latin1');
+      if (kind === 'PNG') {
+        expect(start).toContain('PNG');
+        expect(pngSize(bytes)).toEqual([1969, 2756]);
+      }
+      if (kind === 'PDF') {
+        expect(start).toContain('%PDF-');
+        expect(bytes.subarray(-32).toString('latin1')).toContain('%%EOF');
+      }
+      if (kind === 'SVG') expect(bytes.toString()).toContain('width="500mm"');
+      if (kind === 'JPEG') expect([...bytes.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+      // Safari cannot write WebP, and there the file has to say what it is instead.
+      if (kind === 'WebP') expect(start.startsWith('RIFF') || start.includes('PNG')).toBe(true);
+      // A sheet that nothing was painted on would be far smaller than this.
+      expect(bytes.length).toBeGreaterThan(8000);
+    });
+  }
+
+  test('paints the same colors into a PNG as on screen', async ({ page }) => {
+    await openStudio(page);
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Export' });
+    const field = dialog.getByLabel('Resolution');
+    await field.fill('72');
+    await field.press('Tab');
+    const pending = page.waitForEvent('download');
+    await dialog.getByRole('button', { name: 'Save PNG' }).click();
+    const png = await readFile(await (await pending).path());
+    // The browser draws the poster in the page once more, and both are compared cell by cell.
+    const apart = await page.evaluate(async (data) => {
+      const size = [100, 140] as const;
+      const pixels = async (href: string) => {
+        const image = new Image();
+        image.src = href;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        [canvas.width, canvas.height] = size;
+        const context = canvas.getContext('2d') as CanvasRenderingContext2D;
+        context.imageSmoothingQuality = 'high';
+        context.drawImage(image, 0, 0, ...size);
+        return context.getImageData(0, 0, ...size).data;
+      };
+      const svg = document.querySelector('.poster') as SVGSVGElement;
+      const copy = svg.cloneNode(true) as SVGSVGElement;
+      copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      copy.setAttribute('width', '1417');
+      copy.setAttribute('height', '1984');
+      const source = new XMLSerializer().serializeToString(copy);
+      const [file, screen] = await Promise.all([
+        pixels(`data:image/png;base64,${data}`),
+        pixels(`data:image/svg+xml,${encodeURIComponent(source)}`),
+      ]);
+      let sum = 0;
+      for (let i = 0; i < file.length; i++) {
+        sum += Math.abs((file[i] as number) - (screen[i] as number));
+      }
+      return sum / file.length;
+    }, png.toString('base64'));
+    expect(apart).toBeLessThan(2);
+  });
+});
+
+test.describe('working on a poster', () => {
+  test('reads a film and puts its colors on the poster', async ({ page }) => {
+    await openStudio(page);
+    await importFilm(page, 'six-colors.mp4');
+    await expect(page.locator('.project-name')).toContainText('Six Colors');
+    const marked = page.getByRole('slider', { name: 'Marked frame' });
+    await marked.focus();
+    await page.keyboard.press('Home');
+    const colorOf = async () => {
+      const text = (await marked.getAttribute('aria-valuetext')) ?? '';
+      const hex = /#([0-9a-f]{6})/i.exec(text)?.[1] ?? '';
+      return [0, 2, 4].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+    };
+    const last = Number(await marked.getAttribute('max'));
+    // The middle of each of the six seconds.
+    for (const [second, color] of REEL.entries()) {
+      await marked.fill(String(Math.round(((second + 0.5) / 6) * last)));
+      const found = await colorOf();
+      for (const [i, value] of color.entries()) {
+        expect(Math.abs((found[i] as number) - value), `second ${second}`).toBeLessThanOrEqual(TOLERANCE);
+      }
+    }
+    await page.keyboard.press('Control+z');
+    await expect(page.locator('.project-name')).not.toContainText('Six Colors');
+  });
+
+  test('moves the title by hand in one step, and puts it back', async ({ page }) => {
+    await openStudio(page);
+    const title = layer(page, 'title');
+    const box = await title.boundingBox();
+    if (!box) throw new Error('The title is not on the page.');
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 60, { steps: 5 });
+    await page.mouse.move(x, y - 120, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(async () => (await title.boundingBox())?.y).toBeLessThan(box.y - 90);
+    // It keeps its size: the layout must not leave a jump behind.
+    expect(Math.abs(((await title.boundingBox())?.height ?? 0) - box.height)).toBeLessThan(2);
+    await expect(page.getByRole('heading', { name: 'Title' }).first()).toBeVisible();
+    await page.keyboard.press('Control+z');
+    await expect.poll(async () => (await title.boundingBox())?.y).toBeCloseTo(box.y, 0);
+  });
+
+  test('keeps the project for the next visit', async ({ page }) => {
+    await openStudio(page);
+    await panel(page, 'Words');
+    await page.getByLabel('Title', { exact: true }).fill('Night Ferry');
+    await expect(page.getByText('Saved in this browser')).toBeVisible();
+    await page.reload();
+    await idle(page);
+    await expect(page.locator('.project-name')).toContainText('Night Ferry');
+  });
+});
+
+test('has no accessibility problems a tool can find @mobile', async ({ page }) => {
+  await openStudio(page);
+  for (const name of ['Looks', 'Artwork', 'Color', 'Type', 'Layout', 'Words', 'Layers']) {
+    const tab = page.getByRole('tab', { name, exact: true });
+    if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map(({ id, nodes }) => [id, nodes[0]?.html]), name).toEqual([]);
+  }
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  expect(wide).toBeLessThanOrEqual(0);
+});

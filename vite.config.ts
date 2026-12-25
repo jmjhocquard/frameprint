@@ -14,6 +14,9 @@ const contentSecurityPolicy: Plugin = {
         'http-equiv': 'Content-Security-Policy',
         content: [
           "default-src 'self'",
+          // HarfBuzz, which sets the type, is WebAssembly from this origin. This allows compiling
+          // it, and still no script written as text.
+          "script-src 'self' 'wasm-unsafe-eval'",
           "style-src 'self' 'unsafe-inline'",
           'media-src blob:',
           // The sampled pictures, which the page itself writes as data URLs. They send nothing.
@@ -36,8 +39,11 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         // The libraries change less often than the app, so browsers can keep them for longer. The
-        // page names both files: nothing is left to load, and to fail, once it is open.
-        codeSplitting: { groups: [{ name: 'libraries', test: /node_modules/ }] },
+        // page names both files: nothing is left to load, and to fail, once it is open. The type
+        // libraries come by themselves: HarfBuzz starts as soon as its file is run.
+        codeSplitting: {
+          groups: [{ name: 'libraries', test: /node_modules(?!.*(?:harfbuzzjs|brotli))/ }],
+        },
       },
     },
   },
