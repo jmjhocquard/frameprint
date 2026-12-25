@@ -210,7 +210,9 @@ export function FontPicker(props: {
                           >
                             <div className="font-words">
                               <Sample family={family} text={sample || family.family} />
-                              <Select.ItemText className="secondary">{family.family}</Select.ItemText>
+                              <Select.ItemText className="secondary">
+                                {family.family}
+                              </Select.ItemText>
                             </div>
                             <Select.ItemIndicator className="item-check">
                               <Icon name="Check" size={12} />

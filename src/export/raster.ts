@@ -69,10 +69,7 @@ export async function sceneToRaster(
 ): Promise<Blob> {
   const { type, width, height, bleed, dpi, isTransparent, quality } = spec;
   const pictures = await loadPictures(scene);
-  const scale = [
-    width / (scene.width + bleed * 2),
-    height / (scene.height + bleed * 2),
-  ] as const;
+  const scale = [width / (scene.width + bleed * 2), height / (scene.height + bleed * 2)] as const;
   const paint = (context: Context, tile: Tile) =>
     paintScene(context, scene, { pictures, scale, bleed, isTransparent, tile, makeContext });
   try {
