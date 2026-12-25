@@ -624,6 +624,19 @@ test('reaches every setting of a letterboxed film on a small phone @mobile', asy
   }
   await panel(page, 'Film');
   await expect(framesField(page)).toBeInViewport({ ratio: 1 });
+  // The longest words of the row for scenes, in a film that has several.
+  await importFilm(page, 'six-colors.mp4');
+  await panel(page, 'Film');
+  const count = page.getByText(/^Scene \d of 6$/);
+  await expect(count).toBeVisible();
+  const film = page.getByRole('tabpanel', { name: 'Film' });
+  for (const part of [film, count]) {
+    const spare = await part.evaluate(({ clientWidth, scrollWidth }) => clientWidth - scrollWidth);
+    expect(spare).toBeGreaterThanOrEqual(0);
+  }
+  const only = page.getByRole('button', { name: 'Only this scene' });
+  await only.scrollIntoViewIfNeeded();
+  await expect(only).toBeInViewport({ ratio: 1 });
 });
 
 test('changes panels without covering the poster @mobile', async ({ page, isMobile }) => {

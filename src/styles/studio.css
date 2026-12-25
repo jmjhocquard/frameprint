@@ -1856,15 +1856,22 @@ progress::-moz-progress-bar {
 
 .scene-steps {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
   align-items: center;
   gap: 0.25rem;
+  min-width: 0;
 }
 
-/* As wide for the last scene as for the first. */
+.scene-steps > button {
+  flex: none;
+}
+
+/* As wide for the last scene as for the first, and narrower only on a small phone. */
 .scene-count {
-  min-width: 6.5rem;
+  flex: 0 1 6.5rem;
+  min-width: 0;
   text-align: center;
+  white-space: nowrap;
 }
 
 .film-cut {
