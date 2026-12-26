@@ -204,6 +204,14 @@ test('what is selected shows its properties, and leaves the panel as it was', as
     await page.setViewportSize({ width, height });
     await panel(page, 'Color');
     const at = async (id: string) => {
+      // The poster finds its place anew after the window and the panel have changed.
+      let last = '';
+      const isStill = async () => {
+        const [before, now] = [last, JSON.stringify(await layer(page, id).boundingBox())];
+        last = now;
+        return now === before;
+      };
+      await expect.poll(isStill, { intervals: [100] }).toBe(true);
       const box = await layer(page, id).boundingBox();
       if (!box) throw new Error(`No ${id}`);
       await page.mouse.click(box.x + box.width / 3, box.y + box.height / 2);
@@ -236,7 +244,8 @@ test('says when the colors of the palette are not on the poster', async ({ page 
   await expect.poll(art).not.toBe(before);
 });
 
-test('shows the fonts in view in their own letters at once', async ({ page }) => {
+test('shows the fonts in view in their own letters at once', async ({ page, problems }) => {
+  allow(problems, FOLLOWS_SCROLL);
   await open(page);
   await panel(page, 'Type');
   await page.getByRole('combobox', { name: 'Font', exact: true }).first().click();

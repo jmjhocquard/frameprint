@@ -60,7 +60,9 @@
   grid-area: 2 / 2;
   place-items: center;
   width: 1.5rem;
-  height: 1.25rem;
+  height: 1.5rem;
+  /* No higher than a line of the name. */
+  margin-block: -0.125rem;
   padding: 0;
   border: 0;
   border-radius: var(--round);
@@ -72,7 +74,7 @@
 /* Larger than it looks. The pointer finds it where a finger needs even more. */
 .look-star::after {
   position: absolute;
-  inset: -0.25rem 0;
+  inset: -0.125rem 0;
   content: "";
 }
 

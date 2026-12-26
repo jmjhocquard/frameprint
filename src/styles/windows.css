@@ -32,7 +32,7 @@
 
   /* As large as a finger, though it looks no larger than before. */
   .look-star::after {
-    inset: -0.75rem -0.625rem;
+    inset: -0.625rem;
   }
 
   .film-bar .button,
