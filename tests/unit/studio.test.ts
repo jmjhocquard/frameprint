@@ -400,7 +400,7 @@ describe('moments', () => {
     const other = new Studio(reader);
     other.open({ ...project, status: 'saved' }, docOf(studio.getState()), stored);
     await other.addMoment(3.3);
-    expect(other.getState().notice?.text).toContain('Choose the video again');
+    expect(other.getState().notice?.text).toContain('from the video');
     expect(other.reconnect(file('b.mp4', 'something longer'))).toBe(false);
     expect(other.reconnect(film)).toBe(true);
     reader.extra = [frame(1, { time: 3.3 })];

@@ -4,15 +4,15 @@
 
 [Open Frameprint](https://jmjhocquard.github.io/frameprint/)
 
-![The Frameprint studio with the film Tears of Steel: artworks on the left, a poster of colored ridges in the middle, format and film on the right, and the film strip along the bottom](docs/screenshots/desktop.png)
+![The Frameprint studio with the film Tears of Steel: looks on the left, a poster of colored ridges in the middle, the marked frame with its colors on the right, and the film strip along the bottom](docs/screenshots/desktop.png)
 
 The app opens on a built-in demo, a color sequence drawn by the code. Its posters say that it is not a film.
 
 ## Gallery
 
-![Twelve finished posters from four open films, from lettering filled with the film's colors to woven stripes, arches, contour lines and large single frames](docs/artwork/gallery.jpg)
+![Twelve finished posters from three open films, from blended frames and lettering filled with the film's colors to ridges, a spiral, nested squares and a grid of stills](docs/artwork/gallery.jpg)
 
-<sub>Exports from Frameprint, each one of the built-in looks with nothing changed but the title. Top: _Big Buck Bunny_ in Marquee, _Tears of Steel_ in Hill Country, _Caminandes: Gran Dillama_ in Front Row, _Sintel_ (trailer) in Sediment. Middle: _Gran Dillama_ in Arcade, _Sintel_ in Midnight Screening, _Tears of Steel_ in Loom, _Big Buck Bunny_ in Departures. Bottom: _Tears of Steel_ in Observatory, _Big Buck Bunny_ in Grid System, _Sintel_ in Three Acts, _Gran Dillama_ in Pressure Map. See [the credits](#credits) for the films and their licenses.</sub>
+<sub>Exports from Frameprint, each one of the built-in looks with nothing changed. Top: _Sintel_ in Double Exposure, _Big Buck Bunny_ in Marquee, _Tears of Steel_ in Hill Country, _Sintel_ in Long Exposure. Middle: _Tears of Steel_ in Swiss Diagonal, _Sintel_ in Midnight Screening, _Big Buck Bunny_ in Front Row, _Tears of Steel_ in Nautilus. Bottom: _Big Buck Bunny_ in Departures, _Sintel_ in Homage, _Tears of Steel_ in Grid System, _Big Buck Bunny_ in Sediment. See [the credits](#credits) for the films and their licenses.</sub>
 
 ## What you can do
 
@@ -60,7 +60,7 @@ There are 18 sheet sizes, from A5 to A1 and from 8 × 10 inches to the 27 × 40 
 Projects save themselves in your browser and are there on your next visit. Save one as a file to move it to another device; the file holds small pictures and colors of the film, not the video. Fonts of your own have to be imported there again.
 
 <p>
-  <img src="docs/screenshots/mobile.png" width="300" alt="Frameprint on a phone: a poster of Gran Dillama above a choice of looks">
+  <img src="docs/screenshots/mobile.png" width="300" alt="Frameprint on a phone: a poster of Sintel above a choice of looks">
   <img src="docs/screenshots/mobile-color.png" width="300" alt="The palette of the same film on a phone, with the share of each color">
 </p>
 
@@ -131,7 +131,7 @@ pnpm dev                                        # http://localhost:4331/framepri
 | `pnpm test`                 | Runs the unit tests                                                    |
 | `pnpm test:e2e`             | Runs the browser tests against the last build                          |
 | `pnpm check`                | Runs all of the checks above, in order                                 |
-| `pnpm screenshots <folder>` | Retakes the pictures on this page from a running preview and the films |
+| `pnpm screenshots`          | Retakes the pictures on this page from a running preview               |
 | `pnpm fixtures [names]`     | Rebuilds the test clips (needs FFmpeg)                                 |
 
 To test in WebKit too, install it with `pnpm exec playwright install --with-deps webkit` and set `WEBKIT=1`.
@@ -148,11 +148,10 @@ A film goes through a decoder in a worker into a _scan_: moments with their colo
 
 ## Credits
 
-- **Films:** the posters and pictures on this page are made from open films of the Blender Foundation, all under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), sampled and recolored by Frameprint:
+- **Films:** the posters and pictures on this page are made from open films of the Blender Foundation, all under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), sampled and recolored by Frameprint. The app brings small still frames of them along to try; those files are not under the MIT License:
   _Big Buck Bunny_, © 2008 Blender Foundation, [bigbuckbunny.org](https://peach.blender.org);
   _Sintel_, © Blender Foundation, [durian.blender.org](https://durian.blender.org);
-  _Tears of Steel_, (CC) Blender Foundation, [mango.blender.org](https://mango.blender.org);
-  _Caminandes: Gran Dillama_, © Blender Foundation - www.caminandes.org, now at [caminandes.com](https://caminandes.com).
+  _Tears of Steel_, (CC) Blender Foundation, [mango.blender.org](https://mango.blender.org).
   The Blender Foundation is not involved in Frameprint.
 - **Fonts:** 89 families under the SIL Open Font License, most of them from Velvetyne, Collletttivo, The League of Moveable Type, Omnibus-Type, IBM and Bold Monday, Vernon Adams and Etcetera Type Company. [All makers, versions and sources](docs/FONTS.md). The interface is set in [Special Gothic](https://github.com/AlistairMcCready/Special-Gothic) by Alistair McCready.
 - **Libraries:** [React](https://react.dev), [Base UI](https://base-ui.com), [HarfBuzz](https://harfbuzz.github.io) for type and the [Brotli](https://github.com/google/brotli) decoder (MIT), and [Mediabunny](https://mediabunny.dev) for video files (MPL-2.0). Icons from [Phosphor](https://phosphoricons.com) (MIT).

@@ -1,4 +1,4 @@
-import type { Case, Voice } from '../doc/document.ts';
+import type { Case, PosterDoc, Voice } from '../doc/document.ts';
 import { axesOf, hasItalic, weightsOf } from '../state/fonts.ts';
 import type { FontFamily } from '../type/library.ts';
 import { useFonts } from './context.ts';
@@ -27,7 +27,13 @@ type Change = (label: string, change: Partial<Voice>, key: string) => void;
  * What the letters look like. The same controls set a whole voice and a single element. Resetting
  * one of them goes back to `usual`.
  */
-export function TypeControls(props: { style: Voice; usual: Voice; onChange: Change }) {
+export function TypeControls(props: {
+  style: Voice;
+  usual: Voice;
+  /** The poster with such a change, without making it. */
+  preview: (change: Partial<Voice>) => PosterDoc;
+  onChange: Change;
+}) {
   const { style, usual, onChange } = props;
   const { families } = useFonts();
   const family = families.get(style.font);
@@ -36,6 +42,7 @@ export function TypeControls(props: { style: Voice; usual: Voice; onChange: Chan
       <FontPicker
         label="Font"
         value={style.font}
+        withFont={(font) => props.preview({ font, axes: {} })}
         // Another font has other axes. The weight goes along as far as it can.
         onChange={(font) => font !== style.font && onChange('Font', { font, axes: {} }, 'font')}
       />

@@ -561,7 +561,7 @@ test.describe('working on a poster', () => {
     await expect(page.locator('.project-name')).toContainText('Reversed');
     await expect(page.getByText('Saved in this browser')).toBeVisible();
     await menu(page, 'Projects');
-    const entries = page.getByRole('dialog', { name: 'Projects' }).getByRole('listitem');
+    const entries = page.locator('.project-entry');
     await expect(entries).toHaveCount(2);
     await entries.filter({ hasText: 'First poster' }).locator('.project-open').click();
     await expect(page.locator('.project-name')).toContainText('First poster');
@@ -631,7 +631,7 @@ test.describe('working on a poster', () => {
     await expect(page.locator('.project-name')).toContainText('Night Ferry II (copy)');
     await expect(page.getByText('Saved in this browser')).toBeVisible();
     await menu(page, 'Projects');
-    const entries = page.getByRole('dialog', { name: 'Projects' }).getByRole('listitem');
+    const entries = page.locator('.project-entry');
     await expect(entries).toHaveCount(2);
     await expect(entries.filter({ hasText: 'The crossing' })).toHaveCount(1);
   });

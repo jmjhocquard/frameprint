@@ -8,9 +8,11 @@ import { isDemo } from '../../state/film.ts';
 import { canRead, fileOf } from '../../state/studio.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { studio, useDoc, useFilm, useStudio } from '../context.ts';
+import { isForTrying, openFilmOf } from '../demos.ts';
 import { AddByTime, editSelection, ModePicker, Span, useSamples } from '../FilmTools.tsx';
 import { NumberInput, Section, Toggle } from '../fields.tsx';
 import { chooseFile, importFilm, VIDEO_TYPES } from '../files.ts';
+import { TryFilms, VideoLink } from '../TryFilms.tsx';
 import { focusBeside } from '../ui.ts';
 
 const ACCURACY = {
@@ -19,6 +21,31 @@ const ACCURACY = {
   unverified: 'This browser does not say which frame it shows, so times can be off by a frame.',
 } as const;
 
+const connect = () =>
+  void chooseFile(VIDEO_TYPES).then((chosen) => chosen && studio.reconnect(chosen));
+
+/** The way to a film of your own, and films to try before that. */
+function Begin() {
+  const film = useFilm();
+  if (!isForTrying(film)) return null;
+  return (
+    <>
+      <Section title="Your film">
+        <Button className="button primary" onClick={() => void importFilm()}>
+          <Icon name="FilmStrip" size={16} /> Import film
+        </Button>
+        <p className="secondary">
+          MP4, MOV, WebM or MKV, of any length. It is read here, in this browser, and never
+          uploaded.
+        </p>
+      </Section>
+      <Section title="Or try one of these">
+        <TryFilms current={openFilmOf(film)?.id} />
+      </Section>
+    </>
+  );
+}
+
 /** Which film is open, and the way to another one. */
 function OpenFilm() {
   const film = useFilm();
@@ -26,26 +53,29 @@ function OpenFilm() {
   const isReadable = useStudio(canRead);
   const isBusy = useStudio((state) => state.job !== null);
   const { name, width, height, duration, rate, coding, accuracy, keepBars, crop } = film;
+  const known = openFilmOf(film);
   if (isDemo(film)) {
     return (
       <Section title="Low Light Ferry">
         <p className="secondary">
-          A short film drawn by Frameprint, to try things with. Yours is read here, in this browser,
-          and never uploaded.
+          The film that is open now: a short one, drawn by Frameprint to try things with.
         </p>
-        <Button className="button primary" onClick={() => void importFilm()}>
-          Import film
-        </Button>
-        <p className="secondary">MP4, MOV, WebM or MKV, of any length.</p>
       </Section>
     );
   }
   return (
-    <Section title={name ?? 'Film'}>
+    <Section title={known ? `${known.title}, ${known.year}` : (name ?? 'Film')}>
       <p className="secondary number">
         {width} × {height}, {formatTime(duration)}
         {rate > 0 && `, ${Number(rate.toFixed(2))} pictures per second`}, {coding}
       </p>
+      {known && (
+        <p className="secondary">
+          <a href={known.terms} target="_blank" rel="noreferrer">
+            {known.credit}
+          </a>
+        </p>
+      )}
       <p className="secondary">{ACCURACY[accuracy]}</p>
       {(crop || keepBars) && file && (
         <Toggle
@@ -57,24 +87,27 @@ function OpenFilm() {
       )}
       {!isReadable && (
         <p className="secondary">
-          The video itself is never stored. Choose it again to read more frames, or to export sharp
-          pictures.
+          {known ? (
+            <>
+              To read more frames, or to export sharp pictures, choose the video here.{' '}
+              <VideoLink film={known} />
+            </>
+          ) : (
+            'The video itself is never stored. Choose it again to read more frames, or to export sharp pictures.'
+          )}
         </p>
       )}
       <div className="row">
         {!isReadable && (
-          <Button
-            className="button primary"
-            onClick={() =>
-              void chooseFile(VIDEO_TYPES).then((chosen) => chosen && studio.reconnect(chosen))
-            }
-          >
-            Choose the video again
+          <Button className={known ? 'button' : 'button primary'} onClick={connect}>
+            {known ? 'Choose the video' : 'Choose the video again'}
           </Button>
         )}
-        <Button className="button" onClick={() => void importFilm()}>
-          Import another
-        </Button>
+        {!known && (
+          <Button className="button" onClick={() => void importFilm()}>
+            Import another
+          </Button>
+        )}
       </div>
     </Section>
   );
@@ -216,6 +249,7 @@ export function FilmPanel() {
   const samples = useSamples();
   return (
     <>
+      <Begin />
       <OpenFilm />
       <ChooseFrames samples={samples} />
       <LeaveOut samples={samples} />

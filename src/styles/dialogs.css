@@ -181,6 +181,13 @@
   font-weight: 650;
 }
 
+.dialog-part {
+  display: grid;
+  gap: 0.625rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--line);
+}
+
 .shortcuts section {
   display: grid;
   gap: 0.25rem;

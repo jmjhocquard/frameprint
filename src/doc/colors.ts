@@ -41,6 +41,18 @@ export function moveColor(colors: readonly ShownColor[], from: number, to: numbe
   return arrangeColors(next);
 }
 
+/** Takes a color out and keeps the others, which would otherwise be found anew for one place less. */
+export const removeColor = (colors: readonly ShownColor[], at: number) => ({
+  ...arrangeColors(colors.filter((_, i) => i !== at)),
+  size: Math.max(2, colors.length - 1),
+});
+
+/** Adds a color by hand at the end, and keeps the others. */
+export function addColor(colors: readonly ShownColor[], hex: string) {
+  const own: ShownColor = { at: colors.length, hex, raw: hex, isFixed: true };
+  return { ...arrangeColors([...colors, own]), size: colors.length + 1 };
+}
+
 /** Gives back to the film what only the order kept. Colors that were set by hand stay. */
 export const releaseOrder = ({ fixed, arranged }: Places): Places => ({
   fixed: arranged.length > 0 ? tidy(fixed.map((c, i) => (arranged.includes(i) ? null : c))) : fixed,

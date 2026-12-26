@@ -10,6 +10,7 @@ import { chooseFile, openFile, PROJECT_TYPES } from './files.ts';
 import { leaveFor } from './leave.ts';
 import { Modal } from './Modal.tsx';
 import { newProject } from './Toolbar.tsx';
+import { TryFilms } from './TryFilms.tsx';
 import { dialog } from './ui.ts';
 
 const dateText = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' });
@@ -150,6 +151,10 @@ export default function ProjectsDialog() {
           Open project file
         </Button>
       </div>
+      <section className="dialog-part">
+        <h3>Films to try</h3>
+        <TryFilms />
+      </section>
     </Modal>
   );
 }

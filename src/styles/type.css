@@ -60,8 +60,52 @@
   border-top: 1px solid var(--line);
 }
 
+.layer {
+  position: relative;
+}
+
 .layer .icon-button {
   min-width: 1.75rem;
+}
+
+/* What is as usual steps back, so that what is locked or hidden can be seen at a glance. */
+.layer .icon-button:not([data-on]) {
+  color: var(--muted);
+}
+
+.layer .layer-handle {
+  min-width: 1.5rem;
+  margin-left: -0.25rem;
+  cursor: grab;
+  touch-action: none;
+}
+
+.layer[data-moving] {
+  opacity: 0.5;
+}
+
+.layer[data-moving] .layer-handle {
+  cursor: grabbing;
+}
+
+/* Where the layer goes when it is let go. */
+.layer[data-gap]::after {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  left: 0;
+  height: 3px;
+  background: var(--pencil);
+  content: "";
+  pointer-events: none;
+}
+
+.layer[data-gap="before"]::after {
+  top: -2px;
+}
+
+.layer[data-gap="after"]::after {
+  bottom: -2px;
 }
 
 .layer-name {
@@ -87,10 +131,6 @@
 .layer[data-selected] {
   background: var(--raised);
   box-shadow: inset 3px 0 0 var(--pencil);
-}
-
-.layer[data-selected] .layer-name {
-  padding-left: 0.5rem;
 }
 
 .layer[data-faint] .layer-name {

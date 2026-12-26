@@ -109,8 +109,8 @@ kbd {
 .font-menu {
   display: flex;
   flex-direction: column;
-  width: 20rem;
-  max-height: min(28rem, var(--available-height));
+  width: 22rem;
+  max-height: min(34rem, var(--available-height));
   overflow: hidden;
 }
 
@@ -121,8 +121,8 @@ kbd {
 
 .font-sample {
   overflow: hidden;
-  font-size: 1.125rem;
-  line-height: 1.5;
+  font-size: 1.5rem;
+  line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -140,7 +140,14 @@ kbd {
 
 .font-words {
   display: grid;
+  flex: 1;
   min-width: 0;
+}
+
+.font-line {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
 }
 
 .font-empty:not(:empty) {

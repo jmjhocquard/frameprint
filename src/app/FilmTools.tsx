@@ -11,7 +11,7 @@ import { samplesOf } from '../state/film.ts';
 import { docOf, filmOf } from '../state/studio.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
-import { studio, useDoc, useFilm, usePoster, useStudio } from './context.ts';
+import { markedFrame, studio, useDoc, useFilm, usePoster, useStudio } from './context.ts';
 import { focusBeside, focusFilm } from './ui.ts';
 
 export const editSelection = (
@@ -172,6 +172,9 @@ export function AddByTime() {
   // Only one thing is read at a time. What has been typed waits in the field.
   const isBusy = useStudio((state) => state.job !== null || filmOf(state).expected !== null);
   const [text, setText] = useState('');
+  const marked = useStudio((state) => markedFrame(state)?.time);
+  /** Begins at the marked frame, since a time is found by looking for it. */
+  const start = marked === undefined ? '' : formatTime(marked);
   const time = parseTime(text);
   const isUsable = time !== null && time <= duration;
   const add = async (wanted: number) => {
@@ -193,10 +196,20 @@ export function AddByTime() {
         className="text-input number"
         aria-label="Time of a frame to add"
         autoComplete="off"
-        placeholder="0:00.0"
+        placeholder={start || '0:00.0'}
         title="Minutes and seconds, such as 1:15.5"
         aria-invalid={(text.trim() !== '' && !isUsable) || undefined}
         value={text}
+        onFocus={(event) => {
+          if (text !== '' || !start) return;
+          const input = event.target;
+          setText(start);
+          requestAnimationFrame(() => input.select());
+        }}
+        onBlur={({ currentTarget, relatedTarget }) => {
+          // Left as it was given, it follows the marked frame again.
+          if (text === start && !currentTarget.form?.contains(relatedTarget)) setText('');
+        }}
         onChange={(event) => setText(event.target.value)}
       />
       <Button

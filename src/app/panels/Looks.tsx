@@ -100,7 +100,7 @@ function useBase(): PosterDoc {
 /** Long enough that a pointer on its way to somewhere else tries nothing. */
 const REST = 220;
 
-/** How a look is tried on the poster, by resting on it. A finger cannot rest, so it applies it. */
+/** How a look is tried on the poster, by coming to rest on it. A finger cannot rest, so it applies it. */
 function useTrying(label: string, doc: PosterDoc) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const end = () => {
@@ -113,7 +113,9 @@ function useTrying(label: string, doc: PosterDoc) {
   };
   useEffect(() => () => clearTimeout(timer.current), []);
   return {
-    onPointerEnter: (event: PointerEvent) => event.pointerType === 'mouse' && begin(),
+    // A pointer that does not move has not come to the look: the look came to it, out of a menu.
+    onPointerMove: (event: PointerEvent) =>
+      event.pointerType === 'mouse' && trial.get()?.label !== label && begin(),
     onPointerLeave: end,
     onFocus: (event: FocusEvent) => event.currentTarget.matches(':focus-visible') && begin(),
     onBlur: end,

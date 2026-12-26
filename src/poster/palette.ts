@@ -195,6 +195,48 @@ export function filmPalette(frames: readonly Frame[], settings: PaletteSettings)
   return found.map((color, i) => ({ ...color, share: shares[i] as number }));
 }
 
+/** One moment of the film and how much of its picture a color of the palette covers, 0 to 1. */
+export interface Trace {
+  frame: Frame;
+  share: number;
+}
+
+/** Further apart than this, a color of the film is another one, even if no other is closer. */
+const ALIKE = 0.14;
+
+/**
+ * Where in the film each color of a palette comes from. Every part of every picture belongs to the
+ * color that it is closest to, as measured: the tone of the palette plays no part in it.
+ */
+export function tracesOf(
+  colors: readonly Pick<PaletteColor, 'raw'>[],
+  frames: readonly Frame[],
+): Trace[][] {
+  const homes = colors.map(({ raw }) => ({ lab: toLab(parseHex(raw) as Rgb) }));
+  const traces = colors.map(() => frames.map((frame) => ({ frame, share: 0 })));
+  if (homes.length === 0) return traces;
+  frames.forEach(({ palette }, i) => {
+    for (const { rgb, share } of palette) {
+      const lab = toLab(rgb);
+      const home = nearest(lab, homes);
+      if (labDistance(lab, (homes[home] as { lab: Lab }).lab) > ALIKE) continue;
+      (traces[home]?.[i] as Trace).share += share;
+    }
+  });
+  return traces;
+}
+
+/** The frames that show most of a color, the largest part first, and not twice the same moment. */
+export function clearest(trace: readonly Trace[], count: number): Frame[] {
+  const span = (trace.at(-1)?.frame.time ?? 0) - (trace[0]?.frame.time ?? 0);
+  const found: Frame[] = [];
+  for (const { frame, share } of trace.toSorted((a, b) => b.share - a.share)) {
+    if (share < 0.02 || found.length === count) break;
+    if (found.every(({ time }) => Math.abs(time - frame.time) >= span / 20)) found.push(frame);
+  }
+  return found;
+}
+
 /** Papers mixed from the film itself, so they change with it. */
 export const FILM_PAPERS = { 'film-light': [0.945, 0.018], 'film-dark': [0.25, 0.045] } as const;
 

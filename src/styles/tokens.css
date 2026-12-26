@@ -122,6 +122,11 @@ kbd {
   color: inherit;
 }
 
+a {
+  color: inherit;
+  text-underline-offset: 0.15em;
+}
+
 button,
 input {
   touch-action: manipulation;

@@ -448,7 +448,7 @@ export class Studio {
     const file = fileOf(this.state);
     if (this.state.job || film.expected !== null) return;
     if (!canRead(this.state)) {
-      this.notify('info', 'Choose the video again to read more of it.');
+      this.notify('info', 'More can only be read from the video. Choose it in the film panel.');
       return;
     }
     const controller = new AbortController();

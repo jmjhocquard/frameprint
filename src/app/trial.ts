@@ -1,6 +1,6 @@
 import type { PosterDoc } from '../doc/document.ts';
 import { createComposer, type Poster } from '../state/poster.ts';
-import { filmOf } from '../state/studio.ts';
+import { designOf, filmOf } from '../state/studio.ts';
 import { fonts, studio } from './context.ts';
 import { atom } from './ui.ts';
 
@@ -25,8 +25,15 @@ export async function tryDesign(label: string, doc: PosterDoc) {
   trial.set({ label, poster: compose(doc, film, book) });
 }
 
-// Whatever changes the project ends it, so that nobody edits a poster that they do not see.
-studio.subscribe(() => trial.get() && endTrial());
+// Whatever changes the poster ends it, so that nobody edits one that they do not see. That it has
+// been saved in the meantime, or that a frame is marked, changes nothing about it.
+let [shownDesign, shownFilm] = [designOf(studio.getState()), filmOf(studio.getState())];
+studio.subscribe(() => {
+  const [design, film] = [designOf(studio.getState()), filmOf(studio.getState())];
+  if (design === shownDesign && film === shownFilm) return;
+  [shownDesign, shownFilm] = [design, film];
+  if (trial.get()) endTrial();
+});
 
 /** What a look replaces, as it was before the last look, or else before the last change. */
 export function designBefore(): PosterDoc | null {

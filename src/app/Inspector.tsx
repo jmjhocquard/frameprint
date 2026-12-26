@@ -162,7 +162,8 @@ const TURNS: readonly Option<TextStyle['turn']>[] = [
 
 function TextSettings({ element }: { element: TextElement }) {
   const { id, source, style } = element;
-  const { type, edition } = useDoc();
+  const doc = useDoc();
+  const { type, edition } = doc;
   const poster = usePoster();
   const layer = poster?.scene.layers.find((l) => l.id === id);
   const full = styleOf(element, type, edition);
@@ -244,6 +245,7 @@ function TextSettings({ element }: { element: TextElement }) {
         <TypeControls
           style={full}
           usual={styleOf({ ...element, style: {} }, type, edition)}
+          preview={(next) => setStyle(id, next)(doc)}
           onChange={change}
         />
       </Section>

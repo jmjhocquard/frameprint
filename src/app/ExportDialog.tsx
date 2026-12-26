@@ -37,10 +37,12 @@ import {
   usePoster,
   useStudio,
 } from './context.ts';
+import { openFilmOf } from './demos.ts';
 import { NumberInput, Picker, Range, Section, Segments, TextInput, Toggle } from './fields.tsx';
 import { chooseFile, VIDEO_TYPES } from './files.ts';
 import { kept } from './kept.ts';
 import { Modal } from './Modal.tsx';
+import { VideoLink } from './TryFilms.tsx';
 import { drawThumb } from './thumbs.ts';
 import { atom, useAtom } from './ui.ts';
 
@@ -198,6 +200,7 @@ export default function ExportDialog() {
   const poster = usePoster();
   const chosen = useAtom(settings);
   const isReadable = useStudio(canRead);
+  const known = openFilmOf(useFilm());
   const isBusy = useStudio((state) => state.job !== null);
   const [work, setWork] = useState<Work>({ step: 'idle' });
   const running = useRef<AbortController | null>(null);
@@ -373,6 +376,12 @@ export default function ExportDialog() {
               <p className="secondary">
                 <Icon name="WarningCircle" size={14} /> Pictures will look soft at this size,
                 because the video is not connected.
+                {known && (
+                  <>
+                    {' '}
+                    <VideoLink film={known} />
+                  </>
+                )}
               </p>
               <Button
                 className="button"
@@ -380,7 +389,7 @@ export default function ExportDialog() {
                   void chooseFile(VIDEO_TYPES).then((file) => file && studio.reconnect(file))
                 }
               >
-                Choose the video again
+                {known ? 'Choose the video' : 'Choose the video again'}
               </Button>
             </div>
           )}

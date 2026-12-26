@@ -28,8 +28,8 @@ export const useAtom = <T>(source: Atom<T>): T =>
 /** In the order of the work: from the film to the finished sheet. */
 export type PanelId = 'film' | 'looks' | 'artwork' | 'color' | 'text' | 'sheet' | 'layers';
 
-/** The open panel, or `null` if the poster has all the room. */
-export const openPanel = atom<PanelId | null>('looks');
+/** The open panel, or `null` if the poster has all the room. A first visit begins with the film. */
+export const openPanel = atom<PanelId | null>('film');
 /** The two halves of the panel for text. */
 export const textPart = atom<'words' | 'type'>('words');
 /** The poster alone, without any tools. */

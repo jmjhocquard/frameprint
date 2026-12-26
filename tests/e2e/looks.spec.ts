@@ -9,6 +9,7 @@ import {
   outline,
   panel,
   projectName,
+  storedSetting,
   test,
 } from './support.ts';
 
@@ -21,6 +22,7 @@ test.describe('the library of looks', () => {
   test('finds a look by its name, its kind and its star', async ({ page, problems }) => {
     allow(problems, FOLLOWS_SCROLL);
     await open(page);
+    await panel(page, 'Looks');
     await page.getByLabel('Search looks').fill('rings');
     await expect(look(page, 'Growth Rings')).toBeVisible();
     await expect(look(page, 'Sediment')).toHaveCount(0);
@@ -43,9 +45,11 @@ test.describe('the library of looks', () => {
     await star.focus();
     await star.press('Enter');
     await expect(star).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => storedSetting(page, 'favorite-looks')).toEqual(['marquee']);
 
     await page.reload();
     await idle(page);
+    await panel(page, 'Looks');
     await choose('Favorites');
     await expect(look(page, 'Marquee')).toBeVisible();
     await expect(look(page, 'Sediment')).toHaveCount(0);
@@ -53,6 +57,7 @@ test.describe('the library of looks', () => {
 
   test('tries a look on the poster, and keeps it only after a click', async ({ page }) => {
     await open(page);
+    await panel(page, 'Looks');
     const before = await art(page);
     const undo = page.locator('.toolbar').getByRole('button', { name: /^Undo/ });
     await look(page, 'Growth Rings').hover();
@@ -77,6 +82,7 @@ test.describe('the library of looks', () => {
     page,
   }) => {
     await open(page);
+    await panel(page, 'Looks');
     const [before, title] = [await art(page), await outline(page, 'title')];
     const compare = page.getByRole('button', { name: 'Before', exact: true });
     await expect(compare).toBeDisabled();
@@ -86,6 +92,9 @@ test.describe('the library of looks', () => {
     const after = await art(page);
     expect(after).not.toBe(before);
     await compare.click();
+    await expect(page.locator('.trial-tag')).toHaveText('Before');
+    // That the project is saved meanwhile does not end it.
+    await expect(page.getByText('Saved in this browser')).toBeVisible();
     await expect(page.locator('.trial-tag')).toHaveText('Before');
     expect(await art(page)).toBe(before);
     expect(await outline(page, 'title')).toBe(title);
@@ -105,6 +114,7 @@ test.describe('the library of looks', () => {
   test('takes over only the parts of a look that were asked for', async ({ page, problems }) => {
     allow(problems, FOLLOWS_SCROLL);
     await open(page);
+    await panel(page, 'Looks');
     const [before, title] = [await art(page), await outline(page, 'title')];
     await page.getByRole('button', { name: 'Whole design' }).click();
     for (const part of ['Artwork', 'Colors', 'Layout']) {
@@ -121,6 +131,7 @@ test.describe('the library of looks', () => {
 
   test('offers the best pictures of the film for an artwork with one picture', async ({ page }) => {
     await open(page);
+    await panel(page, 'Looks');
     await chooseArtwork(page, 'Single frame');
     const pictures = page.getByRole('button', { name: /^Picture at \d/ });
     await expect(pictures).toHaveCount(6);

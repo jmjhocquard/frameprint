@@ -130,7 +130,8 @@ async function begin() {
     await restoreWorkspace();
     // The project opens without its imported fonts too, and says which ones are missing.
     await fonts.restoreLocal().catch(() => undefined);
-    await keeper.resume();
+    // The film is there already, so the work goes on with what is made of it.
+    if ((await keeper.resume()) && openPanel.get() === 'film') openPanel.set('looks');
   } catch {
     // Without a store the app starts as on a first visit.
   }

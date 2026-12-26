@@ -171,6 +171,25 @@ export async function setFrames(page: Page, count: number) {
   await expect(framesField(page)).toHaveValue(String(count));
 }
 
+/** What the browser keeps for a setting. A change shows at once, and is stored a moment later. */
+export const storedSetting = (page: Page, id: string): Promise<unknown> =>
+  page.evaluate(
+    (key) =>
+      new Promise((resolve, reject) => {
+        const opening = indexedDB.open('frameprint');
+        opening.onerror = () => reject(opening.error);
+        opening.onsuccess = () => {
+          const request = opening.result.transaction('settings').objectStore('settings').get(key);
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            opening.result.close();
+            resolve(request.result?.value);
+          };
+        };
+      }),
+    id,
+  );
+
 export const marked = (page: Page) => page.getByRole('slider', { name: 'Marked frame' });
 export const projectName = (page: Page) => page.locator('.project-name');
 export const titleField = (page: Page) => page.getByLabel('Title', { exact: true });

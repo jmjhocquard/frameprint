@@ -320,12 +320,17 @@ export class Keeper {
   /** The next visit begins with the demo. The project stays in the list. */
   forgetLast = (): Promise<void> => writeSetting(LAST, null);
 
-  /** Puts the content of a project file on screen, as a project of its own. */
-  async take({ name, doc, film }: ProjectContent, isForced = false): Promise<void> {
+  /**
+   * Puts the content of a project file on screen, as a project of its own. One that is `new` is kept
+   * only once it has been changed.
+   */
+  async take(
+    { name, doc, film }: ProjectContent,
+    isForced = false,
+    status: 'unsaved' | 'new' = 'unsaved',
+  ): Promise<void> {
     await this.leave(isForced);
-    const project: Project = {
-      ...{ id: crypto.randomUUID(), name, createdAt: Date.now(), status: 'unsaved' },
-    };
+    const project: Project = { id: crypto.randomUUID(), name, createdAt: Date.now(), status };
     this.studio.open(project, doc, film);
   }
 
