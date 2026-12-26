@@ -1,36 +1,50 @@
 # Performance
 
-Measured on 2026-12-25 with the production build of version 2.0.0, in a window of 1440 × 900 pixels, with Chromium and Firefox as they come with Playwright 1.66 (without a screen, on Linux under WSL2). The computer was busy with other work, so an idle one is faster, and the times vary by a third or more.
+Measured on 2026-12-26 with the production build of version 2.1.0, in a window of 1440 × 900 pixels, with Chromium and Firefox as they come with Playwright 1.66 (without a screen, on Linux under WSL2).
+
+**The computer was overloaded with other work, so these times are long, and they vary a lot.** The figures for Firefox were taken when it was busiest. An idle computer is faster.
 
 ## Reading a film
 
-From choosing the file until the poster is finished, 240 moments, median of three imports:
+From choosing the file until the poster is finished, 240 moments, in Chromium. The median of three imports, and the range:
 
-| Film                     | Size of the picture | Length  | Chromium | Firefox |
-| ------------------------ | ------------------- | ------- | -------- | ------- |
-| Big Buck Bunny           | 640 × 360           | 9:56    | 6.0 s    | 15.3 s  |
-| Tears of Steel           | 1280 × 534          | 12:14   | 10.7 s   | 11.1 s  |
-| Sintel, trailer          | 1920 × 1080         | 0:52    | 10.9 s   | 18.2 s  |
-| Caminandes: Gran Dillama | 1920 × 1080         | 2:26    | 12.4 s   | 17.7 s  |
-| Big Buck Bunny, 12 times | 640 × 360           | 1:59:17 | 5.5 s    | 5.6 s   |
+| Film                     | Size of the picture | Length  | Chromium              |
+| ------------------------ | ------------------- | ------- | --------------------- |
+| Big Buck Bunny           | 640 × 360           | 9:56    | 12.1 s (9.5 to 17.2)  |
+| Tears of Steel           | 1280 × 534          | 12:14   | 11.8 s (8.4 to 14.3)  |
+| Sintel, trailer          | 1920 × 1080         | 0:52    | 11.6 s (10.4 to 38.0) |
+| Big Buck Bunny, 12 times | 640 × 360           | 1:59:17 | 2.8 s                 |
 
-The last line is a single import. The length of a film hardly matters: where samples are more than four seconds apart, the nearest key frame may be used, which saves decoding everything before it. Short films in high resolution take the longest.
+The last line is a single import. The length of a film hardly matters: where samples are more than four seconds apart, the nearest key frame may be used, which saves decoding everything before it.
+
+In Firefox, the trailer of Sintel took 26 to 77 seconds, and Tears of Steel 35 to 166. That says more about the computer than about Firefox: version 2.0.0 took 32 to 66 and 25 to 167 seconds in the same hour. When the computer was less busy, 2.0.0 had read the same films in 18 and 11 seconds.
+
+### Compared with 2.0.0
+
+Both versions read films with the same code. Measured one after the other, sometimes one was faster and sometimes the other; for Tears of Steel in Firefox, it was mostly 2.0.0. Started at the same moment, both took 166 seconds for that film. The processor time of the whole browser, which depends less on other work, was alike as well: 38 to 62 seconds for the trailer of Sintel in 2.1 and 39 to 65 in 2.0.0, over all cores.
+
+During an import, the page of 2.1 spends about twice as long on layout in Chromium, half a second more in all, probably for the contact sheet that fills meanwhile.
+
+## Opening the app
+
+A first visit from the same computer, without the time of a network, until the app can be used: 3.6 seconds in Chromium and 2.4 in Firefox, the median of five. Version 2.0.0 took 7.0 and 2.8 seconds in turn with it.
 
 ## Designing
 
-A change of look takes 12 to 76 ms in Chromium and 16 to 87 ms in Firefox until the new poster is in the page. Nothing is decoded again.
+A change of look took 11 to 73 ms in Chromium and 27 to 206 ms in Firefox until the new poster was in the page. Nothing is decoded again.
 
 ## Saving
 
 The look Three Acts, with three photographs read again from Tears of Steel, on an A1 sheet:
 
-| File          | Pixels          | Chromium      | Firefox       |
-| ------------- | --------------- | ------------- | ------------- |
-| PNG, 300 dpi  | 7016 × 9933     | 8.4 s, 27 MB  | 6.5 s, 26 MB  |
-| PNG, 600 dpi  | 14,031 × 19,866 | 31.9 s, 74 MB | not measured  |
-| JPEG, 300 dpi | 7016 × 9933     | 1.5 s, 4.4 MB | 1.8 s, 6.4 MB |
-| PDF           | shapes          | 0.5 s, 0.5 MB | 0.6 s, 0.6 MB |
-| SVG           | shapes          | 0.4 s, 0.7 MB | 0.5 s, 0.9 MB |
+| File          | Pixels      | Chromium              | Firefox       |
+| ------------- | ----------- | --------------------- | ------------- |
+| PNG, 300 dpi  | 7016 × 9933 | 10.5 to 17.7 s, 29 MB | 14.6 s, 29 MB |
+| JPEG, 300 dpi | 7016 × 9933 | 1.1 to 2.5 s, 4.5 MB  | 1.7 s, 6.5 MB |
+| PDF           | shapes      | 0.2 s, 0.5 MB         | 0.7 s, 0.6 MB |
+| SVG           | shapes      | 0.2 s, 0.6 MB         | 0.5 s, 0.8 MB |
+
+Version 2.0.0 took 13.5 to 17.9 seconds for the PNG in Chromium, measured in turn. A PNG at 600 dpi, 14,031 × 19,866 pixels, was only measured with 2.0.0, which writes files with the same code: 32 seconds and 74 MB in Chromium.
 
 A JPEG at 600 dpi is larger than a browser's canvas, and the app says so. The PNG files were unpacked and their checksums compared; the PDF files were checked with qpdf.
 
