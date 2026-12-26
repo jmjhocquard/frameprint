@@ -79,7 +79,8 @@ export class SvgWriter {
   node(node: Node): string {
     const faint =
       'opacity' in node && node.opacity !== undefined && node.opacity < 1
-        ? ` opacity="${f(node.opacity)}"`
+        ? // Finer than other numbers: pictures that melt into each other add up many faint ones.
+          ` opacity="${n(node.opacity)}"`
         : '';
     switch (node.kind) {
       case 'rect':

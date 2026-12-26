@@ -11,6 +11,7 @@ import {
 } from '../../src/doc/edit.ts';
 import {
   applyParts,
+  FAMILIES,
   LOOKS,
   PAIRINGS,
   PARTS,
@@ -60,6 +61,12 @@ describe('curated looks', () => {
     expect(of(({ id }) => id)).toBe(LOOKS.length);
     expect(of(({ parts }) => parts.art?.composition)).toBe(LOOKS.length);
     expect(of(({ note }) => note)).toBe(LOOKS.length);
+  });
+  it('say what they are in one short line, and can be found by family', () => {
+    for (const { note, name } of LOOKS) expect(note.length, name).toBeLessThanOrEqual(45);
+    for (const family of FAMILIES) {
+      expect(LOOKS.filter((own) => own.family === family).length, family).toBeGreaterThan(1);
+    }
   });
   it('have pairings whose fonts are there', () => {
     expect(PAIRINGS).toHaveLength(19);

@@ -5,6 +5,7 @@ import { type Box, inset, type Node } from '../scene.ts';
 import { circle, even, rounded } from '../shapes.ts';
 import {
   AXIS,
+  acts,
   bands,
   bestIn,
   boxZones,
@@ -233,15 +234,6 @@ const hero: Composition = {
       ],
     };
   },
-};
-
-/** Equal parts of the samples. */
-const acts = (total: number, wanted: number) => {
-  const count = Math.min(total, wanted);
-  const cut = (i: number) => Math.floor((i * total) / count);
-  return Array.from({ length: count }, (_, i) => ({
-    ...{ from: cut(i), to: cut(i + 1), part: 1 / count },
-  }));
 };
 
 const triptych: Composition = {

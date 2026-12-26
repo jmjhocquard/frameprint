@@ -105,6 +105,8 @@ export interface Composition {
   bleeds: boolean;
   /** Whether each sample shows as one color, so that the choice of reading changes it. */
   usesMethod: boolean;
+  /** How the running time is told in the small print, if the artwork shows it as well. */
+  time?(film: { duration: number }): string;
   /** What the small print has to add about the colors, for some settings. */
   remark?(values: ParamValues | undefined): string | null;
   /** Whether it draws the title itself, so that the layout leaves it out. */
@@ -235,6 +237,15 @@ export function thin(total: number, count: number): number[] {
   const n = Math.max(1, Math.min(total, Math.round(count)));
   return Array.from({ length: n }, (_, i) => Math.floor(((i + 0.5) * total) / n));
 }
+
+/** Equal parts of the samples. */
+export const acts = (total: number, wanted: number): Passage[] => {
+  const count = Math.min(total, wanted);
+  const cut = (i: number) => Math.floor((i * total) / count);
+  return Array.from({ length: count }, (_, i) => ({
+    ...{ from: cut(i), to: cut(i + 1), part: 1 / count },
+  }));
+};
 
 /** Picks the column count with the fewest empty cells, then the cell shape nearest `aspect`. */
 export function gridColumns(area: Box, count: number, aspect: number): number {

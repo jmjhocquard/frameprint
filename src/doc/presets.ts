@@ -50,7 +50,7 @@ export interface PresetParts {
 export interface Preset {
   id: string;
   name: string;
-  /** One sentence for the curated ones. */
+  /** A few words for the curated ones. */
   note?: string;
   parts: PresetParts;
 }
@@ -261,9 +261,18 @@ export function usualVoice(type: PosterDoc['type'], role: 'display' | 'text'): V
 /* Curated looks */
 
 type Styles = NonNullable<PresetParts['type']>['styles'];
+/** What a look is made of first of all, so that a library can be searched by it. */
+export const FAMILIES = ['Color', 'Pictures', 'Pattern', 'Type'] as const;
+export type Family = (typeof FAMILIES)[number];
+export interface Look extends Preset {
+  note: string;
+  family: Family;
+}
+
 interface LookSource {
   id: string;
   name: string;
+  family: Family;
   note: string;
   art: [composition: string, params?: Record<string, Param>, method?: Art['method']];
   paper: string;
@@ -277,10 +286,11 @@ const PLAIN_LAYOUT: Omit<Layout, 'scheme'> = {
   ...{ margin: 0.05, gap: 0.04, artShare: 0.8, fullBleed: true, labels: true, facts: 'short' },
 };
 
-const look = ({ id, name, note, layout: [scheme, change], ...source }: LookSource): Preset => {
+const look = ({ layout: [scheme, change], ...source }: LookSource): Look => {
+  const { id, name, note, family } = source;
   const [composition, params = {}, method = 'vivid'] = source.art;
   return {
-    ...{ id, name, note },
+    ...{ id, name, note, family },
     parts: {
       edition: EDITION,
       art: { composition, method, params },
@@ -292,85 +302,122 @@ const look = ({ id, name, note, layout: [scheme, change], ...source }: LookSourc
 };
 
 /** Complete designs. Each one has its own idea of what the film is about. */
-export const LOOKS: readonly Preset[] = [
+export const LOOKS: readonly Look[] = [
   look({
-    ...{ id: 'sediment', name: 'Sediment', art: ['strata'], paper: '#f4f3ee', pairing: 'house' },
-    note: 'The film settles into layers of its own colors.',
-    layout: ['foot'],
+    ...{ id: 'sediment', name: 'Sediment', family: 'Color', pairing: 'house' },
+    note: 'The film settles into layers of its colors',
+    ...{ art: ['strata'], paper: '#f4f3ee', layout: ['foot'] },
   }),
   look({
-    ...{ id: 'midnight-screening', name: 'Midnight Screening', pairing: 'night-edition' },
-    note: 'Every moment a stripe, edge to edge, over near black.',
-    ...{ art: ['barcode', { weight: 'change' }], paper: 'film-dark', layout: ['headline'] },
+    ...{ id: 'double-exposure', name: 'Double Exposure', family: 'Pictures', pairing: 'nerve' },
+    note: 'Three moments melted into one picture',
+    ...{ art: ['dissolve'], paper: '#0f0f10', layout: ['headline'] },
   }),
   look({
-    ...{ id: 'cutting-room', name: 'Cutting Room', pairing: 'repertory', paper: '#1b1b1c' },
-    note: 'The contact sheet from the editor’s wall, times and all.',
-    ...{ art: ['contact', { times: true }], layout: ['foot', { artShare: 0.84 }] },
+    ...{ id: 'midnight-screening', name: 'Midnight Screening', family: 'Color' },
+    note: 'Every moment a stripe, over near black',
+    ...{ art: ['barcode', { weight: 'change' }], paper: 'film-dark' },
+    ...{ pairing: 'night-edition', layout: ['headline'] },
   }),
   look({
-    ...{ id: 'front-row', name: 'Front Row', pairing: 'one-sheet', paper: '#f4f3ee' },
-    note: 'One frame, as large as it goes, with a tall title.',
-    ...{ art: ['hero', { strip: 0.08 }], layout: ['headline', { gap: 0.03 }] },
+    ...{ id: 'nautilus', name: 'Nautilus', family: 'Pattern', pairing: 'house' },
+    note: 'A shell that grows with the film',
+    ...{ art: ['coil'], paper: '#f4f2ec', layout: ['spine'] },
   }),
   look({
-    ...{ id: 'marquee', name: 'Marquee', pairing: 'left-bank', paper: 'film-dark' },
-    note: 'The title is the window. Behind it runs the film.',
-    ...{ art: ['lettering', { fill: 'colors' }], layout: ['foot', { artShare: 0.9 }] },
+    ...{ id: 'front-row', name: 'Front Row', family: 'Pictures', pairing: 'one-sheet' },
+    note: 'One frame, large, under a tall title',
+    ...{ art: ['hero', { strip: 0.08 }], paper: '#f4f3ee', layout: ['headline', { gap: 0.03 }] },
   }),
   look({
-    ...{ id: 'premiere', name: 'Premiere', pairing: 'grand-affair', paper: 'film-light' },
-    note: 'One strong color, one small picture, a lot of air.',
-    ...{ art: ['field', { shape: 'disc', size: 0.5 }], layout: ['centered'] },
+    ...{ id: 'swiss-diagonal', name: 'Swiss Diagonal', family: 'Pattern', pairing: 'house' },
+    note: 'Scenes as bars across the sheet',
+    ...{ art: ['slant'], paper: '#ffffff', layout: ['foot'] },
   }),
   look({
-    ...{ id: 'growth', name: 'Growth Rings', pairing: 'candlelight', paper: '#f4f3ee' },
-    note: 'From the first frame at the core to the last at the rim.',
-    ...{ art: ['rings', { core: 0.04 }], layout: ['centered', { artShare: 0.74 }] },
+    ...{ id: 'marquee', name: 'Marquee', family: 'Type', pairing: 'left-bank' },
+    note: 'The title is a window onto the film',
+    ...{ art: ['lettering', { fill: 'colors' }], paper: 'film-dark' },
+    layout: ['foot', { artShare: 0.9 }],
   }),
   look({
-    ...{ id: 'observatory', name: 'Observatory', pairing: 'orbit', paper: '#0f1216' },
-    note: 'Scenes as bodies, large if they are long, lit where their light was.',
-    ...{ art: ['planets', { scenes: 14 }], layout: ['foot', { artShare: 0.82 }] },
+    ...{ id: 'long-exposure', name: 'Long Exposure', family: 'Color', pairing: 'photo-finish' },
+    note: 'From the darkest to the lightest tone',
+    ...{ art: ['exposure'], paper: '#101113', layout: ['headline'] },
   }),
   look({
-    ...{ id: 'departures', name: 'Departures', pairing: 'last-train', paper: '#1b1b1c' },
-    note: 'A timetable of the film: when each scene leaves, in its colors.',
-    ...{ art: ['timecodes', { scenes: 10 }], layout: ['side'] },
+    ...{ id: 'cutting-room', name: 'Cutting Room', family: 'Pictures', pairing: 'repertory' },
+    note: 'The editor’s contact sheet, times and all',
+    ...{ art: ['contact', { times: true }], paper: '#1b1b1c' },
+    layout: ['foot', { artShare: 0.84 }],
   }),
   look({
-    ...{ id: 'swiss', name: 'Grid System', pairing: 'house', paper: '#ffffff' },
-    note: 'Pictures and colors on a strict grid, with room to breathe.',
-    ...{ art: ['modules', { columns: 4, empty: 0.2, layout: 7 }], layout: ['side'] },
+    ...{ id: 'premiere', name: 'Premiere', family: 'Pictures', pairing: 'grand-affair' },
+    note: 'One color, one small picture, a lot of air',
+    ...{ art: ['field', { shape: 'disc', size: 0.5 }], paper: 'film-light', layout: ['centered'] },
   }),
   look({
-    ...{ id: 'weatherman', name: 'Pressure Map', pairing: 'cold-boot', paper: '#f4f3ee' },
-    note: 'Light drawn like weather, with its highs and lows.',
-    ...{ art: ['contours', { style: 'line', levels: 14 }], layout: ['corner'] },
+    ...{ id: 'growth', name: 'Growth Rings', family: 'Pattern', pairing: 'candlelight' },
+    note: 'The first frame at the core, the last outside',
+    ...{ art: ['rings', { core: 0.04 }], paper: '#f4f3ee' },
+    layout: ['centered', { artShare: 0.74 }],
   }),
   look({
-    ...{ id: 'arcade', name: 'Arcade', pairing: 'picture-palace', paper: 'film-light' },
-    note: 'A gate for every scene, like the front of an old cinema.',
-    ...{ art: ['arches', { rows: 2, scenes: 7 }], layout: ['foot'] },
+    ...{ id: 'homage', name: 'Homage', family: 'Color', pairing: 'odd-sunday' },
+    note: 'Every moment as nested squares of color',
+    ...{ art: ['squares'], paper: '#efe9dc', layout: ['foot'] },
   }),
   look({
-    ...{ id: 'loom', name: 'Loom', pairing: 'hothouse', paper: '#efe9dc' },
-    note: 'The film crossed with itself, thread by thread.',
-    ...{ art: ['weave', { threads: 28, pattern: 'twill' }], layout: ['spine'] },
+    ...{ id: 'blinds', name: 'Blinds', family: 'Pictures', pairing: 'nerve' },
+    note: 'The film seen through its slats',
+    ...{ art: ['slivers'], paper: '#f4f2ec', layout: ['foot'] },
   }),
   look({
-    ...{ id: 'three-acts', name: 'Three Acts', pairing: 'old-woods', paper: 'film-dark' },
-    note: 'Beginning, middle and end, one picture each.',
-    ...{ art: ['triptych', { count: 3, gap: 0.01 }], layout: ['foot', { artShare: 0.86 }] },
+    ...{ id: 'departures', name: 'Departures', family: 'Type', pairing: 'last-train' },
+    note: 'A timetable of when each scene leaves',
+    ...{ art: ['timecodes', { scenes: 10 }], paper: '#1b1b1c', layout: ['side'] },
   }),
   look({
-    ...{ id: 'hill-country', name: 'Hill Country', pairing: 'dust', paper: '#1b1b1c' },
-    note: 'The light of each frame as a ridge, the last ones nearest.',
-    ...{ art: ['ridges', { lines: 44, height: 5 }], layout: ['foot'] },
+    ...{ id: 'swiss', name: 'Grid System', family: 'Pictures', pairing: 'house' },
+    note: 'Pictures and colors on a strict grid',
+    ...{ art: ['modules', { columns: 4, empty: 0.2, layout: 7 }], paper: '#ffffff' },
+    layout: ['side'],
   }),
   look({
-    ...{ id: 'lab-report', name: 'Lab Report', pairing: 'fever', paper: '#ffffff' },
-    note: 'The palette as chips with their values, over the film they came from.',
-    ...{ art: ['palette', { size: 'share' }], layout: ['foot'] },
+    ...{ id: 'observatory', name: 'Observatory', family: 'Pattern', pairing: 'orbit' },
+    note: 'Scenes as bodies, lit where their light was',
+    ...{ art: ['planets', { scenes: 14 }], paper: '#0f1216', layout: ['foot', { artShare: 0.82 }] },
+  }),
+  look({
+    ...{ id: 'weatherman', name: 'Pressure Map', family: 'Pattern', pairing: 'repertory' },
+    note: 'Light drawn like weather, highs and lows',
+    ...{ art: ['contours', { style: 'fill', levels: 9 }], paper: '#f4f3ee', layout: ['corner'] },
+  }),
+  look({
+    ...{ id: 'arcade', name: 'Arcade', family: 'Pattern', pairing: 'picture-palace' },
+    note: 'A gate for every scene of the film',
+    ...{ art: ['arches', { rows: 2, scenes: 7 }], paper: 'film-light', layout: ['foot'] },
+  }),
+  look({
+    ...{ id: 'loom', name: 'Loom', family: 'Pattern', pairing: 'hothouse' },
+    note: 'The film crossed with itself',
+    ...{ art: ['weave', { threads: 18, pattern: 'twill', gap: 0.08 }], paper: '#efe9dc' },
+    layout: ['spine'],
+  }),
+  look({
+    ...{ id: 'three-acts', name: 'Three Acts', family: 'Pictures', pairing: 'old-woods' },
+    note: 'Beginning, middle and end',
+    ...{ art: ['triptych', { count: 3, gap: 0.01 }], paper: 'film-dark' },
+    layout: ['foot', { artShare: 0.8 }],
+  }),
+  look({
+    ...{ id: 'hill-country', name: 'Hill Country', family: 'Pattern', pairing: 'dust' },
+    note: 'The light of each frame as a ridge',
+    ...{ art: ['ridges', { lines: 44, height: 5 }], paper: '#1b1b1c', layout: ['foot'] },
+  }),
+  look({
+    ...{ id: 'lab-report', name: 'Lab Report', family: 'Color', pairing: 'orbit' },
+    note: 'The palette as chips, with their values',
+    ...{ art: ['palette', { size: 'share' }], paper: '#ffffff', layout: ['foot'] },
   }),
 ];

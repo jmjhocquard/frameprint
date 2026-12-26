@@ -102,10 +102,10 @@ const METHOD_FACTS = {
 /** The measured lines. They have to stay true for every composition and selection. */
 function factsOf(doc: PosterDoc, film: Film): string {
   const { samples, duration, isSynthetic } = film;
-  const time = `Running time ${clock(duration)}`;
+  const composition = compositionOf(doc.art.composition);
+  const time = `Running time ${composition.time?.(film) ?? clock(duration)}`;
   const synthetic = isSynthetic ? ['Synthetic demo'] : [];
   if (doc.layout.facts === 'short') return [time, ...synthetic].join('\n');
-  const composition = compositionOf(doc.art.composition);
   const count = `${samples.length} ${samples.length === 1 ? 'sample' : 'samples'}`;
   const how = {
     even: 'evenly spaced',
@@ -221,7 +221,7 @@ export function compose(doc: PosterDoc, film: Film, book: TypeBook): Composed {
   const smallest = edition === 1 ? 0 : Math.min(LEAST_POINTS * perPoint, short * 0.02);
 
   const stack = (items: readonly Item[], w: number, h: number, scale = 1): Stack => {
-    const build = (by: number) => {
+    const build = (by: number, w: number) => {
       let height = 0;
       let last = 0;
       const rows = items.flatMap(({ id }) => {
@@ -239,18 +239,25 @@ export function compose(doc: PosterDoc, film: Film, book: TypeBook): Composed {
         last = block.size;
         return [{ id, block, top }];
       });
-      return { rows, height };
+      return { rows, height, width: Math.max(0, ...rows.map(({ block }) => block.width)) };
     };
     let by = 1;
-    let built = build(by);
+    let built = build(by, w);
+    if (edition > 1 && w > 0) {
+      // A little smaller is better than a name on two lines. Long texts are broken all the same.
+      const fits = w / build(1, Number.POSITIVE_INFINITY).width;
+      if (fits < 1 && fits > 0.7) {
+        by = fits * 0.998;
+        built = build(by, w);
+      }
+    }
     while (built.height > h && by > 0.45) {
       by *= 0.93;
-      built = build(by);
+      built = build(by, w);
     }
-    const { rows, height } = built;
+    const { rows, height, width } = built;
     return {
-      height,
-      width: Math.max(0, ...rows.map(({ block }) => block.width)),
+      ...{ height, width },
       place: (column, top) =>
         rows.map(({ id, block, top: y }): Placed => {
           const { align } = (byId.get(id) as TextElement).style;

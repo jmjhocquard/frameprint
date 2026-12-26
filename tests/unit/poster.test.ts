@@ -356,6 +356,117 @@ describe('artwork that can be read', () => {
   });
 });
 
+describe('the artworks of the second edition', () => {
+  const drawn = (id: string, params: Record<string, number | string>, over = film(48)) => {
+    const base = doc({ format: { ...FORMATS.portrait, bleed: 0 } }, id);
+    return compose({ ...base, art: { ...base.art, params: { [id]: params } } }, over, book);
+  };
+  const images = (nodes: readonly Node[]) =>
+    flat(nodes).flatMap((node) => (node.kind === 'image' ? [node] : []));
+
+  it.each([2, 3, 5])('melts %s pictures into each other without a seam', (count) => {
+    for (const axis of ['x', 'y']) {
+      const { box, nodes } = artOf(drawn('dissolve', { count, axis, overlap: 0.5 }));
+      const all = images(nodes);
+      const byPicture = new Map(
+        all.map(({ href }) => [href, all.filter((piece) => piece.href === href)] as const),
+      );
+      expect(byPicture.size).toBe(count);
+      const [start, length] = axis === 'y' ? (['y', 'h'] as const) : (['x', 'w'] as const);
+      let end = box[start];
+      for (const pieces of byPicture.values()) {
+        // Every piece ends where its picture ends, and the last one hides what is below.
+        const ends = pieces.map((piece) => piece[start] + piece[length]);
+        for (const own of ends) expect(own).toBeCloseTo(ends[0] as number, 3);
+        expect(pieces.at(-1)?.opacity ?? 1).toBe(1);
+        expect(Math.min(...pieces.map((piece) => piece[start]))).toBeLessThanOrEqual(end + 0.01);
+        // Where a piece is cut, its picture is cut by as much, so nothing is squeezed.
+        for (const { crop, ...piece } of pieces) {
+          const scale = piece[length] / crop[length];
+          const first = pieces[0] as (typeof pieces)[number];
+          expect(scale).toBeCloseTo(first[length] / first.crop[length], 2);
+          expect(piece[start] - crop[start] * scale).toBeCloseTo(
+            first[start] - first.crop[start] * scale,
+            2,
+          );
+        }
+        // Less and less of the picture before shines through, down to nothing.
+        let through = 1;
+        for (const { opacity = 1 } of pieces) {
+          expect(opacity).toBeGreaterThan(0);
+          through *= 1 - opacity;
+        }
+        expect(through).toBe(0);
+        end = ends[0] as number;
+      }
+      expect(end).toBeCloseTo(box[start] + box[length], 1);
+    }
+  });
+
+  it('offers other pictures for Dissolve', () => {
+    const times = (other: number) => [
+      ...new Set(images(artOf(drawn('dissolve', { other })).nodes).map(({ time }) => time)),
+    ];
+    expect(new Set([1, 2, 3].map((other) => String(times(other)))).size).toBe(3);
+    expect(times(6)).toHaveLength(3);
+  });
+
+  it.each([
+    [7 * 60, '7 minutes', 1],
+    [52, '52 seconds', 2],
+    [59.6, '1 minute', 1],
+    [96 * 60 + 20, '96 minutes', 2],
+    [142 * 60, '142 minutes', 3],
+    [0.4, '1 second', 1],
+  ])('shows %s seconds of film as %s', (duration, time, count) => {
+    for (const format of Object.values(FORMATS)) {
+      const base = doc({ format: { ...format, bleed: 0 } }, 'numeral');
+      const scene = compose(base, { ...film(48), duration }, book);
+      const { box, nodes } = artOf(scene);
+      const figures = nodes.flatMap((node) => (node.kind === 'clip' ? [bounds(node.d)] : []));
+      expect(figures).toHaveLength(count);
+      figures.forEach((own, i) => {
+        expect(own.left).toBeGreaterThanOrEqual(box.x);
+        expect(own.right).toBeLessThanOrEqual(box.x + box.w);
+        expect(own.top).toBeGreaterThanOrEqual(box.y);
+        expect(own.bottom).toBeLessThanOrEqual(box.y + box.h);
+        const next = figures[i + 1];
+        if (next) expect(next.left >= own.right || next.top >= own.bottom).toBe(true);
+      });
+      const facts = base.elements.find(({ id }) => id === 'facts') as TextElement;
+      const said = textOf(facts, base, { ...film(48), duration });
+      expect(said).toBe(`Running time ${time}`);
+    }
+  });
+
+  it('gives bars with pictures in Slant room for them', () => {
+    const scene = drawn('slant', { bars: 24, photos: 0.15 }, film(72));
+    const clips = flat(artOf(scene).nodes)
+      .filter((node) => node.kind === 'clip')
+      .slice(1);
+    expect(clips.length).toBeGreaterThan(1);
+    for (const { d } of clips) {
+      const [a, b, c] = [...d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) =>
+        m.slice(1).map(Number),
+      );
+      const across = Math.hypot((c?.[0] ?? 0) - (b?.[0] ?? 0), (c?.[1] ?? 0) - (b?.[1] ?? 0));
+      expect(a).toHaveLength(2);
+      expect(across).toBeGreaterThan(Math.min(scene.width, scene.height) * 0.14);
+    }
+  });
+
+  it('finds the chambers of Coil under the pointer', () => {
+    const scene = drawn('coil', { chambers: 20 }, film(60));
+    const { box } = artOf(scene);
+    let hits = 0;
+    for (let i = 0; i < 200; i++) {
+      const [u, v] = [(i * 0.618) % 1, (i * 0.7548) % 1];
+      if (zoneAt(scene, box.x + u * box.w, box.y + v * box.h)) hits++;
+    }
+    expect(hits).toBeGreaterThan(170);
+  });
+});
+
 describe('compose', () => {
   it('is repeatable', () => {
     const input = [doc({}, 'modules'), film(40)] as const;
