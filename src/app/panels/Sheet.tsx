@@ -16,6 +16,7 @@ import {
   type Unit,
 } from '../../doc/format.ts';
 import { compositionOf } from '../../poster/compositions/index.ts';
+import { bleedsOf } from '../../poster/compositions/kit.ts';
 import { SCHEMES, type Scheme, schemeOf } from '../../poster/schemes.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { IconButton } from '../../ui/IconButton.tsx';
@@ -41,7 +42,8 @@ function SchemeOption({ scheme, base }: { scheme: Scheme; base: PosterDoc }) {
 function LayoutSection() {
   const doc = useDoc();
   const { layout, elements } = doc;
-  const { bleeds, label } = compositionOf(doc.art.composition);
+  const chosen = compositionOf(doc.art.composition);
+  const bleeds = bleedsOf(chosen, doc.art.params[chosen.id], doc.edition);
   const { artShares, usesGap, edges } = schemeOf(layout.scheme);
   const [least, most] = artShares ?? [0.3, 0.95];
   const within = (share: number) => Math.min(most, Math.max(least, share));
@@ -104,7 +106,7 @@ function LayoutSection() {
         />
         <Toggle
           label="Run to the edges"
-          note={edges ?? (bleeds ? undefined : `${label} always keeps its margin.`)}
+          note={edges ?? (bleeds ? undefined : `${chosen.label} always keeps its margin.`)}
           disabled={edges !== undefined || !bleeds}
           value={edges === undefined && bleeds && layout.fullBleed}
           onChange={(fullBleed) => change('Run to the edges', { fullBleed })}
@@ -114,6 +116,12 @@ function LayoutSection() {
           note="Such as Director and Year, before the details"
           value={layout.labels}
           onChange={(labels) => change('Labels', { labels })}
+        />
+        <Toggle
+          label="Say how it was made"
+          note="In the small print, beside the running time"
+          value={layout.facts === 'full'}
+          onChange={(full) => change('Small print', { facts: full ? 'full' : 'short' })}
         />
       </Section>
     </>

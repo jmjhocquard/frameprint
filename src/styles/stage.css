@@ -242,9 +242,12 @@
   width: max-content;
   max-width: calc(100% - 1rem);
   transform: translateX(-50%);
+  /* What shows between two messages can still be used. */
+  pointer-events: none;
 }
 
 .message {
+  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 0.625rem;

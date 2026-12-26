@@ -41,18 +41,22 @@ test('keeps a title typed during an import when the count changes', async ({ pag
   await titleField(page).fill('My Own Title');
   await setFrames(page, 24);
   await expectReading(page, 'six-colors.webm');
+  await panel(page, 'Words');
   await expect(titleField(page)).toHaveValue('My Own Title');
   await cancel(page).click();
   // The poster on screen is the demo again, with the title and the count it had.
   await expect(titleField(page)).toHaveValue('Low Light Ferry');
+  await panel(page, 'Film');
   await expect(framesField(page)).toHaveValue('72');
 
+  await panel(page, 'Words');
   await importFile(page, 'six-colors.webm');
   await expect(titleField(page)).toHaveValue('Six Colors');
   await titleField(page).fill('My Own Title');
   await setFrames(page, 36);
   await expectImported(page, 'six-colors.webm');
   await expect(page.locator(CELLS)).toHaveCount(36);
+  await panel(page, 'Words');
   await expect(titleField(page)).toHaveValue('My Own Title');
 });
 
@@ -220,6 +224,7 @@ test('keeps a change of the black bars when the count changes meanwhile', async 
   await slowSeeks(page, 20);
   await openBarcode(page);
   await importFilm(page, 'letterboxed.mp4');
+  await panel(page, 'Film');
   const bars = page.getByRole('switch', { name: 'Black bars are part of the picture' });
   await bars.click();
   await expectReading(page, 'letterboxed.mp4');
@@ -246,6 +251,7 @@ test('closing a video that is still opening leaves nothing to undo', async ({ pa
 
 test('undoes a count that was changed with several keys in one step', async ({ page }) => {
   await openBarcode(page);
+  await panel(page, 'Film');
   await framesField(page).focus();
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp');
   await expect(page.locator(CELLS)).toHaveCount(75);
@@ -253,6 +259,7 @@ test('undoes a count that was changed with several keys in one step', async ({ p
   await expect(framesField(page)).toHaveValue('72');
   await expect(page.locator(CELLS)).toHaveCount(72);
   // Nothing else was undone with it, and the next ones go on from there.
+  await panel(page, 'Artwork');
   await expect(page.getByRole('radio', { name: 'Barcode', exact: true })).toBeChecked();
   await page.getByRole('button', { name: 'Undo color of a frame' }).click();
   await page.getByRole('button', { name: 'Undo artwork' }).click();
@@ -328,7 +335,7 @@ test('says that a file has changed when it is needed again', async ({
   await page.getByTestId('file-input').setInputFiles(path);
   await expectImported(page, 'moving.mp4');
   await writeFile(path, 'something else');
-  await page.getByRole('button', { name: 'Read closer here' }).click();
+  await page.getByRole('button', { name: 'Read more frames around it' }).click();
   await expect(page.getByRole('alert')).toHaveText(
     "This file can't be read. It may have changed or moved. Import it again.",
   );

@@ -162,10 +162,10 @@ const TURNS: readonly Option<TextStyle['turn']>[] = [
 
 function TextSettings({ element }: { element: TextElement }) {
   const { id, source, style } = element;
-  const { type } = useDoc();
+  const { type, edition } = useDoc();
   const poster = usePoster();
   const layer = poster?.scene.layers.find((l) => l.id === id);
-  const full = styleOf(element, type);
+  const full = styleOf(element, type, edition);
   const change = (label: string, next: Partial<TextStyle>, key?: string) =>
     studio.edit(label, setStyle(id, next), key ? `${id}-${key}` : null);
   const hasOwn = Object.keys(style).length > 0;
@@ -243,7 +243,7 @@ function TextSettings({ element }: { element: TextElement }) {
       <Section title="Letters" isFolded>
         <TypeControls
           style={full}
-          usual={styleOf({ ...element, style: {} }, type)}
+          usual={styleOf({ ...element, style: {} }, type, edition)}
           onChange={change}
         />
       </Section>
@@ -392,7 +392,7 @@ function PlaceSection({ elements }: { elements: readonly Element[] }) {
         )
       }
     >
-      <fieldset className="button-row" disabled={placed.length === 0}>
+      <fieldset className="edges" disabled={placed.length === 0}>
         <legend className="visually-hidden">
           {placed.length > 1 ? 'Line up with each other' : 'Line up with the sheet'}
         </legend>

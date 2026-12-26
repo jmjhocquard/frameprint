@@ -8,6 +8,7 @@ import {
   FOLLOWS_SCROLL,
   idle,
   importFilm,
+  keepAllMoments,
   marked,
   open,
   openBarcode,
@@ -27,6 +28,7 @@ test.describe('from film to print', () => {
     test.slow();
     await openBarcode(page);
     await importFilm(page, 'six-colors.mp4');
+    await panel(page, 'Film');
     const mode = page.getByRole('combobox', { name: 'How frames are chosen' });
     const choose = async (name: string) => {
       await mode.click();
@@ -73,6 +75,7 @@ test.describe('from film to print', () => {
 
   test('makes a palette as large as wanted, and saves it', async ({ page }) => {
     await open(page);
+    await keepAllMoments(page);
     await importFilm(page, 'six-colors.webm');
     await panel(page, 'Color');
     const colors = page.getByRole('button', { name: /^Color \d+, #/ });

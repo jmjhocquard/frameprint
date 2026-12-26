@@ -95,14 +95,16 @@ const SHOW_EVERY = 120;
 
 /** What a new film changes in a poster: everything that spoke of the old one. */
 export function adoptFilm(doc: PosterDoc, title: string, scale: number): PosterDoc {
-  const { mode, count, skipDark, skipFlat, skipRepeats } = doc.selection;
+  const { mode, count, least } = doc.selection;
+  const { skipDark, skipFlat, skipRepeats, skipCredits } = doc.selection;
   return {
     ...doc,
     fields: { ...emptyFields(), title },
     selection: {
       ...DEFAULT_SELECTION,
       // Moments picked by hand were those of the old film.
-      ...{ mode: mode === 'manual' ? 'even' : mode, count, skipDark, skipFlat, skipRepeats },
+      ...{ mode: mode === 'manual' ? 'even' : mode, count, least },
+      ...{ skipDark, skipFlat, skipRepeats, skipCredits },
     },
     palette: patch(doc.palette, { fixed: [] }),
     elements: doc.elements.map((e) => (e.kind === 'picture' ? { ...e, time: e.time * scale } : e)),

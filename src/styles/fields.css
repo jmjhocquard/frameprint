@@ -298,3 +298,13 @@ textarea.text-input {
   opacity: 0.45;
   cursor: default;
 }
+
+/* Six ways to align, always in one row. */
+.edges {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.edges .icon-button {
+  min-width: 0;
+}

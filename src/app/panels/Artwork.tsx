@@ -9,6 +9,7 @@ import { COMPOSITIONS, compositionOf } from '../../poster/compositions/index.ts'
 import {
   type Composition,
   type Control,
+  controlsOf,
   type Group,
   isCounted,
   MOMENT,
@@ -105,7 +106,9 @@ export function ArtworkPanel() {
   const { art, palette, paper, selection, type, fields, layout } = doc;
   const chosen = compositionOf(art.composition);
   const values = art.params[chosen.id];
-  const isChanged = chosen.controls.some((control) => paramOf(control, values) !== control.value);
+  // What is usual depends on the version in which the poster was begun.
+  const controls = controlsOf(chosen, doc.edition);
+  const isChanged = controls.some((control) => paramOf(control, values) !== control.value);
   // Only what the small pictures show. Moving a text does not draw them again.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   const base = useMemo(
@@ -131,7 +134,7 @@ export function ArtworkPanel() {
         }
       >
         <p className="secondary">{chosen.note}</p>
-        {chosen.controls.map((control) => (
+        {controls.map((control) => (
           <ParamField key={`${chosen.id}-${control.id}`} {...{ control, values }} />
         ))}
         {chosen.usesMethod && (

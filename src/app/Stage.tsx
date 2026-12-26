@@ -37,6 +37,7 @@ import {
 } from '../editor/geometry.ts';
 import { type Box, center, type Layer, type Point, zoneAt } from '../poster/scene.ts';
 import type { Poster } from '../state/poster.ts';
+import { COMPACT, useMedia } from '../ui/useMedia.ts';
 import { studio, useDoc, usePoster, useStudio } from './context.ts';
 import { PosterSvg } from './PosterSvg.tsx';
 import { placeElements } from './places.ts';
@@ -73,6 +74,8 @@ export function Stage({ hasBar }: { hasBar: boolean }) {
   const doc = useDoc();
   const selected = useStudio((state) => state.selected);
   const isAlone = useAtom(isPreview);
+  // There the name of the project needs the room at the top.
+  const isCompact = useMedia(COMPACT);
   const room = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<Area | null>(null);
   /** `null` keeps the whole sheet in view, whatever its format and the window are. */
@@ -505,7 +508,7 @@ export function Stage({ hasBar }: { hasBar: boolean }) {
           the Film panel.
         </p>
       )}
-      {!isAlone && hasBar && <ViewBar />}
+      {!isAlone && hasBar && <ViewBar hasPreview={isCompact} />}
       <HoverTag poster={poster} />
     </section>
   );

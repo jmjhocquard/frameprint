@@ -15,8 +15,8 @@ import { keeper, studio, useDoc, usePoster, useStudio } from './context.ts';
 import { chooseFile, importFilm, openFile, PROJECT_TYPES } from './files.ts';
 import { leaveFor } from './leave.ts';
 import { keysOf, MOD, saveNow } from './shortcuts.ts';
-import { dialog, isColumnOpen, isPreview, room, useAtom } from './ui.ts';
-import { ViewBar } from './ViewBar.tsx';
+import { dialog, isColumnOpen, room, useAtom } from './ui.ts';
+import { PreviewButton, ViewBar } from './ViewBar.tsx';
 import { chooseRoom, resetWorkspace, showColumn } from './workspace.ts';
 
 export const newProject = () => leaveFor((isForced) => keeper.create(isForced));
@@ -221,14 +221,7 @@ export function Toolbar() {
       </div>
       <div className="toolbar-group actions">
         {!isCompact && !isLow && <ViewBar side="bottom" />}
-        <IconButton
-          data-preview
-          label="Show the poster alone"
-          shortcut="P"
-          onClick={() => isPreview.set(true)}
-        >
-          <Icon name="CornersOut" size={18} />
-        </IconButton>
+        {(!isCompact || isLow) && <PreviewButton />}
         {isRoomy && !isLow && (
           <IconButton
             label={hasColumn ? 'Hide the properties' : 'Show the properties'}

@@ -10,8 +10,8 @@
   }
 
   .slider-thumb {
-    width: 1.375rem;
-    height: 1.375rem;
+    width: 0.75rem;
+    height: 1.5rem;
   }
 
   .segment,
@@ -139,6 +139,26 @@
     opacity: 1;
   }
 
+  /* Messages lie over the title of the open panel, and never over the poster. */
+  .stage-area {
+    z-index: 5;
+  }
+
+  .workspace:has(.panel:not([hidden])) .notices {
+    top: calc(100% + 1.25rem);
+    bottom: auto;
+  }
+
+  /* Scenes, and the size of the film, in one row. */
+  .film-bar .scene-steps {
+    gap: 0;
+  }
+
+  .film-bar .icon-button {
+    width: 2.25rem;
+    min-width: 0;
+  }
+
   .looks,
   .art-options {
     grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
@@ -184,22 +204,41 @@
   }
 }
 
-/* Beside the poster there is no room for the note. The Film panel says the same. */
-@media (max-width: 1099px), (max-height: 499px) {
+/* Beside the poster there is no room for the note, so it is a line below it. */
+@media (max-width: 1099px) {
+  .demo-note {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    max-width: none;
+    line-height: 2rem;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .stage-area:has(> .demo-note) .stage-room {
+    bottom: 1.75rem;
+  }
+}
+
+/* The Film panel says the same. */
+@media (max-height: 499px) {
   .demo-note {
     display: none;
+  }
+
+  .stage-area:has(> .demo-note) .stage-room {
+    bottom: 0;
   }
 }
 
 @media (max-width: 599px) {
-  /* Over the strip with the zoom, because above it would be the title of the poster. */
   .notices {
     bottom: 0.25rem;
     width: calc(100% - 0.5rem);
     max-width: none;
   }
 
-  /* Beside the zoom there is room for two short lines. */
   .demo-extra {
     display: none;
   }
@@ -224,8 +263,7 @@
 
 @media (max-width: 359px) {
   /* A letter or two of it would say nothing. The menu leads to the list of projects. */
-  .project,
-  .demo-note {
+  .project {
     display: none;
   }
 

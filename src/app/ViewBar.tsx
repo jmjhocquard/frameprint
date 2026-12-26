@@ -2,7 +2,7 @@ import { Button } from '@base-ui/react/button';
 import { Menu } from '@base-ui/react/menu';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
-import { askZoom, type Guides, guides as guidesAtom, useAtom, viewState } from './ui.ts';
+import { askZoom, type Guides, guides as guidesAtom, isPreview, useAtom, viewState } from './ui.ts';
 
 const GUIDES: readonly (readonly [keyof Guides, string])[] = [
   ['margins', 'Margins'],
@@ -11,12 +11,29 @@ const GUIDES: readonly (readonly [keyof Guides, string])[] = [
   ['snap', 'Snap to lines'],
 ];
 
+/** Leaves nothing but the poster on the screen. */
+export function PreviewButton({ side = 'bottom' }: { side?: 'left' | 'bottom' }) {
+  return (
+    <IconButton
+      data-preview
+      label="Show the poster alone"
+      shortcut="P"
+      side={side}
+      onClick={() => isPreview.set(true)}
+    >
+      <Icon name="CornersOut" size={18} />
+    </IconButton>
+  );
+}
+
 /** How the poster is looked at. It never changes the poster itself. */
-export function ViewBar({ side = 'left' }: { side?: 'left' | 'bottom' }) {
+export function ViewBar(props: { side?: 'left' | 'bottom'; hasPreview?: boolean }) {
+  const { side = 'left', hasPreview = false } = props;
   const shown = useAtom(guidesAtom);
   const view = useAtom(viewState);
   return (
     <div className="view-bar" role="toolbar" aria-label="View">
+      {hasPreview && <PreviewButton side={side} />}
       <Menu.Root>
         <Menu.Trigger className="icon-button" aria-label="Guides" title="Guides">
           <Icon name="GridFour" size={16} />

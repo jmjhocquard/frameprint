@@ -122,6 +122,11 @@
   white-space: nowrap;
 }
 
+/* In a panel it stands below the title of that panel. */
+.panel-body .inspector-head h2 {
+  font-size: 1.25rem;
+}
+
 .section + .section,
 .inspector-head ~ .layers-head,
 .section + .art-gallery {

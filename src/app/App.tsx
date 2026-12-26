@@ -301,15 +301,15 @@ function Workspace() {
         <Notices hasDock={hasDock} />
       </main>
       {!isAlone && hasColumn && (
-        <div className="column">
+        <aside className="column" aria-label="Properties">
           <Splitter
             {...{ reach: COLUMN, label: 'Width of the properties', edge: 'left' }}
             measure={(edge) => edge.parentElement?.clientWidth}
           />
-          <aside className="inspector" aria-label="Properties">
+          <div className="inspector">
             <Inspector />
-          </aside>
-        </div>
+          </div>
+        </aside>
       )}
       {hasDock && (
         <section className="timeline" aria-label="Film">

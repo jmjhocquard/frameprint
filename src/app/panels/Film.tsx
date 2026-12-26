@@ -153,7 +153,7 @@ function ChooseFrames({ samples }: { samples: readonly Frame[] }) {
 }
 
 const SKIPS: readonly {
-  key: 'skipDark' | 'skipFlat' | 'skipRepeats';
+  key: 'skipDark' | 'skipFlat' | 'skipRepeats' | 'skipCredits';
   label: string;
   step: string;
   is: (trait: Trait) => boolean;
@@ -167,6 +167,7 @@ const SKIPS: readonly {
     ...{ key: 'skipRepeats', label: 'Frames like the one before', step: 'Repeated frames' },
     is: ({ repeat }) => repeat,
   },
+  { key: 'skipCredits', label: 'End credits', step: 'End credits', is: ({ credits }) => credits },
 ];
 
 /** Kinds of frames that a poster can do without, and how many of them the film has. */

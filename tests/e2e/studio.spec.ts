@@ -17,6 +17,7 @@ import {
   nameOf,
   open,
   outline,
+  PANELS,
   panel,
   REEL,
   save,
@@ -143,7 +144,7 @@ test('resets the design in one step, and keeps the words', async ({ page }) => {
   const usual = await outline(page, 'title');
   await panel(page, 'Artwork');
   await page.getByRole('radio', { name: 'Rings', exact: true }).click();
-  await panel(page, 'Layout');
+  await panel(page, 'Sheet');
   await page.getByRole('radio', { name: 'Headline', exact: true }).click();
   await expect.poll(() => outline(page, 'title')).not.toBe(usual);
   const own = await outline(page, 'title');
@@ -472,7 +473,7 @@ test.describe('working on a poster', () => {
   test('filters fonts by kind, and says so if none is left', async ({ page, problems }) => {
     allow(problems, FOLLOWS_SCROLL);
     await open(page);
-    await page.getByRole('tab', { name: 'Type', exact: true }).click();
+    await panel(page, 'Type');
     // An untouched poster has nothing to reset.
     await expect(page.getByRole('button', { name: /^Reset/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Filter fonts' }).first().click();
@@ -503,7 +504,9 @@ test.describe('working on a poster', () => {
     await expect.poll(async () => (await apart()) - (await apart())).toBe(0);
     await page.waitForTimeout(300);
     const [distance, top] = [await apart(), (await button.boundingBox())?.y ?? 0];
-    await page.locator('.panel:not([hidden])').evaluate((element) => element.scrollBy(0, 40));
+    await page
+      .locator('.panel:not([hidden]) .panel-body')
+      .evaluate((element) => element.scrollBy(0, 40));
     await expect.poll(async () => (await button.boundingBox())?.y).toBeCloseTo(top - 40, 0);
     await expect.poll(apart).toBeCloseTo(distance, 0);
   });
@@ -636,9 +639,8 @@ test.describe('working on a poster', () => {
 
 test('has no accessibility problems a tool can find @mobile', async ({ page }) => {
   await open(page);
-  for (const name of ['Looks', 'Artwork', 'Color', 'Type', 'Layout', 'Words', 'Layers']) {
-    const tab = page.getByRole('tab', { name, exact: true });
-    if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+  for (const name of [...PANELS, 'Type'] as const) {
+    await panel(page, name);
     await settled(page);
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(

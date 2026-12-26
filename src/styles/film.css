@@ -190,20 +190,18 @@
 
 .scene-steps {
   display: flex;
-  flex: 0 1 auto;
+  flex: none;
   align-items: center;
   gap: 0.25rem;
-  min-width: 0;
 }
 
 .scene-steps > button {
   flex: none;
 }
 
-/* As wide for the last scene as for the first, and narrower only on a small phone. */
+/* As wide for the last scene as for the first. */
 .scene-count {
-  flex: 0 1 6.5rem;
-  min-width: 0;
+  min-width: 6rem;
   text-align: center;
   white-space: nowrap;
 }
