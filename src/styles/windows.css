@@ -498,6 +498,7 @@
 
 @media (forced-colors: active) {
   .chip,
+  .frame-color,
   .film-band,
   .poster,
   .slider-track.ramp {

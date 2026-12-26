@@ -3,6 +3,7 @@ import { Popover } from '@base-ui/react/popover';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { type ReactNode, useState } from 'react';
+import { contrast, parseHex } from '../core/color.ts';
 import { type Frame, frameHex } from '../core/film.ts';
 import { formatTime } from '../core/sampling.ts';
 import { indexAt } from '../core/selection.ts';
@@ -197,6 +198,20 @@ function addToPalette(hex: string) {
   } else studio.notify('info', `Added to the palette, which ${label} does not show.`);
 }
 
+/** Below this contrast, letters are lost on their paper. */
+const LOST = 1.25;
+
+/** Says what has been colored, or that it cannot be told from the paper any more. */
+function reportColor(text: string, name: string, own: string | undefined, paper: string) {
+  const [ink, ground] = [parseHex(own ?? ''), parseHex(paper)];
+  if (!ink || !ground || contrast(ink, ground) >= LOST) studio.announce(text);
+  else {
+    studio.notify('info', `${name} and paper are nearly the same color now.`, {
+      ...{ label: 'Undo', run: () => studio.undo() },
+    });
+  }
+}
+
 /** Puts a color of the frame on the poster, each in one step for undo. */
 function UseColor({ hex }: { hex: string }) {
   const doc = useDoc();
@@ -215,7 +230,8 @@ function UseColor({ hex }: { hex: string }) {
         ? setStyle(id, { color: hex })
         : setElement<FigureElement>(id, { color: hex });
     studio.edit('Color', change);
-    studio.announce(`${name} is ${hex}`);
+    // An artwork that fills the sheet has a color of its own below the letters.
+    reportColor(`${name} is ${hex}`, name, hex, ground ? '' : doc.paper);
   };
   return (
     <fieldset className="use-color">
@@ -234,7 +250,7 @@ function UseColor({ hex }: { hex: string }) {
         focusableWhenDisabled
         onClick={() => {
           studio.edit('Paper', setPaper(hex));
-          studio.announce(`The paper is ${hex}`);
+          reportColor(`The paper is ${hex}`, name, own, hex);
         }}
       >
         Paper

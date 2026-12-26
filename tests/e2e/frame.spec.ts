@@ -125,6 +125,42 @@ test('says so when a color joins a palette that the artwork does not show', asyn
   await expect(page.getByRole('switch', { name: /^Only colors of the palette/ })).toBeChecked();
 });
 
+test('says so when title and paper get the same color', async ({ page }) => {
+  await open(page);
+  const [paper, title] = ['Color the paper', 'Color the title'].map((name) =>
+    page.getByRole('button', { name }),
+  );
+  if (!paper || !title) throw new Error('No buttons');
+  const message = page.locator('.message').filter({ hasText: 'nearly the same color' });
+  // In either order, and the way back is in the message.
+  for (const [first, second] of [
+    [paper, title],
+    [title, paper],
+  ] as const) {
+    await first.click();
+    await expect(message).toHaveCount(0);
+    await second.click();
+    await message.getByRole('button', { name: 'Undo' }).click();
+    await expect(message).toHaveCount(0);
+    await expect(first).toBeDisabled();
+    await expect(second).toBeEnabled();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(first).toBeEnabled();
+  }
+});
+
+test('keeps the colors of a frame in a high contrast mode', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await open(page);
+  const shown = await page
+    .locator('.frame-color')
+    .evaluateAll((all) =>
+      all.map((e) => [getComputedStyle(e).backgroundColor, e.getAttribute('aria-label')]),
+    );
+  expect(shown.length).toBeGreaterThan(1);
+  for (const [color, label] of shown) expect(label).toContain(hexOf(color as string));
+});
+
 test('a message can be answered while something is selected', async ({ page }) => {
   await open(page);
   await chooseArtwork(page, 'Barcode');
