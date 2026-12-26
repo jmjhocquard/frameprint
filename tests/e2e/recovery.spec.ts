@@ -8,6 +8,7 @@ import {
   expectImported,
   expectReading,
   fixture,
+  frameOptions,
   framesField,
   idle,
   importFile,
@@ -205,9 +206,9 @@ test('an import takes the keyboard along only from the button that began it', as
   await cancel(page).click();
   await idle(page);
 
-  // On a phone its button gives way to the film, which has the one to cancel.
+  // Its panel gives way to the film, which has the button to cancel.
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator('.panel .film-bar')).toBeVisible();
+  await panel(page, 'Film');
   const begin = page.locator('.panel').getByRole('button', { name: 'Import film' });
   await begin.focus();
   const choosing = page.waitForEvent('filechooser');
@@ -219,6 +220,8 @@ test('an import takes the keyboard along only from the button that began it', as
 for (const [width, height] of [
   [390, 844],
   [1024, 440],
+  // Here the film is in its panel.
+  [568, 320],
 ] as const) {
   test(`shows one progress in view for more frames at ${width} px`, async ({ page }) => {
     test.slow();
@@ -229,15 +232,19 @@ for (const [width, height] of [
     await expectReading(page, 'six-colors.webm');
     await expect(job(page)).toHaveCount(1);
     await expect(cancel(page)).toBeInViewport({ ratio: 1 });
+    // Nothing else of that row may be pushed out of the window instead.
+    const spill = await page
+      .locator('.film-bar')
+      .evaluate((bar) => bar.scrollWidth - bar.clientWidth);
+    expect(spill).toBeLessThanOrEqual(1);
     await expectImported(page, 'six-colors.webm', 60_000);
-    // The first film begins the look at the poster, so its panel can be another one by now.
-    await panel(page, 'Film');
+    await frameOptions(page);
     await page.getByRole('button', { name: 'Read more frames around it' }).click();
+    await page.keyboard.press('Escape');
     await expect(job(page)).toHaveCount(1);
     await expect(cancel(page)).toBeInViewport({ ratio: 1 });
-    await page
-      .locator('.panel:not([hidden]) .panel-body')
-      .evaluate((element) => element.scrollTo(0, 0));
+    // A panel in the place of the film hands it over to the messages.
+    await panel(page, 'Looks');
     await expect(job(page)).toHaveCount(1);
     await expect(cancel(page)).toBeInViewport({ ratio: 1 });
     await cancel(page).click();
@@ -253,7 +260,7 @@ test('leaves the poster alone at the first Escape', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Back to editing' })).toBeFocused();
   await expect(page.locator('.tooltip')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.locator('.inspector')).toBeVisible();
+  await expect(page.locator('.timeline')).toBeVisible();
 });
 
 test('leaves the poster free of messages on a phone', async ({ page }) => {
@@ -384,6 +391,7 @@ test('says that a file has changed when it is needed again', async ({
   await page.getByTestId('file-input').setInputFiles(path);
   await expectImported(page, 'moving.mp4');
   await writeFile(path, 'something else');
+  await frameOptions(page);
   await page.getByRole('button', { name: 'Read more frames around it' }).click();
   await expect(page.getByRole('alert')).toHaveText(
     "This file can't be read. It may have changed or moved. Import it again.",

@@ -1,12 +1,22 @@
-/* The film: pictures, and beside them the color track where a print carries its sound */
+/* The frame that is marked, and the film it is on: one black table for both */
 
 .timeline {
+  /* As high as the film with its row of buttons, or as three rows of its own. */
+  --card: max(6.5rem, calc(var(--film-height, 5.875rem) + 2.625rem));
   position: relative;
   grid-area: timeline;
   display: grid;
-  gap: 0.375rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5rem 1.25rem;
   min-width: 0;
   padding: 0.375rem 0.75rem 0.5rem;
+}
+
+.film-side {
+  display: grid;
+  align-content: end;
+  gap: 0.375rem;
+  min-width: 0;
 }
 
 .film-bar {
@@ -21,36 +31,193 @@
   height: 2rem;
 }
 
+/* Picture, time and colors belong together, whatever the window is like. */
+.frame-card {
+  display: grid;
+  grid-template: "picture head" auto "picture colors" auto "picture use" auto / auto minmax(
+      0,
+      22rem
+    );
+  align-content: space-between;
+  gap: 0 0.875rem;
+  min-width: 0;
+}
+
+.marked {
+  position: relative;
+  grid-area: picture;
+  width: min(calc(var(--card) * 1.8), 24vw);
+  min-height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+button.marked {
+  cursor: pointer;
+}
+
+/* In a corner of the picture: a press makes it larger or smaller. */
+.marked-size {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  background: rgb(0 0 0 / 0.72);
+  color: #fff;
+}
+
+.marked-size svg {
+  transition: transform 160ms var(--ease-out);
+}
+
+.frame-card[data-short] .marked-size svg {
+  transform: rotate(180deg);
+}
+
+/* Black around it, as in the gate of a projector. It never decides how high the film is. */
+.marked img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.frame-head {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.moment-words {
+  display: grid;
+  flex: 1;
+  /* As wide for every frame, whatever is said about it, so that what follows does not jump. */
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.marked-time {
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-stretch: 75%;
+  line-height: 1;
+}
+
+.moment-part {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+}
+
+.frame-steps {
+  display: flex;
+  flex: none;
+}
+
+.frame-card :is(.button, .icon-button) {
+  height: 2rem;
+}
+
 .use-toggle {
-  min-width: 7rem;
+  min-width: 6.5rem;
+}
+
+/* The colors of the frame as one strip, of which one is taken. */
+.frame-colors {
+  grid-area: colors;
+  display: flex;
+  min-width: 0;
+  height: 2rem;
+}
+
+.frame-color {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  /* A color like that of the film keeps its edge. */
+  box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.55);
+  cursor: pointer;
+}
+
+/* Two tones, so that the ring shows on any color. */
+.frame-color[data-checked]::after {
+  position: absolute;
+  inset: 0;
+  border: 2px solid #fff;
+  outline: 1px solid #000;
+  outline-offset: -3px;
+  content: "";
+}
+
+.frame-color:focus-visible {
+  z-index: 1;
+}
+
+.frame-color-row {
+  grid-area: use;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.copy-color {
+  min-width: 6rem;
+}
+
+.copy-color .chip {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.use-color {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.use-color > .secondary {
+  padding-right: 0.25rem;
+  white-space: nowrap;
+}
+
+/* In the place of the words, where they have no room. */
+.use-arrow {
+  display: none;
+  flex: none;
+  color: var(--muted);
+}
+
+/* Only a name can be cut short, and says so. */
+.use-color .button:last-child {
+  flex-shrink: 1;
+}
+
+.use-color-name {
+  max-width: 5.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.frame-options {
+  width: 18rem;
 }
 
 /* In a panel there is less room than in the dock. */
-.panel .film-bar {
-  flex-wrap: wrap;
-}
-
-.panel .film-bar .message {
-  flex: 1 1 100%;
-}
-
-/* Nothing is there yet to look at more closely. */
-.panel .film-bar:has(.message) .push {
-  display: none;
-}
-
-/* The chip beside it has the color, and the marked frame has it in words. */
-.panel .moment-hex {
-  display: none;
-}
-
-.panel .scene-steps {
-  flex: 0 1 auto;
-  flex-wrap: wrap;
-}
-
-.panel .film-bar .moment-words {
-  flex: 1 1 8rem;
+.panel :is(.frame-card, .film-side) {
+  flex: none;
 }
 
 /* The row of the panel that goes with the film. */
@@ -88,6 +255,11 @@
   flex: none;
 }
 
+.film-view {
+  position: relative;
+  min-width: 0;
+}
+
 .strip {
   /* The row for the times along the film. */
   --times: 0.875rem;
@@ -120,6 +292,27 @@
 
 .strip[data-zoomed] .film {
   touch-action: pan-x pan-y;
+}
+
+/* The film runs under a mark in the middle, so half of the window is empty before and after it. */
+.film-view[data-running] .strip {
+  display: grid;
+  grid-template-columns: 50% max-content 50%;
+  scrollbar-width: none;
+}
+
+.film-view[data-running] .film {
+  grid-column: 2;
+  cursor: grab;
+  touch-action: pan-x;
+}
+
+.film-view[data-running] .film:active {
+  cursor: grabbing;
+}
+
+.film-view > .gate {
+  left: 50%;
 }
 
 .film-pictures {
@@ -294,13 +487,4 @@
   inset: 0;
   opacity: 0;
   pointer-events: none;
-}
-
-.moment-words {
-  /* As wide for every frame, whatever is said about it, so that what follows does not jump. */
-  flex: 0 1 17rem;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }

@@ -191,6 +191,15 @@ export function Toolbar() {
                 label={light === 'dark' ? 'Light room' : 'Dark room'}
                 onClick={() => chooseRoom(light === 'dark' ? 'light' : 'dark')}
               />
+              {isRoomy && !isLow && (
+                <Item
+                  icon="SidebarSimple"
+                  label={
+                    hasColumn ? 'Properties in the Layers panel' : 'Properties beside the poster'
+                  }
+                  onClick={() => showColumn(!hasColumn)}
+                />
+              )}
               <Item icon="Layout" label="Reset the workspace" onClick={resetWorkspace} />
               <Item
                 icon="Keyboard"
@@ -223,15 +232,6 @@ export function Toolbar() {
       <div className="toolbar-group actions">
         {!isCompact && !isLow && <ViewBar side="bottom" />}
         {(!isCompact || isLow) && <PreviewButton />}
-        {isRoomy && !isLow && (
-          <IconButton
-            label={hasColumn ? 'Hide the properties' : 'Show the properties'}
-            aria-pressed={hasColumn}
-            onClick={() => showColumn(!hasColumn)}
-          >
-            <Icon name="SidebarSimple" size={18} />
-          </IconButton>
-        )}
         {isCompact ? (
           <IconButton label="Import film" onClick={() => void importFilm()}>
             <Icon name="FilmStrip" size={18} />

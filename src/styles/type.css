@@ -137,29 +137,6 @@
   color: var(--muted);
 }
 
-.marked {
-  display: grid;
-  gap: 0.5rem;
-  margin: 0;
-}
-
-.marked img {
-  display: block;
-  width: 100%;
-}
-
-.marked figcaption {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.marked-time {
-  font-size: 1.375rem;
-  font-weight: 600;
-  font-stretch: 75%;
-}
-
 .frame-row {
   display: flex;
   align-items: center;

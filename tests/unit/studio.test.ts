@@ -95,6 +95,17 @@ describe('the studio', () => {
     expect(calls).toBe(1);
   });
 
+  it('takes a message about the poster away with the next change, and keeps any other', () => {
+    studio.notify('info', 'As it is now', undefined, true);
+    studio.edit('Title', setField('title', 'Low Light Ferry'));
+    expect(studio.getState().notice?.text).toBe('As it is now');
+    studio.edit('Title', setField('title', 'A'));
+    expect(studio.getState().notice).toBeNull();
+    studio.notify('info', 'Something else');
+    studio.edit('Title', setField('title', 'B'));
+    expect(studio.getState().notice?.text).toBe('Something else');
+  });
+
   it('joins the letters of a title into one step', () => {
     for (const text of ['N', 'Ni', 'Nig', 'Night']) {
       clock += 100;
@@ -420,6 +431,12 @@ describe('moments', () => {
     await other.addMoment(3.3);
     expect(other.getState().notice?.text).toContain('from the video');
     expect(other.reconnect(file('b.mp4', 'something longer'))).toBe(false);
+    // The app imports it in its own way, which makes room for the new film.
+    const taken: File[] = [];
+    const wrong = file('b.mp4', 'something longer');
+    other.reconnect(wrong, (one) => taken.push(one));
+    other.getState().notice?.action?.run();
+    expect(taken).toEqual([wrong]);
     expect(other.reconnect(film)).toBe(true);
     reader.extra = [frame(1, { time: 3.3 })];
     await other.addMoment(3.3);

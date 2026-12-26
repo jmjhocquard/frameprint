@@ -52,6 +52,8 @@ export interface Notice {
   tone: 'error' | 'info';
   text: string;
   action?: { label: string; run: () => void };
+  /** It is about the poster as it is now, so the next change takes it away. */
+  isPassing?: boolean;
 }
 
 export interface Project {
@@ -171,7 +173,11 @@ export class Studio {
     const { open } = this.state.history;
     const at = this.isHeld && open ? open.at : this.now();
     const history = commit(this.state.history, design, { label, key, at });
-    this.set({ ...this.trimmed(history), project: this.touched() });
+    const { notice } = this.state;
+    this.set({
+      ...{ ...this.trimmed(history), project: this.touched() },
+      notice: notice?.isPassing ? null : notice,
+    });
   }
 
   private touched(): Project {
@@ -243,8 +249,10 @@ export class Studio {
 
   /* Messages */
 
-  notify = (tone: Notice['tone'], text: string, action?: Notice['action']) => {
-    this.set({ notice: { id: ++this.notices, tone, text, ...(action && { action }) } });
+  notify = (tone: Notice['tone'], text: string, action?: Notice['action'], isPassing = false) => {
+    this.set({
+      notice: { id: ++this.notices, tone, text, ...(action && { action }), isPassing },
+    });
   };
   dismiss = () => {
     if (this.state.notice) this.set({ notice: null });
@@ -516,15 +524,15 @@ export class Studio {
 
   /**
    * Gives a film its file back, after a project was opened without it. Another video is not taken,
-   * because its moments would not fit.
+   * because its moments would not fit. It is offered to `importNew` instead.
    */
-  reconnect = (file: File): boolean => {
+  reconnect = (file: File, importNew: (file: File) => unknown = this.importFile): boolean => {
     const film = filmOf(this.state);
     if (file.size !== film.size) {
       this.notify(
         'error',
         `That isn't the file this project was made from: ${film.name}. Import it as a new film instead.`,
-        { label: 'Import as new film', run: () => void this.importFile(file) },
+        { label: 'Import as new film', run: () => void importNew(file) },
       );
       return false;
     }

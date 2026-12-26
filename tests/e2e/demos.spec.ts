@@ -1,6 +1,7 @@
 import {
   expect,
   expectImported,
+  frameOptions,
   idle,
   importFile,
   menu,
@@ -26,22 +27,21 @@ test('the first visit begins with the film, and with films to try', async ({ pag
   }
 });
 
-test('films to try stand above the film strip on small screens, until one is open', async ({
+test('a film to try gives its room on a small screen to the poster and the film', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
-  const top = async (selector: string) =>
-    (await page.locator('.panel:not([hidden])').locator(selector).boundingBox())?.y ?? Number.NaN;
-  expect(await top('.try-films')).toBeLessThan(await top('.strip'));
   // The first of them can be seen without moving anything.
-  expect(await top('.try-films')).toBeLessThan(700);
+  expect((await page.locator('.try-films').boundingBox())?.y).toBeLessThan(700);
   const sintel = page.getByRole('button', { name: 'Sintel', exact: true });
   await sintel.focus();
   await page.keyboard.press('Enter');
   await expect(projectName(page)).toContainText('Sintel');
-  await expect.poll(async () => (await top('.strip')) < (await top('.try-films'))).toBe(true);
-  // The button is another one now, and the keyboard goes on at the film.
+  await expect(page.locator('.panel:not([hidden])')).toHaveCount(0);
+  await expect(page.locator('.marked img')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.strip')).toBeInViewport({ ratio: 1 });
+  // The button is not there any more, and the keyboard goes on at the film.
   await expect(page.locator('.film-input')).toBeFocused();
 });
 
@@ -74,8 +74,9 @@ test('a film to try opens with its credit, and is kept only once it is changed',
   await page.reload();
   await idle(page);
   await expect(projectName(page)).toContainText('Steel');
-  // Going on with a project begins with what is made of its film.
-  await expect(page.getByRole('tabpanel', { name: 'Looks', exact: true })).toBeVisible();
+  // Going on with a project begins at the poster, as large as it can be, and at its film.
+  await expect(page.locator('.panel:not([hidden])')).toHaveCount(0);
+  await expect(page.locator('.marked img')).toBeInViewport({ ratio: 1 });
 });
 
 test('a film to try that does not arrive leaves the poster alone', async ({ page, problems }) => {
@@ -149,6 +150,7 @@ test('a frame that is asked for shows on the poster, and moves no other picture'
     await page.keyboard.press('ArrowRight');
     await expect(words).toHaveText(/only its colors$/, { timeout: 200 });
   }).toPass();
+  await frameOptions(page);
   await expect(page.getByText('Only the colors of this frame are used.')).toBeVisible();
   const wanted = await own.getAttribute('src');
   await use.getByRole('radio', { name: 'Use', exact: true }).click();
@@ -157,6 +159,8 @@ test('a frame that is asked for shows on the poster, and moves no other picture'
   expect(next).toHaveLength(3);
   expect(next).toContain(wanted);
   expect(next.filter((href) => usual.includes(href))).toHaveLength(2);
+  await page.keyboard.press('Escape');
+  await expect(use).toHaveCount(0);
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(pictures).toEqual(usual);
 

@@ -39,7 +39,7 @@ import {
 } from './context.ts';
 import { openFilmOf } from './demos.ts';
 import { NumberInput, Picker, Range, Section, Segments, TextInput, Toggle } from './fields.tsx';
-import { chooseFile, VIDEO_TYPES } from './files.ts';
+import { chooseFile, openFile, VIDEO_TYPES } from './files.ts';
 import { kept } from './kept.ts';
 import { Modal } from './Modal.tsx';
 import { VideoLink } from './TryFilms.tsx';
@@ -409,7 +409,9 @@ export default function ExportDialog() {
               <Button
                 className="button"
                 onClick={() =>
-                  void chooseFile(VIDEO_TYPES).then((file) => file && studio.reconnect(file))
+                  void chooseFile(VIDEO_TYPES).then(
+                    (file) => file && studio.reconnect(file, openFile),
+                  )
                 }
               >
                 {known ? 'Choose the video' : 'Choose the video again'}

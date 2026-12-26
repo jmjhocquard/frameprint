@@ -4,6 +4,7 @@ import {
   columnWidth,
   filmHeight,
   isColumnOpen,
+  isFrameLarge,
   panelWidth,
   room,
   sheetShare,
@@ -31,9 +32,9 @@ export const WIDE_PANEL: Reach = { ...PANEL, usual: 416 };
 export const COLUMN: Reach = {
   ...{ setting: 'column-width', size: columnWidth, least: 224, most: 400, usual: 272, step: 16 },
 };
-/** In hundredths of the height of the window. */
+/** In hundredths of the height of the window: as high as the film, so that the poster stays in place. */
 export const SHEET: Reach = {
-  ...{ setting: 'sheet-share', size: sheetShare, least: 24, most: 72, usual: 44, step: 4 },
+  ...{ setting: 'sheet-share', size: sheetShare, least: 24, most: 72, usual: 40, step: 4 },
 };
 const REACHES = [FILM, PANEL, COLUMN, SHEET];
 
@@ -42,14 +43,16 @@ export const within = ({ least, most }: Reach, size: number) =>
 
 /** Puts everything back as it was left. A setting that makes no sense is passed over. */
 export async function restoreWorkspace() {
-  const [keys, column, light, ...sizes] = await Promise.all([
+  const [keys, column, frame, light, ...sizes] = await Promise.all([
     readSetting('single-keys'),
     readSetting('column'),
+    readSetting('frame-large'),
     readSetting('room'),
     ...REACHES.map(({ setting }) => readSetting(setting)),
   ]);
   singleKeys.set(keys !== false);
   isColumnOpen.set(column !== false);
+  isFrameLarge.set(typeof frame === 'boolean' ? frame : null);
   room.set(light === 'dark' ? 'dark' : 'light');
   REACHES.forEach((reach, i) => {
     const size = sizes[i];
@@ -60,6 +63,10 @@ export async function restoreWorkspace() {
 export function showColumn(isOpen: boolean) {
   isColumnOpen.set(isOpen);
   void writeSetting('column', isOpen);
+}
+export function showFrameLarge(isLarge: boolean | null) {
+  isFrameLarge.set(isLarge);
+  void writeSetting('frame-large', isLarge);
 }
 export function chooseRoom(next: 'light' | 'dark') {
   room.set(next);
@@ -73,4 +80,5 @@ export function resetWorkspace() {
     void writeSetting(setting, null);
   }
   showColumn(true);
+  showFrameLarge(null);
 }

@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useRef, useSyncExternalStore } from 'react';
+import { TINY } from '../ui/useMedia.ts';
 
 /** A value outside of React that components can follow. It is about the view, never the poster. */
 export interface Atom<T> {
@@ -55,6 +56,9 @@ export function leaveSelected() {
   if (before && openPanel.get() === 'layers') openPanel.set(before.id);
 }
 
+/** How long a second click of two may take, in milliseconds. */
+export const DOUBLE = 350;
+
 /** The two halves of the panel for text. */
 export const textPart = atom<'words' | 'type'>('words');
 /** The poster alone, without any tools. */
@@ -73,6 +77,17 @@ export const columnWidth = atom<number | null>(null);
 export const sheetShare = atom<number | null>(null);
 /** Whether the properties have a column of their own, where there is room for one. */
 export const isColumnOpen = atom(true);
+/** Whether it shows now. After a click it waits a moment, because a second one may follow. */
+export const isColumnShown = atom(false);
+/** How much of the stage that column lies over, in pixels. */
+export const columnCover = atom(0);
+/**
+ * Whether the marked frame shows large above the film, where that takes room from the poster.
+ * `null` leaves it to the height of the window.
+ */
+export const isFrameLarge = atom<boolean | null>(null);
+/** How many times longer the film is than the window for it. */
+export const filmZoom = atom(1);
 /** Prints are judged in neutral light. The dark room is for working at night. */
 export const room = atom<'light' | 'dark'>(
   // What `room.js` has found for the first paint.
@@ -157,10 +172,28 @@ export function useStepFocus(place: RefObject<HTMLElement | null>, step: string 
 export const focusFilm = () =>
   document.querySelector<HTMLElement>('.film-input')?.focus({ preventScroll: true });
 
+/** The same while a film may be on its way: then the button that stops it comes first. */
+export function focusJobOrFilm() {
+  const cancel = document.querySelector<HTMLElement>('.film-bar .job .button');
+  if (cancel) cancel.focus();
+  else focusFilm();
+  // The film can be hidden by another panel.
+  catchFocus(focusStage);
+}
+
+/** A film has been chosen, so its panel gives the room to the poster and to the frames. */
+export function foldFilmPanel() {
+  if (openPanel.get() !== 'film' || matchMedia(TINY).matches) return;
+  const isInside = document.activeElement?.closest('.panel');
+  openPanel.set(null);
+  if (isInside) catchFocus(focusJobOrFilm);
+}
+
 /** Puts the cursor into the words of the selected free text, wherever its settings are shown. */
 export function editOwnText() {
   const find = () => document.querySelector<HTMLElement>('[data-field="own-text"]');
-  if (!find()) openPanel.set('layers');
+  if (hasColumn.get()) isColumnShown.set(true);
+  else if (!find()) openPanel.set('layers');
   requestAnimationFrame(() => find()?.focus());
 }
 

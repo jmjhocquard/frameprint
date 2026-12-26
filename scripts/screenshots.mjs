@@ -45,6 +45,12 @@ async function panel(page, name) {
   const tab = page.getByRole('tab', { name, exact: true });
   if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
 }
+/** Without a panel, the poster has the room, and the marked frame stands with the film. */
+async function closePanel(page) {
+  const tab = page.getByRole('tab', { selected: true });
+  if ((await tab.count()) > 0) await tab.click();
+  await page.locator('.timeline').waitFor();
+}
 /** Small pictures are drawn when nothing else is going on, and projects are saved after a while. */
 async function settle(page) {
   await idle(page);
@@ -173,6 +179,9 @@ async function gallery(film) {
 async function workspace() {
   const page = await open(DESKTOP, 'Tears of Steel');
   await look(page, 'Hill Country');
+  await closePanel(page);
+  const film = await page.locator('.strip').boundingBox();
+  await page.mouse.click(film.x + film.width * 0.572, film.y + 20);
   await page.mouse.move(0, 0);
   await settle(page);
   await page.screenshot({ path: target('docs/screenshots/desktop.png'), animations: 'disabled' });
@@ -197,6 +206,7 @@ async function workspace() {
 async function phone() {
   const page = await open(PHONE, 'Sintel');
   await look(page, 'Double Exposure');
+  await closePanel(page);
   await settle(page);
   await page.screenshot({ path: target('docs/screenshots/mobile.png'), animations: 'disabled' });
   await panel(page, 'Color');

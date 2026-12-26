@@ -183,6 +183,14 @@
   flex-direction: column;
   justify-content: center;
   width: 3rem;
+  container-type: size;
+}
+
+/* Lower than its five buttons: two fingers magnify as well, and nothing may lie over the frame. */
+@container (max-height: 13.5rem) {
+  .view-bar > :is(.zoom-value, .zoom-value ~ *, :has(+ .zoom-value)) {
+    display: none;
+  }
 }
 
 .zoom-value {
@@ -337,6 +345,12 @@
   pointer-events: none;
 }
 
+/* Beside the properties and never below them, or its buttons could not be pressed. */
+.workspace:has(> .column) .notices {
+  left: calc((100% - var(--column-width)) / 2);
+  max-width: calc(100% - var(--column-width) - 1rem);
+}
+
 .message {
   pointer-events: auto;
   display: flex;
@@ -375,8 +389,9 @@
   overflow-wrap: anywhere;
 }
 
-/* On the film it needs no box of its own. */
+/* On the film it needs no box of its own, and what it says must not decide how wide it is. */
 .film-bar .message {
+  min-width: 0;
   min-height: 2rem;
   padding: 0;
   background: none;

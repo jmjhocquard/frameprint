@@ -105,6 +105,20 @@ export async function panel(page: Page, part: Panel) {
   if (part !== name) await open.getByRole('radio', { name: part, exact: true }).click();
 }
 
+/** Closes the open panel. On a phone the marked frame and the film stand in its place then. */
+export async function closePanel(page: Page) {
+  const tab = page.getByRole('tab', { selected: true });
+  if ((await tab.count()) > 0) await tab.click();
+  await expect(page.locator('.panel:not([hidden])')).toHaveCount(0);
+}
+/** What is needed less often about the marked frame has a window of its own. */
+export async function frameOptions(page: Page) {
+  await page.getByRole('button', { name: 'More about this frame' }).click();
+  const options = page.getByRole('dialog', { name: 'This frame' });
+  await expect(options).toBeVisible();
+  return options;
+}
+
 /** Uses every moment of a film: the test films are full of what posters usually leave out. */
 export async function keepAllMoments(page: Page) {
   await panel(page, 'Film');

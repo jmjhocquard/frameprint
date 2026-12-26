@@ -182,6 +182,8 @@ for (const delay of [0, 80]) {
     // Five seconds of picture. Chromium has them from 1.5 to 6.5 s but gives a length of 5 s.
     const read = (await readCells(page)).map((cell) => frameNumber(cell.rgb));
     expect(read).toEqual(Array.from({ length: 120 }, (_, i) => i));
+    // The panel gave way to the frames of the new film.
+    await panel(page, 'Film');
     await expect(page.getByRole('tabpanel', { name: 'Film' })).toContainText('0:05.0');
     // The times shown are those of the picture, as in Firefox.
     await marked(page).focus();
@@ -206,6 +208,7 @@ test('leaves black bars out, and keeps them on request', async ({ page }) => {
   await setFrames(page, 24);
   await expect(bars(page)).toHaveCount(0);
   await importFilm(page, 'letterboxed.mp4');
+  await panel(page, 'Film');
   await expect(bars(page)).not.toBeChecked();
   const cropped = await readCells(page);
   expectReel(page, 'letterboxed.mp4', cropped);
@@ -223,6 +226,7 @@ test('keeps the bars of a film that fills the screen later on', async ({ page })
   await openBarcode(page);
   await setFrames(page, 24);
   await importFilm(page, 'opens-up.mp4');
+  await panel(page, 'Film');
   await expect(bars(page)).toHaveCount(0);
   const cells = await readCells(page);
   expect(cells).toHaveLength(24);
@@ -416,9 +420,9 @@ test('accepts a video dropped anywhere on the page', async ({ page }) => {
     return dataTransfer;
   }, data);
   const note = page.getByText('Drop a video, a project, presets or a font');
-  await page.dispatchEvent('.inspector', 'dragover', { dataTransfer: transfer });
+  await page.dispatchEvent('.timeline', 'dragover', { dataTransfer: transfer });
   await expect(note).toBeVisible();
-  await page.dispatchEvent('.inspector', 'drop', { dataTransfer: transfer });
+  await page.dispatchEvent('.timeline', 'drop', { dataTransfer: transfer });
   await expectImported(page, 'dropped.webm');
   await expect(note).toBeHidden();
 });

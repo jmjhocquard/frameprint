@@ -2,6 +2,7 @@ import type { Locator } from '@playwright/test';
 import {
   allow,
   chooseArtwork,
+  closePanel,
   expect,
   FOLLOWS_SCROLL,
   idle,
@@ -249,8 +250,11 @@ test('what is selected shows its properties, and leaves the panel as it was', as
     };
     await at('title');
     await expect(page.getByRole('button', { name: 'Edit words' })).toBeInViewport();
-    await at('art');
-    await expect(page.getByRole('button', { name: 'Artwork settings' })).toBeInViewport();
+    // Of a small screen the marked frame needs the room, so there it takes a second click.
+    if (width >= 1000) {
+      await at('art');
+      await expect(page.getByRole('button', { name: 'Artwork settings' })).toBeInViewport();
+    }
     await page.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(page.getByRole('tab', { name: 'Color', exact: true })).toHaveAttribute(
       'aria-selected',
@@ -341,7 +345,7 @@ test('leaves out the frame that is shown, and no other after it', async ({ page 
   await open(page);
   const button = page.getByRole('button', { name: 'Leave out', exact: true });
   const words = page.locator('.moment-words');
-  const time = (await words.innerText()).split(',')[0] as string;
+  const time = await page.locator('.marked-time').innerText();
   await button.click();
   await expect(words).toContainText(`${time},`);
   await expect(words).toContainText('not in the poster');
@@ -428,30 +432,47 @@ test('a finger that scrolls a panel changes nothing on the poster @mobile @chrom
   await swipe(...(await middleOf(control.locator('.slider-thumb'))), isLeft ? -60 : 60, 0);
   await expect.poll(() => slider.inputValue()).not.toBe(value);
 
-  await panel(page, 'Film');
-  const film = page.locator('.film');
-  await film.evaluate((element) => element.scrollIntoView({ block: 'center' }));
-  const [top, time] = [await scrolled(), await marked(page).inputValue()];
-  const [filmX, filmY] = await middleOf(film);
-  await swipe(filmX + 90, filmY, 0, -100);
-  await expect.poll(scrolled).toBeGreaterThan(top + 40);
-  expect(await marked(page).inputValue()).toBe(time);
-  await film.evaluate((element) => element.scrollIntoView({ block: 'center' }));
-  await swipe(...(await middleOf(film)), 100, 0);
-  await expect.poll(() => marked(page).inputValue()).not.toBe(time);
-
-  // A film that is stretched scrolls itself, and only a tap marks.
-  const closer = page.getByRole('button', { name: 'Look at the film more closely' });
-  for (let i = 0; i < 3; i++) await closer.tap();
+  // The film runs under its mark. Whatever comes to lie there is marked, frame by frame.
+  await closePanel(page);
   const strip = page.locator('.strip');
-  const along = () => strip.evaluate((element) => element.scrollLeft);
-  const [from, still] = [await along(), await marked(page).inputValue()];
-  await swipe(...(await middleOf(strip)), from > 100 ? 100 : -100, 0);
-  await expect.poll(async () => Math.abs((await along()) - from)).toBeGreaterThan(40);
-  expect(await marked(page).inputValue()).toBe(still);
-  const [tapX, tapY] = await middleOf(strip);
-  await page.touchscreen.tap(tapX, tapY);
-  await expect.poll(() => marked(page).inputValue()).not.toBe(still);
+  const time = await marked(page).inputValue();
+  const middle = await middleOf(strip);
+  await swipe(...middle, 0, -60);
+  expect(await marked(page).inputValue()).toBe(time);
+  await swipe(...middle, -120, 0);
+  await expect
+    .poll(async () => Number(await marked(page).inputValue()))
+    .toBeGreaterThan(Number(time) + 5);
+  const isUnderMark = () =>
+    page.evaluate(() => {
+      const [element, input] = ['.strip', '.film-input'].map((s) => document.querySelector(s));
+      const { value, max } = input as HTMLInputElement;
+      const { scrollLeft, scrollWidth, clientWidth } = element as HTMLElement;
+      return Math.abs(scrollLeft / (scrollWidth - clientWidth) - Number(value) / Number(max));
+    });
+  await expect.poll(isUnderMark).toBeLessThan(0.02);
+  // The neighbor of a frame is less than a finger away, so there are buttons for it.
+  // Once the film has come to rest.
+  let last = '';
+  await expect
+    .poll(
+      async () => {
+        const [before, value] = [last, await marked(page).inputValue()];
+        last = value;
+        return value === before;
+      },
+      { intervals: [200] },
+    )
+    .toBe(true);
+  const now = Number(last);
+  await page.getByRole('button', { name: 'Frame after' }).tap();
+  expect(Number(await marked(page).inputValue())).toBe(now + 1);
+  await page.getByRole('button', { name: 'Frame before' }).tap();
+  expect(Number(await marked(page).inputValue())).toBe(now);
+  // A tap brings the frame below the finger to the mark.
+  await page.touchscreen.tap(middle[0] + 100, middle[1]);
+  await expect.poll(async () => Number(await marked(page).inputValue())).toBeGreaterThan(now + 5);
+  await expect.poll(isUnderMark).toBeLessThan(0.02);
 });
 
 test('a button of the toolbar answers to the pointer', async ({ page }) => {

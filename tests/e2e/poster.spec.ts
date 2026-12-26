@@ -8,11 +8,13 @@ import {
   chooseArtwork,
   chooseColor,
   chooseFormat,
+  closePanel,
   comparePictures,
   expect,
   expectNear,
   expectReading,
   FOLLOWS_SCROLL,
+  frameOptions,
   framesField,
   idle,
   importFile,
@@ -153,12 +155,12 @@ test('shows the poster alone on request, larger, and comes back', async ({ page 
   await open(page);
   const before = await widthOf(page);
   await page.getByRole('button', { name: 'Show the poster alone' }).click();
-  for (const part of ['.toolbar', '.timeline', '.inspector', '.panels']) {
+  for (const part of ['.toolbar', '.timeline', '.panels']) {
     await expect(page.locator(part)).toHaveCount(0);
   }
   await expect.poll(() => widthOf(page)).toBeGreaterThan(before);
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('complementary', { name: 'Properties' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Film', exact: true })).toBeVisible();
   await expect.poll(() => widthOf(page)).toBeCloseTo(before, 0);
 
   const back = page.getByRole('button', { name: 'Back to editing' });
@@ -169,7 +171,7 @@ test('shows the poster alone on request, larger, and comes back', async ({ page 
   // It is a letter like any other in a field, and can be turned off for dictation.
   await panel(page, 'Words');
   await titleField(page).press('p');
-  await expect(page.locator('.inspector')).toBeVisible();
+  await expect(page.locator('.timeline')).toBeVisible();
   await page.getByRole('button', { name: 'Frameprint menu' }).click();
   await page.getByRole('menuitem', { name: 'Keyboard shortcuts' }).click();
   await page.getByRole('switch', { name: 'Shortcuts of a single key' }).click();
@@ -177,7 +179,7 @@ test('shows the poster alone on request, larger, and comes back', async ({ page 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.locator('.stage').focus();
   await page.keyboard.press('p');
-  await expect(page.locator('.inspector')).toBeVisible();
+  await expect(page.locator('.timeline')).toBeVisible();
   await expect(back).toHaveCount(0);
 });
 
@@ -441,7 +443,7 @@ test('imports, marks and exports by touch @mobile', async ({ page, isMobile }) =
   if (!last) throw new Error('No cells');
   await page.touchscreen.tap(last.x + last.width / 2, last.y + 30);
   await page.touchscreen.tap(5, last.y + 30);
-  await panel(page, 'Film');
+  await closePanel(page);
   await expect(marked(page)).toHaveAttribute('aria-valuetext', /^0:05\.9, #/);
   const [first] = await readCells(page);
   const { bytes } = await save(page, 'PNG');
@@ -482,6 +484,11 @@ test('scrolls every focused setting fully into view on a short screen', async ({
   allow(problems, FOLLOWS_SCROLL);
   await page.setViewportSize({ width: 1366, height: 600 });
   await open(page);
+  // The settings of what is selected have a column of their own, after those of the panel.
+  const art = await layer(page, 'art').boundingBox();
+  if (!art) throw new Error('No artwork');
+  await page.mouse.click(art.x + art.width / 3, art.y + art.height / 3);
+  await expect(page.locator('.inspector')).toBeVisible();
   await panel(page, 'Artwork');
   const seen = new Set<string>();
   /** How much of the focused control lies outside of what scrolls it, or outside the window. */
@@ -493,7 +500,10 @@ test('scrolls every focused setting fully into view on a short screen', async ({
       const field = active.closest('.range, .art-option, .text-field, .toggle') ?? active;
       const [box, room] = [field.getBoundingClientRect(), area.getBoundingClientRect()];
       const bottom = Math.min(room.bottom, innerHeight);
-      return { name: field.className, by: Math.max(room.top - box.top, box.bottom - bottom) };
+      return {
+        name: `${area.className} ${field.className}`,
+        by: Math.max(room.top - box.top, box.bottom - bottom),
+      };
     });
   await page.getByRole('tab', { name: 'Artwork', exact: true }).focus();
   for (let i = 0; i < 30; i++) {
@@ -507,6 +517,7 @@ test('scrolls every focused setting fully into view on a short screen', async ({
       .toBeLessThanOrEqual(1);
   }
   expect(seen.size).toBeGreaterThanOrEqual(5);
+  expect([...seen].some((name) => name.startsWith('inspector'))).toBe(true);
 });
 
 // The last two are 1366x768 and 1280x1024 windows at 200% and 400%.
@@ -636,14 +647,17 @@ test('reaches every setting of a letterboxed film on a small phone @mobile', asy
   await expect(framesField(page)).toBeInViewport({ ratio: 1 });
   // The longest words of the row for scenes, in a film that has several.
   await importFilm(page, 'six-colors.mp4');
-  await panel(page, 'Film');
+  await closePanel(page);
   const count = page.getByText(/^Scene \d of 6$/);
   await expect(count).toBeVisible();
-  const film = page.getByRole('tabpanel', { name: 'Film' });
+  const film = page.getByRole('region', { name: 'Film', exact: true });
   for (const part of [film, count]) {
     const spare = await part.evaluate(({ clientWidth, scrollWidth }) => clientWidth - scrollWidth);
     expect(spare).toBeGreaterThanOrEqual(0);
   }
+  // On a phone as low as this one, the poster has the room of the rest at first.
+  await page.getByRole('button', { name: 'Show the frame larger' }).tap();
+  await frameOptions(page);
   const only = page.getByRole('button', { name: 'Only this scene' });
   await only.scrollIntoViewIfNeeded();
   await expect(only).toBeInViewport({ ratio: 1 });
@@ -662,6 +676,10 @@ test('changes panels without covering the poster @mobile', async ({ page, isMobi
     const top = (await open.boundingBox())?.y ?? 0;
     expect(top).toBeGreaterThanOrEqual((before?.y ?? 0) + (before?.height ?? 0));
   }
+  // The film takes as much room as a panel, so the poster stays in its place.
+  await closePanel(page);
+  const apart = async () => ((await poster.boundingBox())?.height ?? 0) - (before?.height ?? 0);
+  await expect.poll(async () => Math.abs(await apart())).toBeLessThan(8);
   const trigger = page.getByRole('button', { name: 'Export', exact: true });
   await trigger.tap();
   const dialog = page.getByRole('dialog', { name: 'Export' });

@@ -1,6 +1,6 @@
 {
   "name": "frameprint",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Turn motion into color. A studio for posters made from the frames, colors and scenes of a film, entirely in the browser.",
   "private": true,
   "license": "MIT",
