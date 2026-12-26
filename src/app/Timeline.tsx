@@ -134,10 +134,10 @@ function Strip(props: StripProps) {
   const isMarking = useRef(false);
   /** Where a finger came down that may be about to scroll, which the browser decides a little later. */
   const landed = useRef<{ x: number; y: number } | null>(null);
-  /** When the film last moved. A finger that stops it does not point at a frame. */
+  /** When the user last moved the film. A finger that stops it does not point at a frame. */
   const moved = useRef(Number.NEGATIVE_INFINITY);
   const length = size.width * zoom;
-  /** Where the running film was put from here, which is not a move of the user. */
+  /** Where the film was put from here, which is not a move of the user. */
   const put = useRef(Number.NaN);
   /** The frame that the user has moved the film to. It stays as it lies, or it would jerk. */
   const reached = useRef<number | null>(null);
@@ -153,10 +153,11 @@ function Strip(props: StripProps) {
     put.current = element.scrollLeft;
   }, [time, duration, length, isRunning]);
   const follow = () => {
-    moved.current = performance.now();
     const element = view.current;
-    if (!element || !isRunning || Math.abs(element.scrollLeft - put.current) < 2) return;
+    if (!element || Math.abs(element.scrollLeft - put.current) < 2) return;
     put.current = Number.NaN;
+    moved.current = performance.now();
+    if (!isRunning) return;
     const found = frames[nearestIndex(frames, (element.scrollLeft / length) * duration)];
     if (!found || found.time === markedFrame(studio.getState())?.time) return;
     reached.current = found.time;
@@ -169,6 +170,7 @@ function Strip(props: StripProps) {
     const { scrollLeft, clientWidth } = element;
     if (place < scrollLeft + 24 || place > scrollLeft + clientWidth - 24) {
       element.scrollLeft = place - clientWidth / 2;
+      put.current = element.scrollLeft;
     }
   }, [time, duration, zoom, isRunning]);
 

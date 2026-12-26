@@ -357,6 +357,35 @@ test('a mouse pulls the running film, and a click without a pull marks', async (
   expect(await at()).toBe(third + 1);
 });
 
+test('a tap right after a step marks the frame below the finger', async ({ page, problems }) => {
+  allow(problems, FOLLOWS_SCROLL);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await closePanel(page);
+  const at = async () => Number(await marked(page).inputValue());
+  const first = await at();
+  // The step moves the film, which is not a film that a finger could want to stop.
+  await page.locator('.strip').evaluate(async (strip) => {
+    const moved = new Promise((resolve) => {
+      strip.addEventListener('scroll', resolve, { once: true });
+    });
+    const step = document.querySelector('.frame-steps button:last-child') as HTMLElement;
+    step.click();
+    await moved;
+    const { left, width, top } = strip.getBoundingClientRect();
+    const film = strip.querySelector('.film') as HTMLElement;
+    for (const kind of ['pointerdown', 'pointerup']) {
+      film.dispatchEvent(
+        new PointerEvent(kind, {
+          ...{ bubbles: true, cancelable: true, pointerType: 'touch', pointerId: 7, button: 0 },
+          ...{ clientX: left + width / 2 + 100, clientY: top + 20 },
+        }),
+      );
+    }
+  });
+  await expect.poll(at).toBeGreaterThan(first + 5);
+});
+
 test('a finger that stops the running film marks nothing', async ({ page, problems }) => {
   allow(problems, FOLLOWS_SCROLL);
   await page.setViewportSize({ width: 390, height: 844 });
