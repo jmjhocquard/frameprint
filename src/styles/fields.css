@@ -1,0 +1,284 @@
+/* Fields */
+
+.field-name {
+  color: var(--text);
+}
+
+.text-input,
+.select,
+.number-box {
+  width: 100%;
+  min-height: 2rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  background: var(--base);
+}
+
+textarea.text-input {
+  display: block;
+  line-height: 1.35;
+  resize: vertical;
+}
+
+.text-input::placeholder {
+  color: var(--muted);
+}
+
+.text-input[aria-invalid="true"] {
+  border-color: var(--alert);
+}
+
+.text-field,
+.select-field,
+.segments-field,
+.font-field {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.select > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select[data-disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.font-about {
+  justify-content: space-between;
+}
+
+.number-field.labeled {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.number-box {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.number-box:focus-within {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.number-box input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+}
+
+.number-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 3.75rem;
+  align-items: center;
+}
+
+.range .number-box {
+  min-height: 1.5rem;
+  padding: 0 0.375rem;
+  border-color: transparent;
+  background: none;
+}
+
+.range .number-box input,
+.range .least {
+  text-align: right;
+}
+
+.range .least {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: center;
+  padding-right: 0.4375rem;
+  pointer-events: none;
+}
+
+.range-value {
+  position: relative;
+  grid-column: 3;
+}
+
+/* The name of the lowest value shows until its number is being typed. */
+.range-value[data-least]:not(:focus-within) input {
+  color: transparent;
+}
+
+.range-value[data-least]:focus-within .least {
+  display: none;
+}
+
+/* It takes the keyboard only from controls that have gone away. */
+.stage:focus {
+  outline: none;
+}
+
+.range .reset {
+  grid-column: 2;
+}
+
+.range-slider {
+  grid-column: 1 / -1;
+}
+
+.range[data-disabled] {
+  opacity: 0.45;
+}
+
+@media (hover: hover) {
+  .range .number-box:hover {
+    border-color: var(--edge);
+  }
+}
+
+.slider-control {
+  display: flex;
+  align-items: center;
+  height: 1.5rem;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.slider-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--edge);
+}
+
+.slider-track.ramp {
+  height: 0.75rem;
+  background: var(--ramp);
+}
+
+.slider-fill {
+  border-radius: 2px;
+  background: var(--text);
+}
+
+.slider-thumb {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: var(--text);
+  box-shadow: 0 0 0 2px var(--panel);
+}
+
+.channel .slider-thumb {
+  width: 0.5rem;
+  height: 1.25rem;
+  border-radius: 2px;
+  box-shadow: 0 0 0 2px var(--base);
+}
+
+.segments {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 4px;
+  background: var(--base);
+}
+
+.segment {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-width: 0;
+  min-height: 1.75rem;
+  padding: 0 0.375rem;
+  border-radius: 3px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.segment[data-checked] {
+  background: var(--hover);
+  font-weight: 600;
+}
+
+.segment[data-disabled] {
+  cursor: default;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 1.75rem;
+}
+
+.toggle-label {
+  flex: 1;
+  cursor: pointer;
+}
+
+.toggle[data-disabled] .toggle-label {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.switch {
+  flex: none;
+  width: 2.25rem;
+  height: 1.25rem;
+  padding: 2px;
+  border: 1px solid var(--edge);
+  border-radius: 0.625rem;
+  background: var(--base);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.switch-thumb {
+  display: block;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 50%;
+  background: var(--edge);
+  transition: transform 140ms var(--ease-out);
+}
+
+.switch[data-checked] {
+  border-color: var(--text);
+  background: var(--text);
+}
+
+.switch[data-checked] .switch-thumb {
+  background: var(--base);
+  transform: translateX(1rem);
+}
+
+.switch[data-disabled] {
+  opacity: 0.45;
+  cursor: default;
+}

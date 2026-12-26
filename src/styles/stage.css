@@ -1,0 +1,312 @@
+/* The poster */
+
+.stage-area {
+  grid-area: stage;
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+
+.stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: var(--stage);
+}
+
+.stage-room {
+  position: absolute;
+  /* The strip below holds the zoom buttons and the note, so that neither covers the poster. */
+  inset: 0 0 calc(var(--target) + 0.75rem);
+  overflow: hidden;
+  /* One finger moves things, two move and magnify the poster. */
+  touch-action: none;
+  user-select: none;
+}
+
+.workspace[data-alone] .stage-room {
+  inset: 0;
+}
+
+.stage-room[data-panning] {
+  cursor: grab;
+}
+
+.sheet-view {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+.poster {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* The hairline keeps the edge of a dark sheet visible against the wall. */
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.22),
+    0 2px 24px rgb(0 0 0 / 0.35);
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Two tones, so that a line shows on any artwork. */
+.outline {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 1px #000);
+}
+
+.outline.quiet {
+  stroke-opacity: 0.6;
+  stroke-width: 1;
+}
+
+.selecting {
+  fill: rgb(255 255 255 / 0.12);
+  stroke: #fff;
+  stroke-width: 1;
+  filter: drop-shadow(0 0 1px #000);
+}
+
+.guide {
+  fill: none;
+  stroke: #3fd0ff;
+  stroke-dasharray: 4 3;
+  stroke-width: 1;
+}
+
+.guide.met {
+  stroke: #ff4fd0;
+  stroke-dasharray: none;
+}
+
+.guide-column {
+  fill: rgb(63 208 255 / 0.14);
+}
+
+.handles {
+  position: absolute;
+  pointer-events: none;
+}
+
+.handle {
+  position: absolute;
+  width: 1.5rem;
+  height: 1.5rem;
+  translate: -50% -50%;
+  pointer-events: auto;
+}
+
+.handle::after {
+  position: absolute;
+  inset: calc(50% - 4px);
+  border: 1.5px solid #000;
+  border-radius: 1px;
+  background: #fff;
+  content: "";
+}
+
+.handle:is([data-handle="n"], [data-handle="s"]) {
+  cursor: ns-resize;
+}
+
+.handle:is([data-handle="e"], [data-handle="w"]) {
+  cursor: ew-resize;
+}
+
+.handle:is([data-handle="nw"], [data-handle="se"]) {
+  cursor: nwse-resize;
+}
+
+.handle:is([data-handle="ne"], [data-handle="sw"]) {
+  cursor: nesw-resize;
+}
+
+.handle.turn {
+  top: -1.75rem;
+  left: 50%;
+  cursor: grab;
+}
+
+.handle.turn::after {
+  border-radius: 50%;
+}
+
+@media (pointer: coarse) {
+  .handle {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .handle::after {
+    inset: calc(50% - 6px);
+  }
+
+  .handle.turn {
+    top: -2.25rem;
+  }
+}
+
+.view-bar {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  display: flex;
+  align-items: center;
+  border-radius: 4px;
+  background: var(--panel);
+}
+
+.zoom-value {
+  min-width: 3rem;
+  height: var(--target);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.hover-tag {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 0.5rem;
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.375rem;
+  border-radius: 4px;
+  background: var(--panel);
+  pointer-events: none;
+}
+
+.hover-tag img {
+  display: block;
+  max-width: 9rem;
+  max-height: 6rem;
+}
+
+.stage-wait,
+.stage-note {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.stage-note {
+  inset: 0.5rem 0.5rem auto;
+  padding: 0.625rem 0.75rem;
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.demo-note {
+  position: absolute;
+  right: 11.5rem;
+  bottom: 0.5rem;
+  left: 0.75rem;
+  display: grid;
+  align-content: center;
+  min-height: var(--target);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.workspace[data-alone] .demo-note {
+  display: none;
+}
+
+.notices {
+  position: absolute;
+  z-index: 6;
+  bottom: 3.25rem;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 0.375rem;
+  width: max-content;
+  max-width: calc(100% - 1rem);
+  transform: translateX(-50%);
+}
+
+.message {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  max-width: 38rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.375rem 0.25rem 0.875rem;
+  border-radius: 6px;
+  background: var(--base);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 6px 18px rgb(0 0 0 / 0.35);
+}
+
+.message[data-tone="error"] > svg {
+  color: var(--alert);
+}
+
+.message-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Of one size whatever it says, or its button would move away under the pointer. */
+.message.job {
+  width: 28rem;
+  max-width: 100%;
+}
+
+.job .message-text {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 0.375rem;
+  white-space: nowrap;
+}
+
+.job-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.job progress {
+  flex: 0 1 9rem;
+}
+
+progress {
+  flex: 1;
+  width: 9rem;
+  min-width: 4rem;
+  height: 4px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 2px;
+  background: var(--line);
+  appearance: none;
+}
+
+progress::-webkit-progress-bar {
+  background: var(--line);
+}
+
+progress::-webkit-progress-value {
+  background: var(--lamp);
+}
+
+progress::-moz-progress-bar {
+  background: var(--lamp);
+}

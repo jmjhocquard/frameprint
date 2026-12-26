@@ -1,0 +1,61 @@
+/* The room */
+
+.workspace {
+  display: grid;
+  grid-template:
+    "toolbar toolbar toolbar" 3rem
+    "panels stage inspector" minmax(0, 1fr)
+    "timeline timeline timeline" auto / auto minmax(0, 1fr) auto;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--panel);
+}
+
+.workspace,
+.stage {
+  transition: background-color 400ms ease;
+}
+
+.workspace[data-alone] {
+  grid-template: "stage" minmax(0, 1fr) / minmax(0, 1fr);
+  background: var(--stage);
+}
+
+.alone-bar {
+  position: absolute;
+  z-index: 5;
+  top: max(0.5rem, env(safe-area-inset-top));
+  right: 0.5rem;
+  border-radius: 3px;
+  background: var(--panel);
+}
+
+.drop-note {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 3px solid var(--lamp);
+  background: rgb(0 0 0 / 0.72);
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-stretch: 125%;
+  text-align: center;
+  pointer-events: none;
+}
+
+.crash {
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  gap: 1rem;
+  max-width: 34rem;
+  min-height: 100dvh;
+  padding: 2rem;
+}
+
+.crash h1 {
+  font-size: 1.75rem;
+  font-stretch: 125%;
+}

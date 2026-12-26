@@ -1,0 +1,297 @@
+/* Touch needs more room */
+
+@media (pointer: coarse) {
+  :root {
+    --target: 2.75rem;
+  }
+
+  .slider-control {
+    height: 2.75rem;
+  }
+
+  .slider-thumb {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+
+  .segment,
+  .menu-item,
+  .toggle,
+  .select,
+  .text-input,
+  .number-box,
+  .section-trigger,
+  .part {
+    min-height: 2.75rem;
+  }
+
+  .reset,
+  button.chip {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .film-bar .button,
+  .moment-bar .button,
+  .section-head .button {
+    height: 2.75rem;
+  }
+
+  .layer .icon-button {
+    min-width: 2.25rem;
+  }
+
+  /* Smaller letters would make iOS zoom into the page. */
+  input,
+  textarea {
+    font-size: 1rem;
+  }
+}
+
+/* Windows with little height: the film gets lower before the poster does */
+
+@media (max-height: 719px) and (min-width: 600px) {
+  .strip {
+    --times: 0px;
+    height: var(--film-height, 3.5rem);
+    max-height: 22dvh;
+  }
+
+  .timeline {
+    gap: 0.25rem;
+    padding-block: 0.375rem;
+  }
+}
+
+@media (max-width: 1099px) {
+  /* Still read out: whether the poster is saved. */
+  .project-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .film-bar,
+  .moment-bar,
+  .moment-actions {
+    flex-wrap: wrap;
+  }
+}
+
+/* Phones: the poster on top, below it one panel at a time over a bar of tabs */
+
+@media (max-width: 599px) and (min-height: 400px) {
+  .workspace {
+    grid-template:
+      "toolbar" 3.25rem
+      "stage" minmax(0, 1fr)
+      "panels" auto / minmax(0, 1fr);
+  }
+
+  .toolbar {
+    gap: 0.25rem;
+    padding: 0 0.25rem;
+  }
+
+  .wordmark {
+    display: none;
+  }
+
+  .project {
+    flex: 1;
+  }
+
+  .panels {
+    flex-direction: column-reverse;
+  }
+
+  .rail {
+    flex-direction: row;
+    width: auto;
+    overflow: auto hidden;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--line);
+  }
+
+  /* Half a tab at the edge shows that there are more of them. */
+  .rail-tab {
+    flex: 1 0 calc(100% / 6.5);
+  }
+
+  .rail-tab[data-active]::after {
+    inset: 0 0 auto;
+    width: auto;
+    height: 2px;
+  }
+
+  .panel {
+    width: auto;
+    height: 44dvh;
+    padding-bottom: 1rem;
+  }
+
+  .looks,
+  .art-options {
+    grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  }
+
+  .look-note {
+    display: none;
+  }
+
+  .export-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .export-sheet canvas {
+    max-height: 26dvh;
+  }
+
+  .moment-words {
+    flex: 1 1 0;
+  }
+
+  .strip {
+    flex: none;
+    height: 6.375rem;
+    max-height: none;
+  }
+
+  .film-bar .select {
+    width: 100%;
+  }
+
+  .view-bar {
+    right: 0.25rem;
+    bottom: 0.25rem;
+  }
+}
+
+@media (max-height: 499px) and (min-width: 600px), (max-height: 399px) {
+  .workspace {
+    grid-template-rows: 2.75rem minmax(0, 1fr) 0;
+  }
+
+  .rail-tab {
+    height: 2.75rem;
+  }
+
+  .strip {
+    flex: none;
+    height: 5rem;
+    max-height: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .film-span .secondary {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 419px) and (min-height: 400px) {
+  .rail-tab {
+    flex-basis: calc(100% / 5.5);
+  }
+}
+
+@media (max-width: 339px) and (min-height: 400px) {
+  .rail-tab {
+    flex-basis: calc(100% / 4.5);
+  }
+}
+
+/* Beside a panel there is no room for the note, and the poster itself says that it is a demo. */
+@media (max-height: 399px) and (max-width: 759px) {
+  .demo-note {
+    display: none;
+  }
+}
+
+@media (max-width: 599px) {
+  /* Over the strip with the zoom, because above it would be the title of the poster. */
+  .notices {
+    bottom: 0.25rem;
+    width: calc(100% - 0.5rem);
+    max-width: none;
+  }
+
+  /* Beside the zoom there is room for two short lines. */
+  .demo-extra {
+    display: none;
+  }
+}
+
+/* An open panel leaves no room for the poster, so messages lie over the whole window. */
+@media (max-width: 599px) and (max-height: 399px) {
+  .notices {
+    position: fixed;
+    /* Beside the tabs, which stay within reach. */
+    left: 4.5rem;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+    width: calc(100% - 4.75rem);
+    transform: none;
+  }
+
+  .message progress {
+    min-width: 1.5rem;
+  }
+}
+
+@media (max-width: 359px) {
+  /* A letter or two of it would say nothing. The menu leads to the list of projects. */
+  .project,
+  .demo-note {
+    display: none;
+  }
+
+  .toolbar .actions {
+    gap: 0.125rem;
+    margin-left: auto;
+  }
+
+  .toolbar .button.primary {
+    padding-inline: 0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: it has to win over every transition */
+    transition-duration: 0ms !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .chip,
+  .film-band,
+  .poster,
+  .slider-track.ramp {
+    forced-color-adjust: none;
+  }
+
+  .segment[data-checked],
+  .art-option[data-checked],
+  .pairing[data-checked],
+  .rail-tab[data-active],
+  .layer[data-selected] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .slider-thumb,
+  .switch-thumb {
+    background: ButtonText;
+  }
+}

@@ -1,0 +1,144 @@
+/* Tools: a rail of tabs and the open panel */
+
+.panels {
+  grid-area: panels;
+  display: flex;
+  min-height: 0;
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  width: 4.25rem;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.rail-tab {
+  position: relative;
+  display: grid;
+  flex: none;
+  justify-items: center;
+  align-content: center;
+  gap: 0.1875rem;
+  height: 3.375rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.rail-tab:focus-visible {
+  outline-offset: -2px;
+}
+
+.rail-tab[data-active] {
+  background: var(--raised);
+  color: var(--text);
+}
+
+/* The open tab is marked with the light of the frame, on the side of its panel. */
+.rail-tab[data-active]::after {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 2px;
+  background: var(--lamp);
+  content: "";
+}
+
+.panel,
+.inspector {
+  width: 18rem;
+  padding: 0.75rem 0.875rem 2rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--line) transparent;
+  scrollbar-width: thin;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+.panel:focus-visible {
+  outline-offset: -2px;
+}
+
+.panel-title,
+.inspector-head h2 {
+  font-size: 1.0625rem;
+  font-stretch: 125%;
+}
+
+.inspector {
+  grid-area: inspector;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.inspector-head {
+  display: flex;
+  align-items: center;
+}
+
+.inspector-head h2 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.section + .section,
+.section + .art-gallery {
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--line);
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 1.75rem;
+}
+
+.section-head .button {
+  height: 1.75rem;
+}
+
+.section-body {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+}
+
+.section-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 1.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.section-trigger svg {
+  transition: transform 160ms var(--ease-out);
+}
+
+.section-trigger[data-panel-open] svg {
+  transform: rotate(180deg);
+}
