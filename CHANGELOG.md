@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.2.0
 
 Choosing a frame and its color comes first.
 
@@ -10,6 +10,7 @@ Choosing a frame and its color comes first.
 - The properties show beside the poster only while something is selected. What was in that column about the marked frame is in a window beside its time.
 - The Film panel folds once a film is chosen, and a project that is opened begins without a panel. On a phone, a panel takes the place of the film and leads back to it.
 - The arrow keys go on from the frame that is shown. They could begin at another one while none had been marked.
+- In a window that is low but wide, the film has its place beside the poster.
 - Ctrl+Z works after a press that switched its own button off.
 
 ## 2.1.0

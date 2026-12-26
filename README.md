@@ -4,7 +4,7 @@
 
 [Open Frameprint](https://jmjhocquard.github.io/frameprint/)
 
-![The Frameprint studio with the film Tears of Steel: looks on the left, a poster of colored ridges in the middle, the marked frame with its colors on the right, and the film strip along the bottom](docs/screenshots/desktop.png)
+![The Frameprint studio with the film Tears of Steel: a poster of colored ridges fills the window, and below it the marked frame stands with its time and its colors beside the film strip](docs/screenshots/desktop.png)
 
 The app opens on a short sequence drawn by the code. No film at hand? Open _Sintel_, _Big Buck Bunny_ or _Tears of Steel_ from the Film panel; their frames come with the app.
 
@@ -21,6 +21,7 @@ The app opens on a short sequence drawn by the code. No film at hand? Open _Sint
 Drop a video on the page. Frameprint reads up to 240 moments of it, each at full resolution up to 1920 pixels, and finds scenes, fades, dark frames, repeats and black bars.
 
 - **Choose the frames:** evenly in time, by scene, where the picture changes, by the most different colors, or by hand. Changing your mind needs no second reading.
+- **Find one exact frame:** its picture, its time and its colors stand beside the film. Step from frame to frame, by key or by finger, and use it or leave it out.
 - **Work on the film strip:** set in and out points, go from scene to scene, leave frames out, swap one for its neighbor, or change their order.
 - **Leave out what says little:** dark frames, even tones, repeats and end credits are skipped on a new poster, and can be brought back.
 - **Look closer:** read more moments around a place, up to 600 for a film.
@@ -36,7 +37,7 @@ There are 39, each with settings of its own: color fields, photographs, abstract
 
 ### Work with color
 
-Every frame has seven colors to choose from, among them its average, its largest group and the one that stands out. The film as a whole gets a palette of 2 to 16 colors. Lock some, merge others, sort them, shift their lightness, saturation and contrast, or replace one with your own. Each color shows where in the film it is, with the frames that have most of it. Export the palette as CSS, JSON, GPL or ASE. [How colors are measured](docs/COLOR.md)
+Mark a frame, take one of its colors, and give it to the paper, the title, the palette or whatever is selected, with one press. In an artwork, a frame stands for one color, which you choose from seven kinds, among them its average, its largest group and the one that stands out. The film as a whole gets a palette of 2 to 16 colors. Lock some, merge others, sort them, shift their lightness, saturation and contrast, or replace one with your own. Each color shows where in the film it is, with the frames that have most of it. Export the palette as CSS, JSON, GPL or ASE. [How colors are measured](docs/COLOR.md)
 
 ### Set the type
 
@@ -63,7 +64,7 @@ There are 18 sheet sizes, from A5 to A1 and from 8 × 10 inches to the 27 × 40 
 Projects save themselves in your browser and are there on your next visit. Save one as a file to move it to another device; the file holds small pictures and colors of the film, not the video. Fonts of your own have to be imported there again.
 
 <p>
-  <img src="docs/screenshots/mobile.png" width="300" alt="Frameprint on a phone: a poster of Sintel above a choice of looks">
+  <img src="docs/screenshots/mobile.png" width="300" alt="Frameprint on a phone: a poster of Sintel, below it the marked frame with its colors, and the film that runs under a mark">
   <img src="docs/screenshots/mobile-color.png" width="300" alt="The palette of the same film on a phone, with the share of each color">
 </p>
 

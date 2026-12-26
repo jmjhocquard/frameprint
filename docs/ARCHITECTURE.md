@@ -39,6 +39,13 @@ How Frameprint is put together, and why. Related pages: [color](COLOR.md), [the 
 - If samples are more than four seconds apart, a key frame near the moment may stand in for it. The true time is stored either way.
 - Large pictures are read again from the file at full size when a composition needs them; without the file the small picture is used, and the interface says so.
 
+## Workspace
+
+- The marked frame is one thing everywhere: `markedFrame` in the studio store. The film, the poster, the arrow keys and `FrameCard` (picture, time, colors, and what the poster gets of them) read and set the same one.
+- `App.tsx` decides where the film stands, by the window: below the stage (`dock`), on a phone below or beside the poster (`phone`, `side`), or in its panel where there is no room for either (`panel`). `FrameCard` and the film always go together.
+- On a phone the film scrolls under a mark that stays in the middle. A scroll marks the nearest frame, and a frame that is marked elsewhere scrolls the film; `Strip` in `Timeline.tsx` remembers which of the two came first, so that they do not answer each other.
+- The properties of a selection lie over the edge of the stage from 1280 pixels up, and in the Layers panel below that. The stage only makes room if they would cover the poster.
+
 ## Poster document
 
 `PosterDoc` is plain, versioned JSON: composition and its parameters, format, layout scheme, palette, paper, and a list of elements with stable ids.
