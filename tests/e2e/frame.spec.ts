@@ -28,15 +28,20 @@ const hexOf = (rgb: string) =>
     .map((v) => Number(v).toString(16).padStart(2, '0'))
     .join('')}`;
 
-for (const [width, height] of [
-  [1440, 900],
-  [1024, 768],
-  [820, 1180],
-  [390, 844],
-  [844, 390],
-  [667, 375],
+/** With the least height of the poster: about what 2.1.0 gave it when a frame was being chosen. */
+for (const [width, height, least] of [
+  [1440, 900, 650],
+  [1024, 768, 490],
+  [820, 1180, 605],
+  [820, 700, 455],
+  [740, 600, 355],
+  [390, 844, 309],
+  [360, 640, 194],
+  [320, 640, 194],
+  [844, 390, 318],
+  [667, 375, 303],
   // As low as a phone and as wide as a desk: the film stands beside the poster there too.
-  [1024, 440],
+  [1024, 440, 200],
 ] as const) {
   test(`shows picture, time, colors and film together at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -52,6 +57,8 @@ for (const [width, height] of [
     }
     await expect(page.locator('.strip')).toBeInViewport({ ratio: 0.99 });
     expect(film.width).toBeGreaterThan(200);
+    const poster = await page.getByTestId('poster').boundingBox();
+    expect(poster?.height).toBeGreaterThanOrEqual(least);
     // Nothing of a button may lie outside of it, or of the window.
     const cut = await page.locator('.timeline').evaluate((timeline) =>
       [...timeline.querySelectorAll('button')]
@@ -146,6 +153,32 @@ test('says so when title and paper get the same color', async ({ page }) => {
     await expect(second).toBeEnabled();
     await page.keyboard.press('ControlOrMeta+z');
     await expect(first).toBeEnabled();
+  }
+});
+
+test('a message on a phone leaves the buttons of the frame free', async ({ page }) => {
+  await open(page);
+  for (const [width, height] of [
+    [390, 844],
+    [320, 640],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await closePanel(page);
+    for (const name of ['Color the paper', 'Color the title']) {
+      await page.getByRole('button', { name }).click();
+    }
+    const message = page.locator('.message').filter({ hasText: 'nearly the same color' });
+    await expect(message).toBeInViewport({ ratio: 0.99 });
+    const [top, bottom] = await Promise.all([
+      message.boundingBox().then((box) => box?.y ?? 0),
+      page
+        .locator('.use-color')
+        .boundingBox()
+        .then((box) => (box ? box.y + box.height : Number.NaN)),
+    ]);
+    expect(top).toBeGreaterThanOrEqual(bottom);
+    await message.getByRole('button', { name: 'Undo' }).click();
+    await page.keyboard.press('ControlOrMeta+z');
   }
 });
 
@@ -279,32 +312,43 @@ test('from a video over an exact frame and its color to the file', async ({ page
   }
 });
 
-test('folds the picture and its colors away on a phone, and keeps it so', async ({ page }) => {
+test('shows the marked frame small or large on a phone, and keeps it so', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
   await closePanel(page);
   const height = async () => (await page.getByTestId('poster').boundingBox())?.height ?? 0;
   const usual = await height();
+  const card = page.getByRole('region', { name: 'Marked frame' });
+  const picture = card.locator('button.marked');
+  const paper = card.getByRole('button', { name: 'Color the paper' });
+  const copy = card.getByRole('button', { name: /^Copy #/ });
+  await expect(copy).toBeVisible();
   // Whoever works with the keyboard stays on the button, both ways.
-  const fold = page.locator('.frame-fold');
-  await fold.press('Enter');
-  await expect(fold).toHaveAccessibleName('Show the picture and its colors');
-  await expect(fold).toBeFocused();
-  await fold.press('Enter');
-  await expect(page.locator('.marked')).toHaveCount(1);
-  await expect(fold).toBeFocused();
-  await page.getByRole('button', { name: 'Hide the picture and its colors' }).click();
-  await expect(page.locator('.marked')).toHaveCount(0);
-  await expect(page.locator('.marked-time')).toBeInViewport();
-  await expect(page.getByRole('button', { name: 'Frame after' })).toBeInViewport({ ratio: 1 });
-  await expect.poll(height).toBeGreaterThan(usual);
-  await expect.poll(() => storedSetting(page, 'frame-open')).toBe(false);
+  await picture.press('Enter');
+  await expect(picture).toHaveAccessibleName('Show the frame larger');
+  await expect(picture).toBeFocused();
+  await picture.press('Enter');
+  await expect(copy).toBeVisible();
+  await expect(picture).toBeFocused();
+  await page.getByRole('button', { name: 'Show the frame smaller' }).click();
+  // The poster gets the room, and the colors can still be chosen and used.
+  await expect.poll(height).toBeGreaterThan(usual + 40);
+  await expect(copy).toHaveCount(0);
+  for (const part of [picture, paper, page.getByRole('button', { name: 'Frame after' })]) {
+    await expect(part).toBeInViewport({ ratio: 0.99 });
+  }
+  const color = card.getByRole('radio').nth(2);
+  await color.click();
+  await paper.click();
+  const hex = (await color.getAttribute('aria-label')) as string;
+  await expect(page.locator('.poster rect').first()).toHaveAttribute('fill', hex);
+  await expect.poll(() => storedSetting(page, 'frame-large')).toBe(false);
   await page.reload();
   await idle(page);
   await closePanel(page);
-  await expect(page.locator('.marked')).toHaveCount(0);
+  await expect(picture).toHaveAccessibleName('Show the frame larger');
   await menu(page, 'Reset the workspace');
-  await expect(page.locator('.marked')).toHaveCount(1);
+  await expect(picture).toHaveAccessibleName('Show the frame smaller');
 });
 
 test('a panel on a phone lies where the film was, and leads back to it', async ({ page }) => {

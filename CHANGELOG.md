@@ -4,7 +4,7 @@
 
 Choosing a frame and its color comes first.
 
-- The marked frame stands beside the film, or right above it: its picture, its time and its colors in one place. On small phones the picture and the colors are folded at first.
+- The marked frame stands beside the film, or right above it: its picture, its time and its colors in one place. Where it takes room from the poster, a press on the picture makes it small or large.
 - A color of the frame goes to the paper, the palette or the title with one press, or to a text or shape that is selected.
 - Buttons go from frame to frame, for fingers too. On a phone the film runs under a mark that stays in the middle.
 - The properties show beside the poster only while something is selected. What was in that column about the marked frame is in a window beside its time.

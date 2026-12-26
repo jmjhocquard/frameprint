@@ -328,15 +328,17 @@ export function TextInput(props: TextInputProps) {
 export function Section(props: {
   title: string;
   isFolded?: boolean;
+  /** In a window of its own, it is the first heading. */
+  isFirst?: boolean;
   action?: ReactNode;
   children: ReactNode;
 }) {
-  const { title, isFolded, action, children } = props;
+  const { title, isFolded, isFirst, action, children } = props;
   if (isFolded === undefined) {
     return (
       <section className="section">
         <div className="section-head">
-          <h3>{title}</h3>
+          <h3 aria-level={isFirst ? 2 : undefined}>{title}</h3>
           {action}
         </div>
         <div className="section-body">{children}</div>

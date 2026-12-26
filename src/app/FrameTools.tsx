@@ -35,8 +35,8 @@ import { useInsteadOfPanel } from './overPanel.ts';
 import { putOnPoster } from './PicturePicker.tsx';
 import { METHODS } from './panels/Artwork.tsx';
 import { stepFrame } from './shortcuts.ts';
-import { isFrameOpen, useAtom } from './ui.ts';
-import { showFrame } from './workspace.ts';
+import { isFrameLarge, useAtom } from './ui.ts';
+import { showFrameLarge } from './workspace.ts';
 
 /**
  * Where the film stands: below the stage, on a phone below or beside the poster, or, where there is
@@ -280,7 +280,7 @@ function UseColor({ hex }: { hex: string }) {
 }
 
 /** The colors of a frame, of which one is chosen, and what can be done with that one. */
-function FrameColors({ frame }: { frame: Frame }) {
+function FrameColors({ frame, isShort }: { frame: Frame; isShort: boolean }) {
   const { method } = useDoc().art;
   const reading = frameHex(frame, method);
   // Two main colors can round to the same value.
@@ -318,17 +318,19 @@ function FrameColors({ frame }: { frame: Frame }) {
         ))}
       </RadioGroup>
       <div className="frame-color-row">
-        <Button
-          className="button quiet number copy-color"
-          aria-label={
-            hex === reading ? `Copy ${hex}, the ${method} color` : `Copy ${hex}, a main color`
-          }
-          title="Copy"
-          onClick={() => void copyText(hex)}
-        >
-          <span className="chip" style={{ background: hex }} />
-          {hex.toUpperCase()}
-        </Button>
+        {!isShort && (
+          <Button
+            className="button quiet number copy-color"
+            aria-label={
+              hex === reading ? `Copy ${hex}, the ${method} color` : `Copy ${hex}, a main color`
+            }
+            title="Copy"
+            onClick={() => void copyText(hex)}
+          >
+            <span className="chip" style={{ background: hex }} />
+            {hex.toUpperCase()}
+          </Button>
+        )}
         <UseColor hex={hex} />
       </div>
     </>
@@ -337,45 +339,44 @@ function FrameColors({ frame }: { frame: Frame }) {
 
 /**
  * The marked frame beside the film: its picture, its time and its colors, and what the poster gets of
- * them. What is needed less often is in a window of its own.
+ * them. What is needed less often is in a window of its own. Where it stands above the film it takes
+ * room from the poster, so there it has a short form, which its picture opens and closes.
  */
 export function FrameCard({ place }: { place: FilmPlace }) {
   const frame = useStudio(markedFrame);
   const isNarrow = useMedia(NARROW);
   const isHigh = useMedia(place === 'phone' ? '(min-height: 700px)' : '(min-height: 900px)');
-  const wanted = useAtom(isFrameOpen);
-  // Beside the film it takes no room from the poster.
-  const canFold = place === 'phone' || (place === 'dock' && isNarrow);
-  const isOpen = !canFold || (wanted ?? isHigh);
-  const isStacked = isOpen && place !== 'dock';
-  const more = (
-    <div key="more" className="frame-more">
-      <FrameOptions hasScene={!useSceneInBar(place)} />
-      {canFold && (
-        <IconButton
-          className="frame-fold"
-          label={isOpen ? 'Hide the picture and its colors' : 'Show the picture and its colors'}
-          side="top"
-          aria-expanded={isOpen}
-          onClick={() => showFrame(!isOpen)}
-        >
-          <Icon name="CaretDown" size={16} />
-        </IconButton>
-      )}
-    </div>
-  );
+  const wanted = useAtom(isFrameLarge);
+  const hasScene = !useSceneInBar(place);
+  const isAbove = place === 'phone' || (place === 'dock' && isNarrow);
+  const isShort = isAbove && !(wanted ?? isHigh);
+  const picture = frame?.picture && <img src={frame.picture} alt="" />;
+  const name = isShort ? 'Show the frame larger' : 'Show the frame smaller';
+  const more = <FrameOptions key="more" hasScene={hasScene} />;
   const choices = [<FrameSteps key="steps" />, <UseToggle key="use" />];
   return (
-    <section className="frame-card" aria-label="Marked frame" data-folded={!isOpen || undefined}>
-      {isOpen && (
-        <div className="marked">{frame?.picture && <img src={frame.picture} alt="" />}</div>
+    <section className="frame-card" aria-label="Marked frame" data-short={isShort || undefined}>
+      {isAbove ? (
+        <Button
+          className="marked"
+          aria-label={name}
+          title={name}
+          onClick={() => showFrameLarge(isShort)}
+        >
+          {picture}
+          <span className="marked-size">
+            <Icon name="CaretDown" size={14} />
+          </span>
+        </Button>
+      ) : (
+        <div className="marked">{picture}</div>
       )}
       <div className="frame-head">
         <MomentWords />
-        {/* In the order in which they are seen. With keys, the button that folds keeps the focus. */}
-        {isStacked ? [more, ...choices] : [...choices, more]}
+        {/* In the order in which they are seen. */}
+        {isShort || place === 'dock' ? [...choices, more] : [more, ...choices]}
       </div>
-      {isOpen && frame && <FrameColors frame={frame} />}
+      {frame && <FrameColors frame={frame} isShort={isShort} />}
     </section>
   );
 }
@@ -397,7 +398,7 @@ function FrameOptions({ hasScene }: { hasScene: boolean }): ReactNode {
   return (
     <Popover.Root>
       <Popover.Trigger
-        className="icon-button"
+        className="icon-button frame-more"
         aria-label="More about this frame"
         title="More about this frame"
         disabled={!hasFrame}
@@ -468,7 +469,7 @@ function FrameSettings() {
               ? 'This frame shows the end credits.'
               : null;
   return (
-    <Section title="This frame">
+    <Section title="This frame" isFirst>
       <Segments
         label="On the poster"
         value={isByHand ? (isUsed ? 'always' : 'never') : choice}

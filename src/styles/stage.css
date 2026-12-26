@@ -183,6 +183,14 @@
   flex-direction: column;
   justify-content: center;
   width: 3rem;
+  container-type: size;
+}
+
+/* Lower than its five buttons: two fingers magnify as well, and nothing may lie over the frame. */
+@container (max-height: 13.5rem) {
+  .view-bar > :is(.zoom-value, .zoom-value ~ *, :has(+ .zoom-value)) {
+    display: none;
+  }
 }
 
 .zoom-value {

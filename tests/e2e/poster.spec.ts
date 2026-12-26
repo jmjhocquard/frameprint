@@ -655,8 +655,8 @@ test('reaches every setting of a letterboxed film on a small phone @mobile', asy
     const spare = await part.evaluate(({ clientWidth, scrollWidth }) => clientWidth - scrollWidth);
     expect(spare).toBeGreaterThanOrEqual(0);
   }
-  // On a phone as low as this one, the poster has the room of the picture at first.
-  await page.getByRole('button', { name: 'Show the picture and its colors' }).tap();
+  // On a phone as low as this one, the poster has the room of the rest at first.
+  await page.getByRole('button', { name: 'Show the frame larger' }).tap();
   await frameOptions(page);
   const only = page.getByRole('button', { name: 'Only this scene' });
   await only.scrollIntoViewIfNeeded();

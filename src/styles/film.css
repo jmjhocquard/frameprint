@@ -48,6 +48,34 @@
   grid-area: picture;
   width: min(calc(var(--card) * 1.8), 24vw);
   min-height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+button.marked {
+  cursor: pointer;
+}
+
+/* In a corner of the picture: a press makes it larger or smaller. */
+.marked-size {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  background: rgb(0 0 0 / 0.72);
+  color: #fff;
+}
+
+.marked-size svg {
+  transition: transform 160ms var(--ease-out);
+}
+
+.frame-card[data-short] .marked-size svg {
+  transform: rotate(180deg);
 }
 
 /* Black around it, as in the gate of a projector. It never decides how high the film is. */
@@ -91,8 +119,7 @@
   text-overflow: ellipsis;
 }
 
-.frame-steps,
-.frame-more {
+.frame-steps {
   display: flex;
   flex: none;
 }
@@ -103,14 +130,6 @@
 
 .use-toggle {
   min-width: 6.5rem;
-}
-
-.frame-fold svg {
-  transition: transform 160ms var(--ease-out);
-}
-
-.frame-card[data-folded] .frame-fold svg {
-  transform: rotate(180deg);
 }
 
 /* The colors of the frame as one strip, of which one is taken. */

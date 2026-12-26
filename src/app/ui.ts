@@ -82,10 +82,10 @@ export const isColumnShown = atom(false);
 /** How much of the stage that column lies over, in pixels. */
 export const columnCover = atom(0);
 /**
- * Whether the picture and the colors of the marked frame show above the film, where that takes room
- * from the poster. `null` leaves it to the height of the window.
+ * Whether the marked frame shows large above the film, where that takes room from the poster.
+ * `null` leaves it to the height of the window.
  */
-export const isFrameOpen = atom<boolean | null>(null);
+export const isFrameLarge = atom<boolean | null>(null);
 /** How many times longer the film is than the window for it. */
 export const filmZoom = atom(1);
 /** Prints are judged in neutral light. The dark room is for working at night. */

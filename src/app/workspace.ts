@@ -4,7 +4,7 @@ import {
   columnWidth,
   filmHeight,
   isColumnOpen,
-  isFrameOpen,
+  isFrameLarge,
   panelWidth,
   room,
   sheetShare,
@@ -46,13 +46,13 @@ export async function restoreWorkspace() {
   const [keys, column, frame, light, ...sizes] = await Promise.all([
     readSetting('single-keys'),
     readSetting('column'),
-    readSetting('frame-open'),
+    readSetting('frame-large'),
     readSetting('room'),
     ...REACHES.map(({ setting }) => readSetting(setting)),
   ]);
   singleKeys.set(keys !== false);
   isColumnOpen.set(column !== false);
-  isFrameOpen.set(typeof frame === 'boolean' ? frame : null);
+  isFrameLarge.set(typeof frame === 'boolean' ? frame : null);
   room.set(light === 'dark' ? 'dark' : 'light');
   REACHES.forEach((reach, i) => {
     const size = sizes[i];
@@ -64,9 +64,9 @@ export function showColumn(isOpen: boolean) {
   isColumnOpen.set(isOpen);
   void writeSetting('column', isOpen);
 }
-export function showFrame(isOpen: boolean | null) {
-  isFrameOpen.set(isOpen);
-  void writeSetting('frame-open', isOpen);
+export function showFrameLarge(isLarge: boolean | null) {
+  isFrameLarge.set(isLarge);
+  void writeSetting('frame-large', isLarge);
 }
 export function chooseRoom(next: 'light' | 'dark') {
   room.set(next);
@@ -80,5 +80,5 @@ export function resetWorkspace() {
     void writeSetting(setting, null);
   }
   showColumn(true);
-  showFrame(null);
+  showFrameLarge(null);
 }
