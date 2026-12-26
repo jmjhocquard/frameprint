@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultDoc, type PosterDoc } from '../../src/doc/document.ts';
+import { FIRST_SELECTION } from '../../src/doc/first.ts';
 import {
   convert,
   formatProblem,
@@ -120,6 +121,14 @@ describe('readDoc', () => {
     expect(read.fields.title).toBe('abc\nd');
   });
 
+  it('leaves nothing more out of posters from before that was a rule', () => {
+    const { skipCredits: _, least: _l, ...selection } = copy().selection;
+    expect(readDoc({ ...copy(), selection }).selection).toEqual({
+      ...{ ...selection, skipCredits: false, least: 0 },
+    });
+    expect(() => readDoc(withValue('selection.skipCredits', 1))).toThrow(DocError);
+  });
+
   it('says so when a file is newer than the app', () => {
     expect(() => readDoc({ version: 99 })).toThrow(/newer version/);
   });
@@ -135,7 +144,7 @@ describe('readDoc', () => {
     expect(doc.fields.title).toBe('Old');
     // Everything it did not know is as version 2.0 had it, and stays so.
     expect(doc.edition).toBe(1);
-    expect(doc.selection).toMatchObject({ skipDark: false, skipFlat: false, skipRepeats: false });
+    expect(doc.selection).toEqual({ ...FIRST_SELECTION, count: 48 });
     expect(doc.layout).toMatchObject({ scheme: 'foot', margin: 0.05, gap: 0.04, artShare: 0.8 });
     expect(doc.type.text).toMatchObject({ font: 'archivo', axes: { wdth: 88 }, leading: 1.28 });
     expect(pixelSize(doc.format)).toEqual({ width: 3000, height: 1688 });

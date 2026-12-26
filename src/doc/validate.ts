@@ -141,6 +141,9 @@ const selection = shape<Selection>({
   skipDark: bool,
   skipFlat: bool,
   skipRepeats: bool,
+  // Posters from before these rules were there do not change because of them.
+  skipCredits: orUsual(bool, FIRST_SELECTION.skipCredits),
+  least: orUsual((value, path) => Math.round(num(0, 240)(value, path)), FIRST_SELECTION.least),
   excluded: list(time, LIMITS.times),
   included: list(time, LIMITS.times),
   replaced: list(pair, LIMITS.times),

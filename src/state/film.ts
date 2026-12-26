@@ -95,7 +95,8 @@ export function samplesOf(film: FilmScan, selection: Selection): (Frame | null)[
   }
   const { expected, frames } = film;
   const count = Math.min(selection.count, expected);
-  // The same moments that an even selection takes in the end, so that nothing moves then.
+  // The same moments that an even selection takes in the end, so that little moves then: only what a
+  // rule leaves out, which is known once everything has been read.
   return Array.from({ length: count }, (_, n) => {
     return frames[Math.ceil(((n + 0.5) * expected) / count) - 1] ?? null;
   });

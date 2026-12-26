@@ -23,6 +23,7 @@ What a user designs is a `PosterDoc`: plain JSON, defined in `src/doc/document.t
 - `style` of a text holds only what differs from the layout and the voices.
 - Moments are named by their time in seconds. A time counts as a moment of the film if it is within 2 ms of it.
 - There is always exactly one artwork.
+- The four `selection.skip` rules are on in a new poster and leave out moments that say little. Where too few are left they give way, first the one about repeats, then empty, dark and credits, until `selection.least` moments are left, so a dark or still film has a poster too. In older documents `skipCredits` is off and `least` is 0.
 
 ## Files
 

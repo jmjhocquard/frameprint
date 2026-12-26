@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Rgb } from '../../src/core/color.ts';
 import type { Frame } from '../../src/core/film.ts';
 import { parseTime } from '../../src/core/sampling.ts';
-import { scenesOf, describe as traitsOf } from '../../src/core/scan.ts';
+import { creditsOf, scenesOf, describe as traitsOf } from '../../src/core/scan.ts';
 import {
   apportion,
   DEFAULT_SELECTION,
@@ -12,6 +12,7 @@ import {
   type Selection,
   select,
 } from '../../src/core/selection.ts';
+import { FIRST_SELECTION } from '../../src/doc/first.ts';
 import { frame } from './support.ts';
 
 /** A flat picture of one color. */
@@ -21,6 +22,7 @@ const plain = (time: number, rgb: Rgb, light = 0.6): Frame =>
     average: rgb,
     dominant: rgb,
     vivid: rgb,
+    highlight: rgb,
     grid: Array.from({ length: 16 * 9 }, () => rgb).flat(),
     light: { low: 0.1, mean: light / 2, high: light },
   });
@@ -38,7 +40,7 @@ const film = scanOf(
   Array.from({ length: 100 }, (_, i) => plain(i, i < 60 ? RED : i < 66 ? BLUE : GREEN)),
 );
 const pick = (over: Partial<Selection>, scan = film) =>
-  select(scan, { ...DEFAULT_SELECTION, count: 10, ...over });
+  select(scan, { ...FIRST_SELECTION, count: 10, ...over });
 
 describe('select', () => {
   it('spreads even samples over the film', () => {
@@ -166,5 +168,82 @@ describe('helpers', () => {
     expect(['', 'a', '1:75', '1.5:20', '1:2:3:4', '-3'].map(parseTime)).toEqual(
       Array(6).fill(null),
     );
+  });
+});
+
+describe('credits', () => {
+  /** What the color grid of a picture shows: `rows` of colors, one for each row or for all. */
+  const grid = (at: (row: number, column: number) => Rgb) =>
+    Array.from({ length: 144 }, (_, i) => at(Math.floor(i / 16), i % 16)).flat();
+  /** A scene with a sky, a ground and somebody in the middle. */
+  const scene = (time: number): Frame => {
+    const [sky, ground, person]: Rgb[] = [
+      [150, 180, 220],
+      [60 + (time % 7) * 9, 90, 40],
+      [200, 130, 90],
+    ] as [Rgb, Rgb, Rgb];
+    const at = (row: number, column: number) =>
+      column > 5 && column < 9 ? person : row < 4 ? sky : ground;
+    return frame(time, {
+      ...{ grid: grid(at as (row: number, column: number) => Rgb), highlight: [190, 200, 230] },
+      light: { low: 0.35, mean: 0.6, high: 0.85 },
+    });
+  };
+  /** White letters, so thin that every part of the page is nearly as dark as its ground. */
+  const page = (time: number, over: Partial<Frame> = {}) =>
+    frame(time, {
+      ...{ grid: grid(() => [38, 38, 38]), highlight: [180, 180, 180], chroma: 0.001 },
+      light: { low: 0.1, mean: 0.2, high: 0.68 },
+      palette: [{ rgb: [10, 10, 10], share: 0.8 }],
+      ...over,
+    });
+  /** A smooth colored ground with a line or two on it. */
+  const plate = (time: number) =>
+    page(time, {
+      ...{ grid: grid(() => [48, 54, 60]), highlight: [90, 100, 110], chroma: 0.06 },
+      light: { low: 0.3, mean: 0.35, high: 0.6 },
+      palette: [{ rgb: [60, 80, 110], share: 0.5 }],
+    });
+  const film = (over: (i: number) => Frame | null) =>
+    Array.from({ length: 100 }, (_, i) => over(i) ?? scene(i));
+  const found = (frames: Frame[]) => creditsOf(frames).flatMap((is, i) => (is ? [i] : []));
+
+  it('are pages of small letters at the end, with the plates before them', () => {
+    const frames = film((i) => (i < 82 || i > 95 ? null : i < 86 ? plate(i) : page(i)));
+    // The scene that comes after them is part of the film.
+    expect(found(frames)).toEqual(Array.from({ length: 14 }, (_, i) => 82 + i));
+    const taken = select(scanOf(frames), { ...DEFAULT_SELECTION, count: 40 });
+    expect(taken.some((i) => i >= 82 && i <= 95)).toBe(false);
+    expect(taken.some((i) => i > 95)).toBe(true);
+  });
+  it('are not a single page, a plate alone, or pages in the middle of the film', () => {
+    expect(found(film(() => null))).toEqual([]);
+    expect(found(film((i) => (i === 88 || i === 95 ? page(i) : null)))).toEqual([]);
+    expect(found(film((i) => (i > 90 ? plate(i) : null)))).toEqual([]);
+    expect(found(film((i) => (i > 40 && i < 60 ? page(i) : null)))).toEqual([]);
+    expect(creditsOf([])).toEqual([]);
+    expect(creditsOf([page(0)])).toEqual([false]);
+  });
+});
+
+describe('rules that would leave nothing', () => {
+  const least = (frames: Frame[], over: Partial<Selection> = {}) =>
+    select(scanOf(frames), { ...DEFAULT_SELECTION, count: 40, ...over });
+  it('give way in a film that stands still', () => {
+    const still = Array.from({ length: 100 }, (_, i) => plain(i, RED));
+    expect(least(still)).toHaveLength(40);
+    // Without a least number they hold, as they did in version 2.0.
+    expect(least(still, { least: 0 })).toHaveLength(1);
+  });
+  it('give way in a film that is dark, but keep the others as long as they can', () => {
+    const black: Rgb = [4, 4, 4];
+    const dark = Array.from({ length: 100 }, (_, i) =>
+      i < 95 ? plain(i, black, 0.05) : plain(i, i % 2 ? RED : BLUE),
+    );
+    expect(least(dark)).toHaveLength(40);
+    const half = Array.from({ length: 100 }, (_, i) =>
+      i < 50 ? plain(i, black, 0.05) : plain(i, i % 2 ? RED : BLUE),
+    );
+    expect(least(half).every((i) => i >= 50)).toBe(true);
   });
 });

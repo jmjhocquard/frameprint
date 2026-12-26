@@ -11,7 +11,7 @@ const voice = {
 
 export const FIRST_SELECTION: Selection = {
   ...{ mode: 'even', count: 72, from: null, to: null },
-  ...{ skipDark: false, skipFlat: false, skipRepeats: false },
+  ...{ skipDark: false, skipFlat: false, skipRepeats: false, skipCredits: false, least: 0 },
   ...{ excluded: [], included: [], replaced: [], order: null },
 };
 
