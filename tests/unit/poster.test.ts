@@ -584,6 +584,30 @@ describe('artworks that the second edition draws differently', () => {
   });
 });
 
+describe('films that show almost nothing', () => {
+  const same = (over: Partial<Frame>) =>
+    film(72, { samples: film(72).samples.map((own) => ({ ...(own as Frame), ...over })) });
+  const one = film(72).samples[0] as Frame;
+  const black: Partial<Frame> = {
+    grid: one.grid.map(() => 0),
+    profile: one.profile.map(() => [0, 0, 0] as const),
+    palette: [{ rgb: [0, 0, 0], share: 1 }],
+    ...{ average: [0, 0, 0], dominant: [0, 0, 0], vivid: [0, 0, 0] },
+    ...{ highlight: [0, 0, 0], shadow: [0, 0, 0] },
+    light: { low: 0, mean: 0, high: 0 },
+    chroma: 0,
+  };
+  it.each(COMPOSITIONS.map(({ id }) => id))('%s draws a black film and one still picture', (id) => {
+    for (const over of [same(black), same({ ...one })]) {
+      for (const format of [FORMATS.portrait, FORMATS.landscape]) {
+        const scene = compose(doc({ format }, id), over, book);
+        expect(artOf(scene).nodes.length).toBeGreaterThan(0);
+        expect(JSON.stringify(scene)).not.toMatch(/NaN|Infinity|null/);
+      }
+    }
+  });
+});
+
 describe('compose', () => {
   it('is repeatable', () => {
     const input = [doc({}, 'modules'), film(40)] as const;
