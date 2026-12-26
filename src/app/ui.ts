@@ -30,6 +30,24 @@ export type PanelId = 'film' | 'looks' | 'artwork' | 'color' | 'text' | 'sheet' 
 
 /** The open panel, or `null` if the poster has all the room. A first visit begins with the film. */
 export const openPanel = atom<PanelId | null>('film');
+/** Whether the properties are in a column of their own now, and not in the panel for layers. */
+export const hasColumn = atom(false);
+/** What was open before an element was selected, to go back to it. */
+const panelBefore = atom<{ id: PanelId | null } | null>(null);
+
+/** Shows the properties of what has just been selected on the poster, where they are not in view. */
+export function showSelected() {
+  if (hasColumn.get() || openPanel.get() === 'layers') return;
+  panelBefore.set({ id: openPanel.get() });
+  openPanel.set('layers');
+}
+/** Nothing is selected any more, so the panel from before comes back. */
+export function leaveSelected() {
+  const before = panelBefore.get();
+  panelBefore.set(null);
+  if (before && openPanel.get() === 'layers') openPanel.set(before.id);
+}
+
 /** The two halves of the panel for text. */
 export const textPart = atom<'words' | 'type'>('words');
 /** The poster alone, without any tools. */

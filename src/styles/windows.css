@@ -76,6 +76,12 @@
 /* Phones: the poster on top, below it one panel at a time over a bar of tabs */
 
 @media (max-width: 599px) and (min-height: 400px) {
+  /* It lies where the panel is, and is as wide. */
+  .popover {
+    width: min(26rem, calc(100vw - 1rem));
+    align-content: start;
+  }
+
   .workspace {
     grid-template:
       "toolbar" 3.25rem

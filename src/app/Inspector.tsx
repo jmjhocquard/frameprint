@@ -21,6 +21,7 @@ import {
   setStyle,
 } from '../doc/edit.ts';
 import { styleOf } from '../poster/compose.ts';
+import { compositionOf } from '../poster/compositions/index.ts';
 import { selectedElements } from '../state/studio.ts';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
@@ -40,7 +41,7 @@ import { selectionName } from './names.ts';
 import { movePlaces, placesNow } from './places.ts';
 import { duplicateSelected, removeSelected } from './shortcuts.ts';
 import { TypeControls } from './TypeControls.tsx';
-import { editField, focusStage } from './ui.ts';
+import { editField, focusStage, openPanel } from './ui.ts';
 
 /** What is selected on the poster, or else the marked frame of the film. */
 export function Inspector() {
@@ -103,9 +104,9 @@ export function Selected() {
 /* A selected element */
 
 const SOFT: readonly Option<'ink' | 'quiet' | 'own'>[] = [
-  { value: 'ink', label: 'Ink' },
-  { value: 'quiet', label: 'Quiet' },
-  { value: 'own', label: 'Color' },
+  { value: 'ink', label: 'Main' },
+  { value: 'quiet', label: 'Muted' },
+  { value: 'own', label: 'Custom' },
 ];
 
 /** Ink and its quieter mix follow the paper. Another color stays what it is. */
@@ -137,7 +138,7 @@ function InkField(props: { value: string; onChange: (color: string, key?: string
 function OwnSettings({ element }: { element: Element }) {
   switch (element.kind) {
     case 'art':
-      return null;
+      return <ArtSettings />;
     case 'text':
       return <TextSettings element={element} />;
     case 'picture':
@@ -147,6 +148,21 @@ function OwnSettings({ element }: { element: Element }) {
     case 'figure':
       return <FigureSettings element={element} />;
   }
+}
+
+/** A click on the artwork marks the moment below the pointer, so what can be done with it is here. */
+function ArtSettings() {
+  const { label } = compositionOf(useDoc().art.composition);
+  return (
+    <>
+      <Section title={label}>
+        <Button className="button" onClick={() => openPanel.set('artwork')}>
+          <Icon name="SlidersHorizontal" size={16} /> Artwork settings
+        </Button>
+      </Section>
+      <FrameSection />
+    </>
+  );
 }
 
 const ALIGNS: readonly Option<TextStyle['align']>[] = [

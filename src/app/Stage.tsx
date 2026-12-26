@@ -48,6 +48,7 @@ import {
   guides as guidesAtom,
   hoverTime,
   isPreview,
+  showSelected,
   useAtom,
   viewState,
   zoomRequest,
@@ -428,6 +429,7 @@ export function Stage({ hasBar }: { hasBar: boolean }) {
       } else studio.select([now.id]);
       const sample = now.id === 'art' ? sampleAt(point) : null;
       if (sample) studio.mark(sample.time);
+      if (now.id !== null && !now.isAdding) showSelected();
     } else if (now.kind !== 'pan' && now.kind !== 'pinch') endDrag();
   };
 

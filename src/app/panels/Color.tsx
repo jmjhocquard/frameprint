@@ -24,10 +24,20 @@ import {
   type Trace,
   tracesOf,
 } from '../../poster/palette.ts';
+import { type ColorUse, colorUse } from '../../state/coloruse.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { IconButton } from '../../ui/IconButton.tsx';
-import { markedFrame, studio, useDoc, useFilm, usePoster, useStudio } from '../context.ts';
+import {
+  markedFrame,
+  studio,
+  useDoc,
+  useFilm,
+  useFonts,
+  usePoster,
+  useStudio,
+} from '../context.ts';
 import { ColorField, ColorPad, copyText, Picker, Range, Section, Toggle } from '../fields.tsx';
+import { useOverPanel } from '../overPanel.ts';
 import { focusBeside } from '../ui.ts';
 
 const PAPERS: readonly (readonly [value: string, label: string])[] = [
@@ -115,6 +125,7 @@ function PaletteList(props: { colors: readonly PaletteColor[]; frames: readonly 
   const [open, setOpen] = useState({ at: 0, isOpen: false });
   const idOf = (at: number) => `${base}-${at}`;
   const current = colors[open.at];
+  const over = useOverPanel(() => document.getElementById(idOf(open.at)));
   // The order of the poster can be another one than that of the film.
   const traces = useMemo(
     () =>
@@ -169,8 +180,8 @@ function PaletteList(props: { colors: readonly PaletteColor[]; frames: readonly 
         ))}
       </ol>
       <Popover.Portal>
-        <Popover.Positioner className="positioner" side="right" sideOffset={8} collisionPadding={8}>
-          <Popover.Popup className="popover" aria-label={`Color ${open.at + 1}`}>
+        <Popover.Positioner className="positioner" collisionPadding={8} {...over.positioner}>
+          <Popover.Popup className="popover" aria-label={`Color ${open.at + 1}`} {...over.popup}>
             {current && (
               <ColorPad
                 value={current.hex}
@@ -219,6 +230,24 @@ function PaletteList(props: { colors: readonly PaletteColor[]; frames: readonly 
   );
 }
 
+/** Which settings of color can be seen. Not worked out anew for every step of a slider. */
+function useColorUse(): ColorUse {
+  const doc = useDoc();
+  const film = useFilm();
+  const poster = usePoster();
+  const { book } = useFonts();
+  const { snap } = doc.palette;
+  const isEmpty = !poster || !book || film.expected !== null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only these change the answer
+  return useMemo(
+    () =>
+      isEmpty
+        ? { palette: true, tone: true }
+        : colorUse(doc, { samples: poster.samples, duration: film.duration }, book),
+    [isEmpty, doc.art, snap, film, book],
+  );
+}
+
 export function ColorPanel() {
   const { palette, paper, art } = useDoc();
   const poster = usePoster();
@@ -227,11 +256,53 @@ export function ColorPanel() {
   const frames = useMemo(() => poster?.samples.filter((s) => s !== null) ?? [], [poster]);
   const marked = useStudio(markedFrame);
   const composition = compositionOf(art.composition);
+  const use = useColorUse();
+  const isUnused = !use.palette && !use.tone;
+  const isOfFrames = !use.palette && use.tone && composition.usesMethod && !palette.snap;
   const isArranged = palette.arranged.length > 0;
   const isOwn = !PAPERS.some(([value]) => value === paper);
   const isChanged = patch(palette, DEFAULT_PALETTE) !== palette;
+  const paperPart = (
+    <Section title="Paper">
+      {composition.ground ? (
+        <p className="secondary">
+          {composition.label} colors the whole sheet itself, so no paper is seen.
+        </p>
+      ) : (
+        <>
+          <RadioGroup
+            className="papers"
+            aria-label="Paper"
+            value={isOwn ? 'own' : paper}
+            onValueChange={(value) =>
+              value !== 'own' && studio.edit('Paper', setPaper(value as string))
+            }
+          >
+            {PAPERS.map(([value, label]) => (
+              <Radio.Root
+                key={value}
+                value={value}
+                className="paper-option"
+                aria-label={label}
+                title={label}
+              >
+                <span className="chip" style={{ background: paperHex(value, frames) }} />
+              </Radio.Root>
+            ))}
+          </RadioGroup>
+          <ColorField
+            label="Own color"
+            value={paperHex(paper, frames)}
+            film={film}
+            onChange={(hex) => studio.edit('Paper', setPaper(hex), 'paper')}
+          />
+        </>
+      )}
+    </Section>
+  );
   return (
     <>
+      {isUnused && paperPart}
       <Section
         title="Palette of the film"
         action={
@@ -248,6 +319,20 @@ export function ColorPanel() {
           )
         }
       >
+        {isUnused && (
+          <p className="secondary">
+            {composition.label} shows pictures as they are, so changing these colors changes nothing
+            on the poster.
+          </p>
+        )}
+        {isOfFrames && (
+          <p className="secondary">
+            Every frame shows a color of its own, and not one of these.{' '}
+            <Button className="link" onClick={() => edit('Only palette colors', { snap: true })}>
+              Use these colors
+            </Button>
+          </p>
+        )}
         <PaletteList {...{ colors, frames }} />
         <div className="row">
           <Button
@@ -297,70 +382,37 @@ export function ColorPanel() {
           </p>
         )}
       </Section>
-      <Section title="Paper">
-        {composition.ground ? (
-          <p className="secondary">
-            {composition.label} colors the whole sheet itself, so no paper is seen.
-          </p>
-        ) : (
-          <>
-            <RadioGroup
-              className="papers"
-              aria-label="Paper"
-              value={isOwn ? 'own' : paper}
-              onValueChange={(value) =>
-                value !== 'own' && studio.edit('Paper', setPaper(value as string))
-              }
-            >
-              {PAPERS.map(([value, label]) => (
-                <Radio.Root
-                  key={value}
-                  value={value}
-                  className="paper-option"
-                  aria-label={label}
-                  title={label}
-                >
-                  <span className="chip" style={{ background: paperHex(value, frames) }} />
-                </Radio.Root>
-              ))}
-            </RadioGroup>
-            <ColorField
-              label="Own color"
-              value={paperHex(paper, frames)}
-              film={film}
-              onChange={(hex) => studio.edit('Paper', setPaper(hex), 'paper')}
-            />
-          </>
-        )}
-      </Section>
-      <Section title="Tone">
-        <Range
-          label="Lightness"
-          value={palette.lightness}
-          {...{ min: -0.3, max: 0.3, step: 0.01, usual: 0, unit: '%' }}
-          onChange={(lightness) => edit('Lightness', { lightness }, 'lightness')}
-        />
-        <Range
-          label="Contrast"
-          value={palette.contrast}
-          {...{ min: 0.4, max: 2, step: 0.01, usual: 1, unit: '%' }}
-          onChange={(contrast) => edit('Contrast', { contrast }, 'contrast')}
-        />
-        <Range
-          label="Saturation"
-          value={palette.saturation}
-          {...{ min: 0, max: 2, step: 0.01, usual: 1, unit: '%' }}
-          onChange={(saturation) => edit('Saturation', { saturation }, 'saturation')}
-        />
-        {composition.usesMethod && (
-          <Toggle
-            label="Only colors of the palette"
-            note="Each frame takes the one closest to it"
-            value={palette.snap}
-            onChange={(snap) => edit('Only palette colors', { snap })}
+      {!isUnused && paperPart}
+      {use.tone && (
+        <Section title="Tone">
+          <Range
+            label="Lightness"
+            value={palette.lightness}
+            {...{ min: -0.3, max: 0.3, step: 0.01, usual: 0, unit: '%' }}
+            onChange={(lightness) => edit('Lightness', { lightness }, 'lightness')}
           />
-        )}
-      </Section>
+          <Range
+            label="Contrast"
+            value={palette.contrast}
+            {...{ min: 0.4, max: 2, step: 0.01, usual: 1, unit: '%' }}
+            onChange={(contrast) => edit('Contrast', { contrast }, 'contrast')}
+          />
+          <Range
+            label="Saturation"
+            value={palette.saturation}
+            {...{ min: 0, max: 2, step: 0.01, usual: 1, unit: '%' }}
+            onChange={(saturation) => edit('Saturation', { saturation }, 'saturation')}
+          />
+          {composition.usesMethod && (
+            <Toggle
+              label="Only colors of the palette"
+              note="Each frame takes the one closest to it"
+              value={palette.snap}
+              onChange={(snap) => edit('Only palette colors', { snap })}
+            />
+          )}
+        </Section>
+      )}
       <Section title="How colors are found" isFolded>
         <Range
           label="Weight of colorful areas"

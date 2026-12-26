@@ -37,11 +37,13 @@ import { shortcutFor } from './shortcuts.ts';
 import { Timeline } from './Timeline.tsx';
 import { saveProjectFile, Toolbar } from './Toolbar.tsx';
 import {
+  hasColumn as columnShown,
   columnWidth,
   dialog,
   isColumnOpen,
   isPreview,
   isStarting,
+  leaveSelected,
   openPanel,
   type PanelId,
   panelWidth,
@@ -342,9 +344,13 @@ function Panels(props: {
   const isSelecting = useStudio((state) => state.selected.length > 0);
   /** What was open before a click or a key press, to tell the second one on a tab from the first. */
   const before = useRef<PanelId | null>(null);
-  if (isHidden) return null;
   // Without a column, what is selected shows its properties above the layers, which says so.
   const showsSelected = isSelecting && !hasColumn;
+  useEffect(() => columnShown.set(hasColumn), [hasColumn]);
+  useEffect(() => {
+    if (!isSelecting) leaveSelected();
+  }, [isSelecting]);
+  if (isHidden) return null;
   const hasFilm = isCompact || isLow;
   return (
     <Tabs.Root

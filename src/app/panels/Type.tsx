@@ -22,8 +22,8 @@ function Line({ voice, children }: { voice: Voice; children: string }) {
     const element = place.current;
     if (!family || !element) return;
     let isGone = false;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry?.isIntersecting) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.at(-1)?.isIntersecting) return;
       observer.disconnect();
       fonts
         .showFace(family, fontUrl, { weight, italic })

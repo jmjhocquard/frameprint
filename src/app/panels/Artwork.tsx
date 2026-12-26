@@ -110,7 +110,7 @@ function BackToSettings({ label }: { label: string }) {
   useEffect(() => {
     const settings = place.current?.previousElementSibling;
     if (!settings) return;
-    const observer = new IntersectionObserver(([entry]) => setAway(!entry?.isIntersecting), {
+    const observer = new IntersectionObserver((all) => setAway(!all.at(-1)?.isIntersecting), {
       root: settings.parentElement,
     });
     observer.observe(settings);

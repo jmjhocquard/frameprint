@@ -166,3 +166,92 @@ test('keeps the poster in view while a font is chosen @mobile', async ({ page, p
   ]);
   expect(popup?.y).toBeGreaterThan((poster?.y ?? 0) + (poster?.height ?? 0) * 0.75);
 });
+
+/** A desk, a tablet, a phone on its side, and phones. */
+const SIZES = [
+  [1440, 900],
+  [1024, 768],
+  [844, 390],
+  [390, 844],
+  [320, 640],
+] as const;
+
+test('the window for a color leaves the poster in view', async ({ page }) => {
+  await open(page);
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await panel(page, 'Color');
+    await page.getByRole('button', { name: /^Color 3, / }).click();
+    const own = page.locator('.popover');
+    await expect(own).toBeVisible();
+    const [a, b] = [await own.boundingBox(), await page.getByTestId('poster').boundingBox()];
+    if (!a || !b) throw new Error('Nothing to compare');
+    const isApart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y >= b.y + b.height;
+    expect(isApart, `${width} by ${height}`).toBe(true);
+    expect(Math.min(a.x, a.y)).toBeGreaterThanOrEqual(0);
+    expect(a.y + a.height).toBeLessThanOrEqual(height);
+    const remove = own.getByRole('button', { name: 'Remove' });
+    await remove.scrollIntoViewIfNeeded();
+    await expect(remove).toBeInViewport();
+    await page.keyboard.press('Escape');
+    await expect(own).toHaveCount(0);
+  }
+});
+
+test('what is selected shows its properties, and leaves the panel as it was', async ({ page }) => {
+  await open(page);
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await panel(page, 'Color');
+    const at = async (id: string) => {
+      const box = await layer(page, id).boundingBox();
+      if (!box) throw new Error(`No ${id}`);
+      await page.mouse.click(box.x + box.width / 3, box.y + box.height / 2);
+    };
+    await at('title');
+    await expect(page.getByRole('button', { name: 'Edit words' })).toBeInViewport();
+    await at('art');
+    await expect(page.getByRole('button', { name: 'Artwork settings' })).toBeInViewport();
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(page.getByRole('tab', { name: 'Color', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  }
+});
+
+test('says when the colors of the palette are not on the poster', async ({ page }) => {
+  await open(page);
+  await chooseArtwork(page, 'Contact sheet');
+  await panel(page, 'Color');
+  await expect(page.getByText('changing these colors changes nothing')).toBeVisible();
+  await expect(page.getByLabel('Lightness')).toHaveCount(0);
+  await chooseArtwork(page, 'Barcode');
+  await panel(page, 'Color');
+  await expect(page.getByText('changing these colors changes nothing')).toHaveCount(0);
+  const art = () => layer(page, 'art').evaluate((element) => element.innerHTML);
+  const before = await art();
+  await page.getByRole('button', { name: 'Use these colors' }).click();
+  await expect(page.getByText('Every frame shows a color of its own')).toHaveCount(0);
+  await expect.poll(art).not.toBe(before);
+});
+
+test('shows the fonts in view in their own letters at once', async ({ page }) => {
+  await open(page);
+  await panel(page, 'Type');
+  await page.getByRole('combobox', { name: 'Font', exact: true }).first().click();
+  const list = page.locator('.font-list');
+  await expect(list).toBeVisible();
+  await expect
+    .poll(() =>
+      list.evaluate((element) => {
+        const { top, bottom } = element.getBoundingClientRect();
+        const seen = [...element.querySelectorAll<HTMLElement>('.font-sample')].filter((own) => {
+          const box = own.getBoundingClientRect();
+          return box.bottom > top + 1 && box.top < bottom - 1;
+        });
+        return seen.length > 0 && seen.every((own) => own.style.fontFamily !== '');
+      }),
+    )
+    .toBe(true);
+});
