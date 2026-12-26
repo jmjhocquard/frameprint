@@ -6,7 +6,7 @@ import { timeMarks } from '../editor/ruler.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { holdWhilePressed, markedFrame, studio, useDoc, useFilm, useStudio } from './context.ts';
-import { SceneSteps, setLimit, useSamples } from './FilmTools.tsx';
+import { type Part, SceneSteps, setLimit, useParts } from './FilmTools.tsx';
 import { UseToggle } from './FrameTools.tsx';
 import { JobBar } from './Notices.tsx';
 import { filmHeight, hoverTime, useAtom } from './ui.ts';
@@ -29,8 +29,12 @@ function bandOf(frames: readonly Frame[], duration: number, colorOf: (frame: Fra
 }
 
 /** What is known about a moment, in words. */
-function wordsFor(frame: Frame, isUsed: boolean, flags: readonly string[], hex: string) {
-  const all = [formatTime(frame.time), hex, isUsed ? 'in the poster' : 'not in the poster'];
+const PART_WORDS: Record<Part, string> = {
+  ...{ picture: 'in the poster', colors: 'only its colors', none: 'not in the poster' },
+};
+
+function wordsFor(frame: Frame, part: Part, flags: readonly string[], hex: string) {
+  const all = [formatTime(frame.time), hex, PART_WORDS[part]];
   return [...all, ...flags].join(', ');
 }
 
@@ -41,10 +45,9 @@ function wordsFor(frame: Frame, isUsed: boolean, flags: readonly string[], hex: 
 export function Timeline({ isDock = false }: { isDock?: boolean }) {
   const film = useFilm();
   const doc = useDoc();
-  const samples = useSamples();
+  const { seen, partOf } = useParts();
   const frame = useStudio(markedFrame);
   const isImporting = useStudio((state) => state.job !== null);
-  const used = useMemo(() => new Set(samples.map((s) => s.time)), [samples]);
   const isReading = film.expected !== null;
   const index = frame ? indexAt(film.frames, frame.time) : -1;
   const trait = film.traits[index];
@@ -55,7 +58,7 @@ export function Timeline({ isDock = false }: { isDock?: boolean }) {
     ...(trait?.credits ? ['end credits'] : []),
   ];
   const hex = frame && frameHex(frame, doc.art.method);
-  const words = frame ? wordsFor(frame, used.has(frame.time), flags, hex as string) : '';
+  const words = frame ? wordsFor(frame, partOf(frame.time), flags, hex as string) : '';
   const [zoom, setZoom] = useState(1);
   return (
     <>
@@ -68,7 +71,7 @@ export function Timeline({ isDock = false }: { isDock?: boolean }) {
             <span className="number moment-words" title={words}>
               {words}
             </span>
-            <UseToggle samples={samples} />
+            <UseToggle />
             <SceneSteps time={frame?.time ?? 0} disabled={isReading} />
           </>
         )}
@@ -91,7 +94,7 @@ export function Timeline({ isDock = false }: { isDock?: boolean }) {
           </IconButton>
         </div>
       </div>
-      <Strip {...{ zoom, used, index, isReading, frame }} />
+      <Strip {...{ zoom, seen, partOf, index, isReading, frame }} />
     </>
   );
 }
@@ -100,12 +103,13 @@ export function Timeline({ isDock = false }: { isDock?: boolean }) {
 
 interface StripProps {
   zoom: number;
-  used: ReadonlySet<number>;
+  seen: ReadonlySet<number>;
+  partOf: (time: number) => Part;
   index: number;
   isReading: boolean;
   frame: Frame | undefined;
 }
-function Strip({ zoom, used, index, isReading, frame }: StripProps) {
+function Strip({ zoom, seen, partOf, index, isReading, frame }: StripProps) {
   const film = useFilm();
   const { selection, art } = useDoc();
   const hovered = useAtom(hoverTime);
@@ -212,7 +216,7 @@ function Strip({ zoom, used, index, isReading, frame }: StripProps) {
         <div className="film-band" style={{ backgroundImage: band }} />
         <div className="film-samples">
           {frames
-            .filter((f) => used.has(f.time))
+            .filter((f) => seen.has(f.time))
             .map((f) => (
               <i key={f.time} style={{ left: at(f.time, duration) }} />
             ))}
@@ -254,7 +258,7 @@ function Strip({ zoom, used, index, isReading, frame }: StripProps) {
           disabled={frames.length === 0}
           aria-valuetext={
             frame
-              ? wordsFor(frame, used.has(frame.time), [], frameHex(frame, art.method))
+              ? wordsFor(frame, partOf(frame.time), [], frameHex(frame, art.method))
               : 'No frame yet'
           }
           onChange={(event) => {

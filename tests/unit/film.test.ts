@@ -117,7 +117,7 @@ describe('moments that are read later', () => {
 describe('samples', () => {
   it('leave room for moments that have not been read', () => {
     const film = partialFilm('a', facts, frames(50), 100);
-    const samples = samplesOf(film, { ...DEFAULT_SELECTION, count: 10 });
+    const samples = samplesOf(film, { ...DEFAULT_SELECTION, count: 10 }, 2);
     expect(samples).toHaveLength(10);
     expect(samples.map((s) => s?.time ?? null)).toEqual([
       4,
@@ -131,7 +131,7 @@ describe('samples', () => {
   it('are the same ones once everything has been read, unless a rule leaves them out', () => {
     const selection = { ...FIRST_SELECTION, count: 10 };
     const times = (film: Parameters<typeof samplesOf>[0]) =>
-      samplesOf(film, selection).map((s) => s?.time);
+      samplesOf(film, selection, 2).map((s) => s?.time);
     expect(times(partialFilm('a', facts, frames(100), 100))).toEqual(
       times(completeFilm('a', facts, frames(100))),
     );

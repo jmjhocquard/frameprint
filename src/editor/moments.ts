@@ -1,6 +1,8 @@
 import { chroma, type Method, toLab } from '../core/color.ts';
 import type { Frame } from '../core/film.ts';
 import type { Mode, Selection } from '../core/selection.ts';
+import type { PosterDoc } from '../doc/document.ts';
+import { setIn } from '../doc/edit.ts';
 
 /** What can be done with single samples of a poster. Moments are named by their time. */
 
@@ -43,6 +45,25 @@ export function swapSample(selection: Selection, time: number, shown: number): P
 /** The moment that was chosen before it was swapped for `time`, or `null` if it was not. */
 export const swappedFrom = ({ replaced }: Selection, time: number): number | null =>
   replaced.find((pair) => isSame(pair[1], time))?.[0] ?? null;
+
+/** Whether a moment is always in the poster, or never, or if the way of choosing decides. */
+export const decide =
+  (time: number, use: 'always' | 'never' | 'auto') =>
+  (doc: PosterDoc): PosterDoc => {
+    const { included, excluded, replaced } = doc.selection;
+    // A frame that came by a swap goes together with the one it stands for, or that one would
+    // bring it back.
+    const swaps = use === 'never' ? replaced.filter(([, shown]) => isSame(shown, time)) : [];
+    const times = [time, ...swaps.map(([chosen]) => chosen)];
+    const without = (all: readonly number[]) =>
+      all.filter((t) => !times.some((own) => isSame(own, t)));
+    const joined = (all: readonly number[]) => [...without(all), ...times].sort((a, b) => a - b);
+    return setIn('selection', {
+      included: use === 'always' ? joined(included) : without(included),
+      excluded: use === 'never' ? joined(excluded) : without(excluded),
+      ...(swaps.length > 0 && { replaced: replaced.filter((pair) => !swaps.includes(pair)) }),
+    })(doc);
+  };
 
 export const ORDERS = [
   { value: 'film', label: 'As in the film' },

@@ -55,6 +55,8 @@ export interface Studio {
   /** One for every sample, in the order of the poster. Those not read yet are blank. */
   samples: readonly Frame[];
   isRead(index: number): boolean;
+  /** Whether the user put it into the poster by hand. */
+  isKept(index: number): boolean;
   duration: number;
   /** What single pictures are compared with, to find the best ones. */
   reel: Reel;
@@ -255,6 +257,14 @@ export function thin(total: number, count: number): number[] {
   return Array.from({ length: n }, (_, i) => Math.floor(((i + 0.5) * total) / n));
 }
 
+/** The same, but a picture that was put into the poster by hand comes before its neighbors. */
+export function thinned(studio: Studio, count: number): number[] {
+  const total = studio.samples.length;
+  const usual = thin(total, count);
+  const cut = (i: number) => Math.floor((i * total) / usual.length);
+  return usual.map((own, i) => keptIn(studio, { from: cut(i), to: cut(i + 1) }) ?? own);
+}
+
 /** Equal parts of the samples. */
 export const acts = (total: number, wanted: number): Passage[] => {
   const count = Math.min(total, wanted);
@@ -357,17 +367,57 @@ export function showPart(studio: Studio, frame: Frame, box: Box, zoom = 1): Node
 
 /**
  * The place, from `from` up to `to`, of the picture that is best for a box of this shape, and shows
- * something else than those that were `taken`.
+ * something else than those that were `taken`. One that was put there by hand comes first.
  */
 export function bestIn(
-  { edition, samples, reel }: Studio,
+  studio: Studio,
   { from, to }: { from: number; to: number },
   aspect: number,
   taken: readonly number[] = [],
 ): number {
+  const { edition, samples, reel } = studio;
   if (edition === 1) return bestOf(samples, from, to);
+  const kept = keptIn(studio, { from, to }, taken);
+  if (kept !== null) return kept;
   const among = Array.from({ length: to - from }, (_, i) => from + i);
   return pickFrom(samples, among, aspect, reel, taken);
+}
+
+/** The first picture of a passage that was put into the poster by hand, if it has one. */
+export function keptIn(
+  { edition, isKept }: Studio,
+  { from, to }: { from: number; to: number },
+  taken: readonly number[] = [],
+): number | null {
+  if (edition === 1) return null;
+  for (let i = from; i < to; i++) if (isKept(i) && !taken.includes(i)) return i;
+  return null;
+}
+
+/**
+ * The best picture of every passage, each unlike the `recent` ones before it. One that was put there
+ * by hand takes the place of the best one of its passage, and the others stay as they were.
+ */
+export function bestOfEach(
+  studio: Studio,
+  parts: readonly { from: number; to: number }[],
+  aspect: (i: number) => number,
+  { recent = parts.length, nth = 1 } = {},
+): number[] {
+  const free: Studio = { ...studio, isKept: () => false };
+  const usual: number[] = [];
+  return parts.map((part, i) => {
+    const before = usual.slice(-recent);
+    const passed: number[] = [];
+    let index = bestIn(free, part, aspect(i), before);
+    // The second best, and so on, as far as there are any.
+    while (passed.length + 1 < nth && !passed.includes(index)) {
+      passed.push(index);
+      index = bestIn(free, part, aspect(i), [...before, ...passed]);
+    }
+    usual.push(index);
+    return keptIn(studio, part) ?? index;
+  });
 }
 
 /** The place of the picture that a composition is built around, in a box of the given shape. */

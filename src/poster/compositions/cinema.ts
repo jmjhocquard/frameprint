@@ -6,6 +6,7 @@ import {
   acts,
   bands,
   bestIn,
+  bestOfEach,
   type Composition,
   choice,
   type Passage,
@@ -13,7 +14,7 @@ import {
   type Studio,
   setOff,
   show,
-  thin,
+  thinned,
 } from './kit.ts';
 
 /* Artworks that came with the second edition. Documents of the first one get them as they are too. */
@@ -116,16 +117,19 @@ const dissolve: Composition = {
     const over = step * studio.num('overlap');
     const nodes: Node[] = [];
     const zones: Zone[] = [];
-    const taken: number[] = [];
     let last: Node | null = null;
-    parts.forEach((part, k) => {
-      const from = k > 0 ? start + k * step - over / 2 : start;
-      const to = k < count - 1 ? start + (k + 1) * step + over / 2 : start + length;
-      const cut = (a: number, b: number): Box =>
-        isDown ? { ...area, y: a, h: b - a } : { ...area, x: a, w: b - a };
-      const box = cut(from, to);
-      const index = nthBest(studio, part, box.w / box.h, taken, studio.num('other'));
-      taken.push(index);
+    const cut = (a: number, b: number): Box =>
+      isDown ? { ...area, y: a, h: b - a } : { ...area, x: a, w: b - a };
+    const boxes = parts.map((_, k) =>
+      cut(
+        k > 0 ? start + k * step - over / 2 : start,
+        k < count - 1 ? start + (k + 1) * step + over / 2 : start + length,
+      ),
+    );
+    const aspectOf = (k: number) => (boxes[k] as Box).w / (boxes[k] as Box).h;
+    const chosen = bestOfEach(studio, parts, aspectOf, { nth: studio.num('other') });
+    chosen.forEach((index, k) => {
+      const box = boxes[k] as Box;
       const picture = show(studio, samples[index] as Frame, box);
       zones.push({ kind: 'box', index, ...cut(start + k * step, start + (k + 1) * step) });
       if (k === 0) {
@@ -154,22 +158,6 @@ function rest(node: Node, part: number, isDown: boolean) {
     : { ...node, ...place };
 }
 
-/** The best picture of a passage, or the second best, and so on as far as there are any. */
-function nthBest(
-  studio: Studio,
-  { from, to }: { from: number; to: number },
-  aspect: number,
-  taken: readonly number[],
-  nth: number,
-): number {
-  const passed: number[] = [];
-  for (;;) {
-    const index = bestIn(studio, { from, to }, aspect, [...taken, ...passed]);
-    if (passed.length + 1 >= nth || passed.includes(index)) return index;
-    passed.push(index);
-  }
-}
-
 /** Millimeters of 35 mm film: the strip, its picture, and the holes that move it. */
 const STOCK = {
   ...{ strip: 35, space: 5, picture: 24.9, line: 0.7 },
@@ -196,7 +184,7 @@ const strip: Composition = {
     const holes = Math.round(STOCK.picture / (samples[0]?.aspect ?? 16 / 9) / hole.pitch);
     const pitch = Math.min(4, Math.max(2, holes)) * hole.pitch * mm;
     const rows = Math.ceil(area.h / pitch) + 1;
-    const chosen = thin(samples.length, count * rows);
+    const chosen = thinned(studio, count * rows);
     const zones: Zone[] = [];
     const base = setOff('#161412', paper, 1.3);
     const bottom = area.y + area.h;
@@ -320,7 +308,7 @@ const coil: Composition = {
       cx + r * Math.sin(turn * 2 * Math.PI),
       cy - r * Math.cos(turn * 2 * Math.PI),
     ];
-    const chosen = thin(samples.length, studio.num('chambers'));
+    const chosen = thinned(studio, studio.num('chambers'));
     const fill = studio.str('fill');
     const nodes: Node[] = [];
     const zones: Zone[] = [];
@@ -381,7 +369,10 @@ const slant: Composition = {
     const parts = studio.passages(studio.num('bars'));
     const best = parts.map((part) => bestIn(studio, part, 1.2));
     const value = parts.map(
-      ({ part }, i) => worth(samples[best[i] as number] as Frame, 1.2, reel) * Math.sqrt(part),
+      ({ part }, i) =>
+        (worth(samples[best[i] as number] as Frame, 1.2, reel) +
+          (studio.isKept(best[i] as number) ? 100 : 0)) *
+        Math.sqrt(part),
     );
     const photos = new Set(
       parts

@@ -453,6 +453,45 @@ describe('the artworks of the second edition', () => {
     }
   });
 
+  it('show a picture that was put into the poster by hand', () => {
+    const all = film(48);
+    const named = COMPOSITIONS.filter(({ usesPictures }) => usesPictures);
+    expect(named.length).toBeGreaterThan(10);
+    for (const { id, controls } of named) {
+      const fill = controls.find((c) => c.kind === 'choice' && c.id === 'fill');
+      const values =
+        fill?.kind === 'choice'
+          ? fill.options.map(([value]) => value).filter((v) => /pic/.test(v))
+          : [];
+      for (const params of values.length > 0 ? values.map((value) => ({ fill: value })) : [{}]) {
+        for (const index of [5, 22, 43]) {
+          const wanted = all.samples[index] as Frame;
+          const scene = drawn(id, params, { ...all, kept: new Set([wanted]) });
+          const times = images(artOf(scene).nodes).map(({ time }) => time);
+          expect(times, `${id} ${JSON.stringify(params)}`).toContain(wanted.time);
+        }
+      }
+    }
+  });
+
+  it('keep the other pictures when one is put there by hand', () => {
+    const all = film(48);
+    const times = (kept?: ReadonlySet<Frame>) => [
+      ...new Set(
+        images(artOf(drawn('dissolve', {}, { ...all, ...(kept && { kept }) })).nodes).map(
+          ({ time }) => time,
+        ),
+      ),
+    ];
+    const usual = times();
+    expect(usual).toHaveLength(3);
+    const own = all.samples[20] as Frame;
+    const next = times(new Set([own]));
+    expect(next).toHaveLength(3);
+    expect(next).toContain(own.time);
+    expect([next[0], next[2]]).toEqual([usual[0], usual[2]]);
+  });
+
   it('offers other pictures for Dissolve', () => {
     const times = (other: number) => [
       ...new Set(images(artOf(drawn('dissolve', { other })).nodes).map(({ time }) => time)),

@@ -106,6 +106,40 @@ describe('select', () => {
     expect(pick({ mode: 'manual', included: [50, 3], excluded: [3] })).toEqual([50]);
   });
 
+  it('leaves the other moments alone if it is steady', () => {
+    const steady = (over: Partial<Selection>) =>
+      select(film, { ...FIRST_SELECTION, count: 10, ...over }, true);
+    for (const mode of ['even', 'change', 'scenes', 'color'] as const) {
+      const usual = steady({ mode });
+      expect(usual).toEqual(pick({ mode }));
+      const free = [...film.frames.keys()].filter((i) => !usual.includes(i));
+      for (const i of [free[0], free[20], free.at(-1)] as number[]) {
+        const next = steady({ mode, included: [i] });
+        expect(next).toHaveLength(10);
+        expect(next).toContain(i);
+        expect(next.filter((own) => usual.includes(own))).toHaveLength(9);
+        const [gone] = usual.filter((own) => !next.includes(own)) as [number];
+        const apart = usual.map((own) => Math.abs(own - i));
+        expect(Math.abs(gone - i)).toBe(Math.min(...apart));
+      }
+      for (const i of usual) {
+        const next = steady({ mode, excluded: [i] });
+        expect(next).toHaveLength(10);
+        expect(next).not.toContain(i);
+        expect(next.filter((own) => usual.includes(own))).toHaveLength(9);
+        // One that is in use anyway changes nothing.
+        expect(steady({ mode, included: [i] })).toEqual(usual);
+      }
+      const [first, second] = usual as [number, number];
+      const own = free.find((i) => i > second) as number;
+      const swapped = steady({ mode, replaced: [[first, own]] });
+      expect(swapped).toHaveLength(10);
+      expect(steady({ mode, replaced: [[first, own]], included: [own] })).toEqual(swapped);
+    }
+    expect(steady({ included: [1, 2, 3], count: 2 })).toHaveLength(3);
+    expect(steady({ from: 200, to: 300 })).toEqual([]);
+  });
+
   it('puts samples in a custom order, and unknown ones after them', () => {
     const chosen = { mode: 'manual', included: [10, 20, 30, 40] } as const;
     expect(pick({ ...chosen, order: [30, 10, 99] })).toEqual([30, 10, 20, 40]);

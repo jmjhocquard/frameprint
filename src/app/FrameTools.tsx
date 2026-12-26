@@ -1,5 +1,5 @@
 import { Button } from '@base-ui/react/button';
-import { type Frame, frameHex } from '../core/film.ts';
+import { frameHex } from '../core/film.ts';
 import { formatTime } from '../core/sampling.ts';
 import { indexAt } from '../core/selection.ts';
 import { freeNeighbor, moveSample, swappedFrom, swapSample } from '../editor/moments.ts';
@@ -8,15 +8,17 @@ import { canRead } from '../state/studio.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { markedFrame, studio, useDoc, useFilm, useStudio } from './context.ts';
-import { editSelection, useSamples } from './FilmTools.tsx';
+import { editSelection, useParts } from './FilmTools.tsx';
 import { copyText, type Option, Section, Segments } from './fields.tsx';
+import { putOnPoster } from './PicturePicker.tsx';
 import { METHODS } from './panels/Artwork.tsx';
 
 /** Moments that one press reads around the marked frame. */
 const CLOSER = 24;
 
 /** The marked frame, and what was decided about it. */
-function useMarked(samples: readonly Frame[]) {
+function useMarked() {
+  const { samples, partOf, hasFew } = useParts();
   const frame = useStudio(markedFrame);
   const { selection } = useDoc();
   const time = frame?.time ?? Number.NaN;
@@ -28,18 +30,23 @@ function useMarked(samples: readonly Frame[]) {
     : near(selection.included) && !isByHand
       ? 'always'
       : 'auto';
-  return { frame, selection, place, isByHand, choice } as const;
+  const part = partOf(time);
+  return { frame, samples, selection, place, part, hasFew, isByHand, choice } as const;
 }
 
 /** The one decision that is made again and again while looking through a film. */
-export function UseToggle({ samples }: { samples: readonly Frame[] }) {
-  const { frame, place } = useMarked(samples);
-  const isUsed = place >= 0;
+export function UseToggle() {
+  const { frame, part } = useMarked();
+  const isUsed = part === 'picture';
   return (
     <Button
       className="button quiet use-toggle"
       disabled={!frame}
-      onClick={() => frame && studio.setMoment(frame.time, isUsed ? 'never' : 'always')}
+      onClick={() => {
+        if (!frame) return;
+        if (isUsed) studio.setMoment(frame.time, 'never');
+        else putOnPoster(frame.time);
+      }}
     >
       <Icon name={isUsed ? 'Prohibit' : 'Plus'} size={14} /> {isUsed ? 'Leave out' : 'Use frame'}
     </Button>
@@ -60,14 +67,13 @@ const BY_HAND: readonly Option<Choice>[] = [
 /** Everything about the marked frame: what it looks like, its colors and its part in the poster. */
 export function FrameSection() {
   const film = useFilm();
-  const samples = useSamples();
-  const { frame, selection, place, isByHand, choice } = useMarked(samples);
+  const { frame, samples, selection, place, part, hasFew, isByHand, choice } = useMarked();
   const { method } = useDoc().art;
   const isBusy = useStudio((state) => state.job !== null) || film.expected !== null;
   const canReadMore = useStudio(canRead);
   if (!frame) return null;
   const { time } = frame;
-  const isUsed = place >= 0;
+  const isUsed = part === 'picture';
   const reading = frameHex(frame, method);
   const colors = frame.palette.map(({ rgb }) => frameHex({ ...frame, vivid: rgb }, 'vivid'));
   const times = samples.map((s) => s.time);
@@ -94,15 +100,20 @@ export function FrameSection() {
       'Read more moments',
     );
   const trait = film.traits[indexAt(film.frames, time)];
-  const reason = trait?.dark
-    ? 'This frame is dark.'
-    : trait?.flat
-      ? 'This frame is one even tone.'
-      : trait?.repeat
-        ? 'This frame looks like the one before it.'
-        : trait?.credits
-          ? 'This frame shows the end credits.'
-          : null;
+  const reason =
+    part === 'colors'
+      ? choice === 'always'
+        ? 'Another picture is shown for this part of the film. Of this one, only the colors are used.'
+        : 'Only the colors of this frame are used.'
+      : trait?.dark
+        ? 'This frame is dark.'
+        : trait?.flat
+          ? 'This frame is one even tone.'
+          : trait?.repeat
+            ? 'This frame looks like the one before it.'
+            : trait?.credits
+              ? 'This frame shows the end credits.'
+              : null;
   return (
     <Section title="Marked frame">
       <figure className="marked">
@@ -138,7 +149,7 @@ export function FrameSection() {
         label="On the poster"
         value={isByHand ? (isUsed ? 'always' : 'never') : choice}
         options={isByHand ? BY_HAND : CHOICES}
-        onChange={(next) => studio.setMoment(time, next)}
+        onChange={(next) => (next === 'always' ? putOnPoster(time) : studio.setMoment(time, next))}
       />
       {reason && !isUsed && <p className="secondary">{reason}</p>}
       {/* What does not apply is only disabled, or what lies below would jump from frame to frame. */}
@@ -163,26 +174,29 @@ export function FrameSection() {
           <Icon name="ArrowCounterClockwise" size={14} />
         </IconButton>
       </fieldset>
-      <fieldset className="frame-row" data-off={!isUsed || undefined}>
-        <legend className="visually-hidden">Its place in the poster</legend>
-        <span className="number">
-          {isUsed ? `Place ${place + 1} of ${times.length}` : 'Not on the poster'}
-        </span>
-        <IconButton
-          label="Move earlier in the poster"
-          disabled={place <= 0}
-          onClick={() => move(-1)}
-        >
-          <Icon name="ArrowUp" size={14} />
-        </IconButton>
-        <IconButton
-          label="Move later in the poster"
-          disabled={place < 0 || place === times.length - 1}
-          onClick={() => move(1)}
-        >
-          <Icon name="ArrowDown" size={14} />
-        </IconButton>
-      </fieldset>
+      {/* With a few pictures of many, their places are those of the film. */}
+      {!hasFew && (
+        <fieldset className="frame-row" data-off={!isUsed || undefined}>
+          <legend className="visually-hidden">Its place in the poster</legend>
+          <span className="number">
+            {isUsed ? `Place ${place + 1} of ${times.length}` : 'Not on the poster'}
+          </span>
+          <IconButton
+            label="Move earlier in the poster"
+            disabled={place <= 0}
+            onClick={() => move(-1)}
+          >
+            <Icon name="ArrowUp" size={14} />
+          </IconButton>
+          <IconButton
+            label="Move later in the poster"
+            disabled={place < 0 || place === times.length - 1}
+            onClick={() => move(1)}
+          >
+            <Icon name="ArrowDown" size={14} />
+          </IconButton>
+        </fieldset>
+      )}
       {canReadMore && (
         <Button
           className="button"

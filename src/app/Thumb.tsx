@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { PosterDoc } from '../doc/document.ts';
 import { compose } from '../poster/compose.ts';
-import { isDemo, samplesOf } from '../state/film.ts';
+import { isDemo, keptOf, samplesOf } from '../state/film.ts';
 import { filmOf } from '../state/studio.ts';
 import { fonts, studio, useFilm } from './context.ts';
 import { drawThumb, queueThumb } from './thumbs.ts';
@@ -43,11 +43,20 @@ export function Thumb({ doc, side = 132 }: { doc: PosterDoc; side?: number }) {
       const now = filmOf(studio.getState());
       if (!book || !element || now !== film) return;
       const { count } = doc.selection;
-      const samples = samplesOf(film, { ...doc.selection, count: Math.min(MOST, count) });
+      const samples = samplesOf(
+        film,
+        { ...doc.selection, count: Math.min(MOST, count) },
+        doc.edition,
+      );
       const used = samples.length > 0 ? samples : film.frames.slice(0, 1);
       const scene = compose(
         doc,
-        { samples: used, duration: film.duration, isSynthetic: isDemo(film) },
+        {
+          samples: used,
+          kept: keptOf(film, doc.selection),
+          duration: film.duration,
+          isSynthetic: isDemo(film),
+        },
         book,
       );
       await drawThumb(element, scene, side * Math.min(2, devicePixelRatio));

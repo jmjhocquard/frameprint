@@ -4,7 +4,8 @@ import { DEMO_DURATION, DEMO_HEIGHT, DEMO_WIDTH } from '../core/demo.ts';
 import type { Frame } from '../core/film.ts';
 import { MAX_DURATION } from '../core/sampling.ts';
 import { scenesOf, describe as traitsOf } from '../core/scan.ts';
-import { type Scan, type Selection, select } from '../core/selection.ts';
+import { indexAt, type Scan, type Selection, select } from '../core/selection.ts';
+import type { Edition } from '../doc/document.ts';
 import {
   bool,
   DocError,
@@ -89,9 +90,13 @@ export function mergeFrames(old: readonly Frame[], more: readonly Frame[]): Fram
  * The samples of a poster in its order. While a film is being read they are spread evenly, with
  * `null` for moments that have not been reached. Empty if the selection leaves nothing.
  */
-export function samplesOf(film: FilmScan, selection: Selection): (Frame | null)[] {
+export function samplesOf(
+  film: FilmScan,
+  selection: Selection,
+  edition: Edition,
+): (Frame | null)[] {
   if (film.expected === null) {
-    return select(film, selection).map((i) => film.frames[i] as Frame);
+    return select(film, selection, edition > 1).map((i) => film.frames[i] as Frame);
   }
   const { expected, frames } = film;
   const count = Math.min(selection.count, expected);
@@ -100,6 +105,13 @@ export function samplesOf(film: FilmScan, selection: Selection): (Frame | null)[
   return Array.from({ length: count }, (_, n) => {
     return frames[Math.ceil(((n + 0.5) * expected) / count) - 1] ?? null;
   });
+}
+
+/** The frames that were put into the poster by hand, which artworks with a few pictures show first. */
+export function keptOf({ frames }: FilmScan, selection: Selection): ReadonlySet<Frame> {
+  if (selection.mode === 'manual') return new Set();
+  const times = [...selection.included, ...selection.replaced.map(([, shown]) => shown)];
+  return new Set(times.flatMap((time) => frames[indexAt(frames, time)] ?? []));
 }
 
 const byte: Read<number> = (value, path) => Math.round(num(0, 255)(value, path));

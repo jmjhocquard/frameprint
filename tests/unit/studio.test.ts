@@ -144,7 +144,7 @@ describe('importing a film', () => {
     expect(docOf(state).fields.director).toBe('');
     expect(docOf(state).selection).toEqual({ ...DEFAULT_SELECTION, count: 10 });
     expect(docOf(state).art.composition).toBe('rings');
-    expect(samplesOf(filmOf(state), docOf(state).selection)).toHaveLength(10);
+    expect(samplesOf(filmOf(state), docOf(state).selection, 2)).toHaveLength(10);
 
     reader.last.end();
     await done;

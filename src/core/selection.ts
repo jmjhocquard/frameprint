@@ -181,8 +181,14 @@ export interface Scan {
 /**
  * The indexes of the moments that a selection takes from a scan, in poster order. The same scan
  * and selection always give the same answer. It is empty only if nothing is left to choose from.
+ * If it is `steady`, a moment that is used or left out by hand takes the place of its neighbor, or
+ * gives its place to it. Otherwise all the others are spread anew around it.
  */
-export function select({ frames, traits, scenes }: Scan, selection: Selection): number[] {
+export function select(
+  { frames, traits, scenes }: Scan,
+  selection: Selection,
+  isSteady = false,
+): number[] {
   const { mode, from, to, skipDark, skipFlat, skipRepeats, skipCredits } = selection;
   const weights = timeWeights(frames);
   const weightOf = (i: number) => weights[i] as number;
@@ -202,7 +208,7 @@ export function select({ frames, traits, scenes }: Scan, selection: Selection): 
           time >= (from ?? Number.NEGATIVE_INFINITY) && time <= (to ?? Number.POSITIVE_INFINITY)
         );
       });
-    const allowed = inRange.filter((i) => !excluded.has(i));
+    const allowed = isSteady ? inRange : inRange.filter((i) => !excluded.has(i));
     // In the order in which they give way: a film of still pictures is better than no film.
     const rules = [
       ...(skipRepeats ? (['repeat'] as const) : []),
@@ -217,9 +223,50 @@ export function select({ frames, traits, scenes }: Scan, selection: Selection): 
       rules.shift();
       good = left();
     }
-    const pool = (good.length > 0 ? good : allowed).filter((i) => !included.includes(i));
-    const count = Math.max(0, selection.count - included.length);
-    chosen = [...included, ...choose(mode, pool, count)];
+    const pool = good.length > 0 ? good : allowed;
+    if (isSteady) chosen = settled(choose(mode, pool, selection.count), pool);
+    else {
+      const others = pool.filter((i) => !included.includes(i));
+      const count = Math.max(0, selection.count - included.length);
+      chosen = [...included, ...choose(mode, others, count)];
+    }
+  }
+
+  /** The same moments, but for those that were decided by hand. */
+  function settled(all: readonly number[], pool: readonly number[]): number[] {
+    const taken = new Set(all);
+    const nearest = (among: readonly number[], to: number) => {
+      const apart = (i: number) => Math.abs((frames[i] as Frame).time - (frames[to] as Frame).time);
+      return among.reduce<number | null>(
+        (best, i) => (best === null || apart(i) < apart(best) ? i : best),
+        null,
+      );
+    };
+    for (const i of all.filter((own) => excluded.has(own))) {
+      taken.delete(i);
+      const next = nearest(
+        pool.filter((own) => !taken.has(own) && !excluded.has(own)),
+        i,
+      );
+      if (next !== null) taken.add(next);
+    }
+    // A moment that came by a swap is there already, and one that was swapped keeps its swap.
+    const swaps = selection.replaced
+      .map((pair) => indexesOf(pair))
+      .filter(([i]) => taken.has(i ?? -1));
+    const [swapped, brought] = [0, 1].map((k) => new Set(swaps.map((pair) => pair[k]))) as [
+      Set<number>,
+      Set<number>,
+    ];
+    for (const i of included) {
+      if (taken.has(i) || brought.has(i)) continue;
+      const free = [...taken].filter((own) => !included.includes(own));
+      const unswapped = free.filter((own) => !swapped.has(own));
+      const last = nearest(unswapped.length > 0 ? unswapped : free, i);
+      if (last !== null && taken.size >= selection.count) taken.delete(last);
+      taken.add(i);
+    }
+    return [...taken];
   }
 
   function choose(way: Exclude<Mode, 'manual'>, pool: number[], count: number): number[] {

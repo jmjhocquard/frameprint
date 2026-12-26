@@ -5,6 +5,7 @@ import { titleFromFile } from '../core/title.ts';
 import { withoutOwnColors } from '../doc/colors.ts';
 import { defaultDoc, type Element, emptyFields, type PosterDoc } from '../doc/document.ts';
 import { setIn } from '../doc/edit.ts';
+import { decide } from '../editor/moments.ts';
 import { VideoError, videoError } from '../engine/errors.ts';
 import {
   completeFilm,
@@ -566,22 +567,7 @@ export class Studio {
   /** Shows a moment for sure, or never, or leaves it to the mode again. */
   setMoment = (time: number, use: 'always' | 'never' | 'auto') => {
     const label = { always: 'Include frame', never: 'Exclude frame', auto: 'Release frame' }[use];
-    this.edit(label, (doc) => {
-      const { included, excluded, replaced } = doc.selection;
-      const isSame = (a: number, b: number) => Math.abs(a - b) <= 0.002;
-      // A frame that came by a swap goes together with the one it stands for, or that one would
-      // bring it back.
-      const swaps = use === 'never' ? replaced.filter(([, shown]) => isSame(shown, time)) : [];
-      const times = [time, ...swaps.map(([chosen]) => chosen)];
-      const without = (all: readonly number[]) =>
-        all.filter((t) => !times.some((own) => isSame(own, t)));
-      const joined = (all: readonly number[]) => [...without(all), ...times].sort((a, b) => a - b);
-      return setIn('selection', {
-        included: use === 'always' ? joined(included) : without(included),
-        excluded: use === 'never' ? joined(excluded) : without(excluded),
-        ...(swaps.length > 0 && { replaced: replaced.filter((pair) => !swaps.includes(pair)) }),
-      })(doc);
-    });
+    this.edit(label, decide(time, use));
   };
 
   /** Takes over the moments in use now, so that each of them can be changed by hand. */

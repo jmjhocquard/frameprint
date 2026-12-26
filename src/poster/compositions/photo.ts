@@ -8,6 +8,7 @@ import {
   acts,
   bands,
   bestIn,
+  bestOfEach,
   boxZones,
   type Composition,
   cells,
@@ -16,6 +17,7 @@ import {
   clock,
   FOCUS,
   focusOn,
+  keptIn,
   MOMENT,
   PICK,
   packDiscs,
@@ -25,6 +27,7 @@ import {
   show,
   showPart,
   thin,
+  thinned,
   toggle,
 } from './kit.ts';
 
@@ -162,7 +165,7 @@ const slit: Composition = {
   draw(studio) {
     const { area, samples } = studio;
     const axis = studio.str('axis');
-    const chosen = thin(samples.length, studio.num('slices') || samples.length);
+    const chosen = thinned(studio, studio.num('slices') || samples.length);
     const boxes = bands(area, axis, even(chosen.length));
     const moves = studio.str('follow') === 'move';
     const nodes = boxes.map((box, i): Node => {
@@ -279,10 +282,9 @@ const triptych: Composition = {
     const axis = studio.str('axis') === 'auto' ? best : studio.str('axis');
     const sizes = parts.map(({ part }) => (isTimed ? 0.12 + part : 1));
     const boxes = bands(area, axis, sizes, studio.num('gap') * short);
-    const chosen: number[] = [];
-    parts.forEach((part, i) => {
+    const chosen = bestOfEach(studio, parts, (i) => {
       const { w, h } = boxes[i] as Box;
-      chosen.push(bestIn(studio, part, w / h, chosen));
+      return w / h;
     });
     return {
       nodes: boxes.flatMap((box, i) => {
@@ -310,10 +312,9 @@ const slivers: Composition = {
     const count = isEnough ? parts.length : Math.min(samples.length, studio.num('rows'));
     const boxes = bands(area, 'y', even(count), studio.num('gap') * short);
     const aspect = area.w / (area.h / count);
-    const chosen: number[] = [];
-    if (isEnough) {
-      for (const part of parts) chosen.push(bestIn(studio, part, aspect, chosen.slice(-2)));
-    } else chosen.push(...thin(samples.length, count));
+    const chosen = isEnough
+      ? bestOfEach(studio, parts, () => aspect, { recent: 2 })
+      : thinned(studio, count);
     return {
       nodes: boxes.map((box, i) => {
         const frame = samples[chosen[i] as number] as Frame;
@@ -393,6 +394,9 @@ const modules: Composition = {
     const chosen = thin(samples.length, fields.length);
     const boxes: Box[] = [];
     const shown: number[] = [];
+    /** What the fields would show if nothing had been chosen by hand, which changes no others. */
+    const before: number[] = [];
+    const free: Studio = { ...studio, isKept: () => false };
     const nodes: Node[] = [];
     fields.forEach((field, i) => {
       const isBig = field === hero;
@@ -403,7 +407,10 @@ const modules: Composition = {
         h: field.h * high - gap,
       };
       const luck = chance(seed, i + 400);
-      if (!isBig && field.w * field.h === 1 && luck < studio.num('empty')) return;
+      const cut = (k: number) => Math.floor((k * samples.length) / fields.length);
+      const kept = keptIn(studio, { from: cut(i), to: cut(i + 1) });
+      const isSmall = !isBig && field.w * field.h === 1;
+      if (isSmall && kept === null && luck < studio.num('empty')) return;
       // There can be more fields than samples, and then some moments are seen twice.
       const at = chosen[Math.floor((i * chosen.length) / fields.length)] as number;
       const span = Math.max(1, Math.floor(samples.length / fields.length));
@@ -411,9 +418,11 @@ const modules: Composition = {
         from: Math.max(0, at - (span >> 1)),
         to: Math.min(samples.length, at + (span >> 1) + 1),
       };
-      const index = bestIn(studio, near, box.w / box.h, shown.slice(-3));
+      const usual = bestIn(free, near, box.w / box.h, before.slice(-3));
+      before.push(usual);
+      const index = kept ?? usual;
       const frame = samples[index] as Frame;
-      const isPhoto = isBig || chance(seed, i + 900) < studio.num('photos');
+      const isPhoto = isBig || kept !== null || chance(seed, i + 900) < studio.num('photos');
       boxes.push(box);
       shown.push(index);
       nodes.push(
@@ -454,7 +463,7 @@ const interleave: Composition = {
     const isRows = pattern === 'rows';
     const [columns, lines] = isRows ? [pairs, rows * 2] : [pairs * 2, rows];
     const boxes = cells(area, columns * lines, studio.num('gap') * short, 1, columns);
-    const chosen = thin(samples.length, pairs * rows);
+    const chosen = thinned(studio, pairs * rows);
     const shown: number[] = [];
     const nodes = boxes.flatMap((box, i): Node[] => {
       const [column, row] = [i % columns, Math.floor(i / columns)];
@@ -590,8 +599,7 @@ const portholes: Composition = {
   draw(studio) {
     const { area, samples } = studio;
     const parts = studio.passages(studio.num('count'));
-    const taken: number[] = [];
-    for (const part of parts) taken.push(bestIn(studio, part, 1, taken));
+    const taken = bestOfEach(studio, parts, () => 1);
     const by = studio.str('size');
     const values = taken.map((index) => worth(samples[index] as Frame, 1, studio.reel));
     const ranks = values.map((own) => values.filter((other) => other > own).length);

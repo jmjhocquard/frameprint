@@ -29,6 +29,22 @@ export function useSamples(): readonly Frame[] {
   );
 }
 
+/** What the poster makes of a frame: its picture shows, or only its colors count, or nothing. */
+export type Part = 'picture' | 'colors' | 'none';
+
+/** The frames that can be seen on the poster, and what it makes of the others. */
+export function useParts() {
+  const samples = useSamples();
+  const pictures = usePoster()?.pictures ?? null;
+  return useMemo(() => {
+    const read = new Set(samples.map(({ time }) => time));
+    const seen = pictures ?? read;
+    const partOf = (time: number): Part =>
+      seen.has(time) ? 'picture' : read.has(time) ? 'colors' : 'none';
+    return { samples, seen, partOf, hasFew: seen.size < read.size };
+  }, [samples, pictures]);
+}
+
 const MODES: readonly { value: Mode; label: string; note: string }[] = [
   { value: 'even', label: 'Evenly in time', note: 'The same time between all of them' },
   { value: 'scenes', label: 'Every scene', note: 'The longest first, and more from long ones' },
@@ -42,20 +58,20 @@ const SHOWN = 8;
 /** A few of the frames that each mode would take, to tell them apart by more than their names. */
 function ModeItems({ samples }: { samples: readonly Frame[] }) {
   const film = useFilm();
-  const { selection } = useDoc();
+  const { selection, edition } = useDoc();
   const frames = useMemo(
     () =>
       MODES.map(({ value }) => {
         const all: readonly (Frame | null)[] =
           value === 'manual'
             ? samples
-            : samplesOf(film, { ...selection, ...modeChange(selection.mode, value) });
+            : samplesOf(film, { ...selection, ...modeChange(selection.mode, value) }, edition);
         return spread(
           all.filter((frame) => frame !== null),
           SHOWN,
         );
       }),
-    [film, selection, samples],
+    [film, selection, edition, samples],
   );
   return MODES.map(({ value, label, note }, i) => (
     <Select.Item key={value} value={value} className="menu-item mode-item">

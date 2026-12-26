@@ -42,6 +42,8 @@ import { type Block, type BlockStyle, cleanText, inCase, paintBlock, setBlock } 
 export interface Film {
   /** The samples in the order of the poster. `null` marks one that has not been read yet. */
   samples: readonly (Frame | null)[];
+  /** Those that were put into the poster by hand. */
+  kept?: ReadonlySet<Frame>;
   duration: number;
   /** Set for the demo, which is drawn by the app and not filmed. */
   isSynthetic?: boolean;
@@ -325,6 +327,7 @@ export function compose(doc: PosterDoc, film: Film, book: TypeBook): Composed {
       edition,
       ...{ area, short, samples, duration: film.duration, palette, tone, color, paper, ink, quiet },
       isRead: (index) => film.samples[index] != null,
+      isKept: (index) => film.kept?.has(samples[index] as Frame) ?? false,
       reel: reelOf(samples, film.duration),
       passages: (count) => {
         const shortest = Math.max(

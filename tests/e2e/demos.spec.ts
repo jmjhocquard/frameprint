@@ -101,3 +101,54 @@ test('a film to try that arrives late is offered, and replaces nothing', async (
   await page.getByRole('button', { name: 'Open it' }).click();
   await expect(projectName(page)).toContainText('Sintel');
 });
+
+test('a frame that is asked for shows on the poster, and moves no other picture', async ({
+  page,
+}) => {
+  await open(page);
+  await panel(page, 'Film');
+  const pictures = () =>
+    page
+      .locator('.poster [data-layer="art"] image')
+      .evaluateAll((all) => [...new Set(all.map((image) => image.getAttribute('href')))]);
+  const own = page.locator('.marked img');
+  const words = page.locator('.moment-words');
+  const use = page.getByRole('radiogroup', { name: 'On the poster' });
+  const film = page.getByRole('slider', { name: 'Marked frame' });
+
+  // Three pictures that melt into each other. One of them is marked from the beginning.
+  await page.getByRole('button', { name: 'Sintel', exact: true }).click();
+  await expect(projectName(page)).toContainText('Sintel');
+  await expect.poll(async () => (await pictures()).length).toBe(3);
+  await expect(words).toHaveText(/in the poster$/);
+  const usual = await pictures();
+  expect(usual).toContain(await own.getAttribute('src'));
+
+  // The next frame that is only read for its colors.
+  await film.focus();
+  await expect(async () => {
+    await page.keyboard.press('ArrowRight');
+    await expect(words).toHaveText(/only its colors$/, { timeout: 200 });
+  }).toPass();
+  await expect(page.getByText('Only the colors of this frame are used.')).toBeVisible();
+  const wanted = await own.getAttribute('src');
+  await use.getByRole('radio', { name: 'Always' }).click();
+  await expect(words).toHaveText(/in the poster$/);
+  const next = await pictures();
+  expect(next).toHaveLength(3);
+  expect(next).toContain(wanted);
+  expect(next.filter((href) => usual.includes(href))).toHaveLength(2);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(pictures).toEqual(usual);
+
+  // One picture alone, which gives way to the one that is asked for.
+  await page.getByRole('button', { name: 'Big Buck Bunny', exact: true }).click();
+  await expect(projectName(page)).toContainText('Big Buck Bunny');
+  await expect.poll(async () => (await pictures()).length).toBe(1);
+  await film.focus();
+  for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowLeft');
+  const other = await own.getAttribute('src');
+  expect(await pictures()).not.toContain(other);
+  await page.getByRole('button', { name: 'Use frame' }).first().click();
+  await expect.poll(pictures).toEqual([other]);
+});
