@@ -121,18 +121,18 @@ pnpm exec playwright install chromium firefox   # once, for the browser tests
 pnpm dev                                        # http://localhost:4331/frameprint/
 ```
 
-| Script                      | What it does                                                           |
-| --------------------------- | ---------------------------------------------------------------------- |
-| `pnpm dev`                  | Starts the development server                                          |
-| `pnpm build`                | Type-checks and builds to `dist/`                                      |
-| `pnpm preview`              | Serves the build under `/frameprint/`                                  |
-| `pnpm lint` / `pnpm format` | Checks or fixes style with Biome                                       |
-| `pnpm typecheck`            | Runs TypeScript                                                        |
-| `pnpm test`                 | Runs the unit tests                                                    |
-| `pnpm test:e2e`             | Runs the browser tests against the last build                          |
-| `pnpm check`                | Runs all of the checks above, in order                                 |
-| `pnpm screenshots`          | Retakes the pictures on this page from a running preview               |
-| `pnpm fixtures [names]`     | Rebuilds the test clips (needs FFmpeg)                                 |
+| Script                      | What it does                                             |
+| --------------------------- | -------------------------------------------------------- |
+| `pnpm dev`                  | Starts the development server                            |
+| `pnpm build`                | Type-checks and builds to `dist/`                        |
+| `pnpm preview`              | Serves the build under `/frameprint/`                    |
+| `pnpm lint` / `pnpm format` | Checks or fixes style with Biome                         |
+| `pnpm typecheck`            | Runs TypeScript                                          |
+| `pnpm test`                 | Runs the unit tests                                      |
+| `pnpm test:e2e`             | Runs the browser tests against the last build            |
+| `pnpm check`                | Runs all of the checks above, in order                   |
+| `pnpm screenshots`          | Retakes the pictures on this page from a running preview |
+| `pnpm fixtures [names]`     | Rebuilds the test clips (needs FFmpeg)                   |
 
 To test in WebKit too, install it with `pnpm exec playwright install --with-deps webkit` and set `WEBKIT=1`.
 
