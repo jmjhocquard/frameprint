@@ -156,6 +156,29 @@ test('says so when title and paper get the same color', async ({ page }) => {
   }
 });
 
+test('a message about the colors goes with the next change', async ({ page }) => {
+  await open(page);
+  const colors = page.getByRole('radiogroup', { name: 'Colors of this frame' }).getByRole('radio');
+  const message = page.locator('.message').filter({ hasText: 'nearly the same color' });
+  const title = page.getByRole('button', { name: 'Color the title' });
+  const loseTitle = async () => {
+    await colors.nth(1).click();
+    await page.getByRole('button', { name: 'Color the paper' }).click();
+    await title.click();
+    await expect(message).toBeVisible();
+  };
+  // The title is brought back with another color, so there is nothing left to say.
+  await loseTitle();
+  await colors.nth(4).click();
+  await title.click();
+  await expect(message).toHaveCount(0);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ControlOrMeta+z');
+  // Its Undo would take back whatever came last, such as the choice of a frame.
+  await loseTitle();
+  await page.locator('.use-toggle').click();
+  await expect(message).toHaveCount(0);
+});
+
 test('a message on a phone leaves the buttons of the frame free', async ({ page }) => {
   await open(page);
   for (const [width, height] of [
@@ -192,6 +215,12 @@ test('keeps the colors of a frame in a high contrast mode', async ({ page }) => 
     );
   expect(shown.length).toBeGreaterThan(1);
   for (const [color, label] of shown) expect(label).toContain(hexOf(color as string));
+  // The mark on the film would be a background like any other, and so not be seen.
+  const [mark, film] = await page.locator('.gate').evaluate((gate) => {
+    const own = getComputedStyle(gate).backgroundColor;
+    return [own, getComputedStyle(gate.closest('.timeline') as Element).backgroundColor];
+  });
+  expect(mark).not.toBe(film);
   // The outline of the focus is one of the system, which shows on any page.
   await page.locator('.frame-color').first().focus();
   await page.keyboard.press('ArrowRight');

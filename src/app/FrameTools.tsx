@@ -206,9 +206,9 @@ function reportColor(text: string, name: string, own: string | undefined, paper:
   const [ink, ground] = [parseHex(own ?? ''), parseHex(paper)];
   if (!ink || !ground || contrast(ink, ground) >= LOST) studio.announce(text);
   else {
-    studio.notify('info', `${name} and paper are nearly the same color now.`, {
-      ...{ label: 'Undo', run: () => studio.undo() },
-    });
+    const back = { label: 'Undo', run: () => studio.undo() };
+    // Only until the next change, or it would take back that one.
+    studio.notify('info', `${name} and paper are nearly the same color now.`, back, true);
   }
 }
 

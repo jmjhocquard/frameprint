@@ -52,6 +52,8 @@ export interface Notice {
   tone: 'error' | 'info';
   text: string;
   action?: { label: string; run: () => void };
+  /** It is about the poster as it is now, so the next change takes it away. */
+  isPassing?: boolean;
 }
 
 export interface Project {
@@ -171,7 +173,11 @@ export class Studio {
     const { open } = this.state.history;
     const at = this.isHeld && open ? open.at : this.now();
     const history = commit(this.state.history, design, { label, key, at });
-    this.set({ ...this.trimmed(history), project: this.touched() });
+    const { notice } = this.state;
+    this.set({
+      ...{ ...this.trimmed(history), project: this.touched() },
+      notice: notice?.isPassing ? null : notice,
+    });
   }
 
   private touched(): Project {
@@ -243,8 +249,10 @@ export class Studio {
 
   /* Messages */
 
-  notify = (tone: Notice['tone'], text: string, action?: Notice['action']) => {
-    this.set({ notice: { id: ++this.notices, tone, text, ...(action && { action }) } });
+  notify = (tone: Notice['tone'], text: string, action?: Notice['action'], isPassing = false) => {
+    this.set({
+      notice: { id: ++this.notices, tone, text, ...(action && { action }), isPassing },
+    });
   };
   dismiss = () => {
     if (this.state.notice) this.set({ notice: null });

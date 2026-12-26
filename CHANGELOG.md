@@ -12,6 +12,7 @@ Choosing a frame and its color comes first.
 - The arrow keys go on from the frame that is shown. They could begin at another one while none had been marked.
 - In a window that is low but wide, the film has its place beside the poster.
 - Ctrl+Z works after a press that switched its own button off.
+- In high contrast, the mark on the film and the edges of buttons can be seen.
 
 ## 2.1.0
 

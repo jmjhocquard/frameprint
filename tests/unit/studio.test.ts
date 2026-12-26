@@ -95,6 +95,17 @@ describe('the studio', () => {
     expect(calls).toBe(1);
   });
 
+  it('takes a message about the poster away with the next change, and keeps any other', () => {
+    studio.notify('info', 'As it is now', undefined, true);
+    studio.edit('Title', setField('title', 'Low Light Ferry'));
+    expect(studio.getState().notice?.text).toBe('As it is now');
+    studio.edit('Title', setField('title', 'A'));
+    expect(studio.getState().notice).toBeNull();
+    studio.notify('info', 'Something else');
+    studio.edit('Title', setField('title', 'B'));
+    expect(studio.getState().notice?.text).toBe('Something else');
+  });
+
   it('joins the letters of a title into one step', () => {
     for (const text of ['N', 'Ni', 'Nig', 'Night']) {
       clock += 100;

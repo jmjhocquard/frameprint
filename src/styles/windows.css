@@ -118,6 +118,11 @@
     object-fit: cover;
   }
 
+  .frame-card[data-short] .marked-size {
+    width: 1rem;
+    height: 1rem;
+  }
+
   .frame-card[data-short] .use-color > .secondary {
     display: none;
   }
@@ -173,6 +178,16 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+
+@media (min-width: 780px) and (max-width: 899px) and (min-height: 500px) and (max-height: 899px) {
+  .frame-card {
+    grid-template-columns: auto minmax(0, 19rem);
+  }
+
+  .marked {
+    width: 8.5rem;
   }
 }
 
@@ -567,6 +582,26 @@
 }
 
 @media (forced-colors: active) {
+  /* The mark on the film, and the frames that are used: backgrounds, which would not be seen. */
+  .gate,
+  .film-samples i {
+    forced-color-adjust: none;
+  }
+
+  .gate:not(.hovered) {
+    background: Highlight;
+  }
+
+  .film-samples i:not(.excluded) {
+    background: CanvasText;
+  }
+
+  /* Their edge is a shadow, which is not drawn. */
+  .button:not(:focus-visible) {
+    outline: 1px solid ButtonBorder;
+    outline-offset: -1px;
+  }
+
   .chip,
   .frame-color,
   .film-band,
