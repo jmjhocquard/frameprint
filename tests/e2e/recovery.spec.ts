@@ -8,6 +8,7 @@ import {
   expectImported,
   expectReading,
   fixture,
+  frameOptions,
   framesField,
   idle,
   importFile,
@@ -205,9 +206,9 @@ test('an import takes the keyboard along only from the button that began it', as
   await cancel(page).click();
   await idle(page);
 
-  // On a phone its button gives way to the film, which has the one to cancel.
+  // Its panel gives way to the film, which has the button to cancel.
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator('.panel .film-bar')).toBeVisible();
+  await panel(page, 'Film');
   const begin = page.locator('.panel').getByRole('button', { name: 'Import film' });
   await begin.focus();
   const choosing = page.waitForEvent('filechooser');
@@ -230,14 +231,13 @@ for (const [width, height] of [
     await expect(job(page)).toHaveCount(1);
     await expect(cancel(page)).toBeInViewport({ ratio: 1 });
     await expectImported(page, 'six-colors.webm', 60_000);
-    // The first film begins the look at the poster, so its panel can be another one by now.
-    await panel(page, 'Film');
+    await frameOptions(page);
     await page.getByRole('button', { name: 'Read more frames around it' }).click();
+    await page.keyboard.press('Escape');
     await expect(job(page)).toHaveCount(1);
     await expect(cancel(page)).toBeInViewport({ ratio: 1 });
-    await page
-      .locator('.panel:not([hidden]) .panel-body')
-      .evaluate((element) => element.scrollTo(0, 0));
+    // A panel in the place of the film hands it over to the messages.
+    await panel(page, 'Looks');
     await expect(job(page)).toHaveCount(1);
     await expect(cancel(page)).toBeInViewport({ ratio: 1 });
     await cancel(page).click();
@@ -253,7 +253,7 @@ test('leaves the poster alone at the first Escape', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Back to editing' })).toBeFocused();
   await expect(page.locator('.tooltip')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.locator('.inspector')).toBeVisible();
+  await expect(page.locator('.timeline')).toBeVisible();
 });
 
 test('leaves the poster free of messages on a phone', async ({ page }) => {

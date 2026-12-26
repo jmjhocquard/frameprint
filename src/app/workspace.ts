@@ -32,9 +32,9 @@ export const WIDE_PANEL: Reach = { ...PANEL, usual: 416 };
 export const COLUMN: Reach = {
   ...{ setting: 'column-width', size: columnWidth, least: 224, most: 400, usual: 272, step: 16 },
 };
-/** In hundredths of the height of the window. */
+/** In hundredths of the height of the window: as high as the film, so that the poster stays in place. */
 export const SHEET: Reach = {
-  ...{ setting: 'sheet-share', size: sheetShare, least: 24, most: 72, usual: 44, step: 4 },
+  ...{ setting: 'sheet-share', size: sheetShare, least: 24, most: 72, usual: 40, step: 4 },
 };
 const REACHES = [FILM, PANEL, COLUMN, SHEET];
 

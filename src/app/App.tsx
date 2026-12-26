@@ -246,7 +246,10 @@ function Workspace() {
   useEffect(() => {
     void begin();
     const press = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
+      // A button that is off keeps every key to itself, even one that went off by being pressed.
+      const isOff =
+        event.target instanceof Element && event.target.closest('button[data-disabled]');
+      if (event.defaultPrevented && !isOff) return;
       const run = shortcutFor(event);
       if (!run) return;
       event.preventDefault();

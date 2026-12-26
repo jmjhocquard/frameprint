@@ -8,11 +8,13 @@ import {
   chooseArtwork,
   chooseColor,
   chooseFormat,
+  closePanel,
   comparePictures,
   expect,
   expectNear,
   expectReading,
   FOLLOWS_SCROLL,
+  frameOptions,
   framesField,
   idle,
   importFile,
@@ -158,7 +160,7 @@ test('shows the poster alone on request, larger, and comes back', async ({ page 
   }
   await expect.poll(() => widthOf(page)).toBeGreaterThan(before);
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('complementary', { name: 'Properties' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Film', exact: true })).toBeVisible();
   await expect.poll(() => widthOf(page)).toBeCloseTo(before, 0);
 
   const back = page.getByRole('button', { name: 'Back to editing' });
@@ -441,7 +443,7 @@ test('imports, marks and exports by touch @mobile', async ({ page, isMobile }) =
   if (!last) throw new Error('No cells');
   await page.touchscreen.tap(last.x + last.width / 2, last.y + 30);
   await page.touchscreen.tap(5, last.y + 30);
-  await panel(page, 'Film');
+  await closePanel(page);
   await expect(marked(page)).toHaveAttribute('aria-valuetext', /^0:05\.9, #/);
   const [first] = await readCells(page);
   const { bytes } = await save(page, 'PNG');
@@ -636,14 +638,17 @@ test('reaches every setting of a letterboxed film on a small phone @mobile', asy
   await expect(framesField(page)).toBeInViewport({ ratio: 1 });
   // The longest words of the row for scenes, in a film that has several.
   await importFilm(page, 'six-colors.mp4');
-  await panel(page, 'Film');
+  await closePanel(page);
   const count = page.getByText(/^Scene \d of 6$/);
   await expect(count).toBeVisible();
-  const film = page.getByRole('tabpanel', { name: 'Film' });
+  const film = page.getByRole('region', { name: 'Film', exact: true });
   for (const part of [film, count]) {
     const spare = await part.evaluate(({ clientWidth, scrollWidth }) => clientWidth - scrollWidth);
     expect(spare).toBeGreaterThanOrEqual(0);
   }
+  // On a phone as low as this one, the poster has the room of the picture at first.
+  await page.getByRole('button', { name: 'Show the picture and its colors' }).tap();
+  await frameOptions(page);
   const only = page.getByRole('button', { name: 'Only this scene' });
   await only.scrollIntoViewIfNeeded();
   await expect(only).toBeInViewport({ ratio: 1 });
@@ -662,6 +667,10 @@ test('changes panels without covering the poster @mobile', async ({ page, isMobi
     const top = (await open.boundingBox())?.y ?? 0;
     expect(top).toBeGreaterThanOrEqual((before?.y ?? 0) + (before?.height ?? 0));
   }
+  // The film takes as much room as a panel, so the poster stays in its place.
+  await closePanel(page);
+  const apart = async () => ((await poster.boundingBox())?.height ?? 0) - (before?.height ?? 0);
+  await expect.poll(async () => Math.abs(await apart())).toBeLessThan(8);
   const trigger = page.getByRole('button', { name: 'Export', exact: true });
   await trigger.tap();
   const dialog = page.getByRole('dialog', { name: 'Export' });

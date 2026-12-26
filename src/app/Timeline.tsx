@@ -1,4 +1,4 @@
-import { type PointerEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type PointerEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type Frame, frameHex } from '../core/film.ts';
 import { formatTime } from '../core/sampling.ts';
 import { indexAt, nearestIndex, standFor } from '../core/selection.ts';
@@ -109,13 +109,16 @@ function Strip(props: StripProps) {
   const [size, setSize] = useState({ width: 800, height: 40 });
   const aspect = Math.max(0.8, frames[0]?.aspect ?? 16 / 9);
 
-  useEffect(() => {
+  // Before the first paint: a film of another length would scroll, and so mark another frame.
+  useLayoutEffect(() => {
     const element = view.current;
     if (!element) return;
-    const observer = new ResizeObserver(() => {
+    const measure = () => {
       const pictures = element.querySelector('.film-pictures');
       setSize({ width: element.clientWidth, height: pictures?.clientHeight ?? 40 });
-    });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
@@ -133,7 +136,8 @@ function Strip(props: StripProps) {
   const reached = useRef<number | null>(null);
   /** Where a mouse has taken hold of the running film. */
   const pulled = useRef<{ x: number; from: number; hasMoved: boolean } | null>(null);
-  useEffect(() => {
+  // Together with a change of the length, before the browser can report a scroll that comes of it.
+  useLayoutEffect(() => {
     const element = view.current;
     const isThere = reached.current === time;
     reached.current = null;

@@ -1,0 +1,246 @@
+import {
+  chooseArtwork,
+  closePanel,
+  expect,
+  frameOptions,
+  idle,
+  importFilm,
+  layer,
+  marked,
+  menu,
+  open,
+  panel,
+  REEL,
+  type Rgb,
+  readPixels,
+  save,
+  storedSetting,
+  test,
+} from './support.ts';
+
+/** Choosing a frame and giving its color to the poster, which the whole workspace is built around. */
+
+const hexOf = (rgb: string) =>
+  `#${(rgb.match(/\d+/g) ?? [])
+    .slice(0, 3)
+    .map((v) => Number(v).toString(16).padStart(2, '0'))
+    .join('')}`;
+
+for (const [width, height] of [
+  [1440, 900],
+  [1024, 768],
+  [820, 1180],
+  [390, 844],
+  [844, 390],
+] as const) {
+  test(`shows picture, time, colors and film together at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await closePanel(page);
+    const film = await page.locator('.strip').boundingBox();
+    if (!film) throw new Error('No film');
+    await page.mouse.click(film.x + film.width * 0.7, film.y + 10);
+    const colors = page.getByRole('radiogroup', { name: 'Colors of this frame' });
+    for (const part of [page.locator('.marked img'), page.locator('.marked-time'), colors]) {
+      await expect(part).toBeInViewport({ ratio: 1 });
+    }
+    await expect(page.locator('.strip')).toBeInViewport({ ratio: 1 });
+    // Nothing of a button may lie outside of it, or of the window.
+    const cut = await page.locator('.timeline').evaluate((timeline) =>
+      [...timeline.querySelectorAll('button')]
+        .filter((b) => b.checkVisibility())
+        .filter(
+          (b) => b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > innerWidth,
+        )
+        .map((b) => b.getAttribute('aria-label') ?? b.textContent),
+    );
+    expect(cut).toEqual([]);
+  });
+}
+
+test('gives a color of the frame to paper, title and palette, each in one step', async ({
+  page,
+}) => {
+  await open(page);
+  const colors = page.getByRole('radiogroup', { name: 'Colors of this frame' }).getByRole('radio');
+  await expect(colors.first()).toBeChecked();
+  const usual = await colors.first().getAttribute('title');
+  await colors.nth(1).click();
+  await expect(colors.nth(1)).toBeChecked();
+  const hex = (await colors.nth(1).getAttribute('aria-label')) as string;
+  expect(hex).toMatch(/^#[0-9a-f]{6}$/);
+  await expect(page.getByRole('button', { name: new RegExp(`^Copy ${hex}`) })).toBeVisible();
+
+  const paper = page.getByRole('button', { name: 'Color the paper' });
+  const sheet = page.locator('.poster rect').first();
+  await paper.click();
+  await expect.poll(() => sheet.getAttribute('fill')).toBe(hex);
+  await expect(page.getByText(`The paper is ${hex}`)).toHaveRole('status');
+  await expect(paper).toBeDisabled();
+  // Whoever works with the keyboard stays where the button was.
+  await expect(paper).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => sheet.getAttribute('fill')).not.toBe(hex);
+  await expect(paper).toBeEnabled();
+
+  await page.getByRole('button', { name: 'Color the title' }).click();
+  const ink = () =>
+    layer(page, 'title')
+      .locator('path')
+      .first()
+      .evaluate((path) => getComputedStyle(path).fill);
+  await expect.poll(async () => hexOf(await ink())).toBe(hex);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => hexOf(await ink())).not.toBe(hex);
+
+  await panel(page, 'Color');
+  const palette = page.getByRole('button', { name: /^Color \d+, #/ });
+  const count = await palette.count();
+  await page.getByRole('button', { name: 'Add to the palette' }).click();
+  await expect(palette).toHaveCount(count + 1);
+  await expect(palette.last()).toHaveAccessibleName(new RegExp(hex));
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(palette).toHaveCount(count);
+
+  // Another frame begins with the color that the poster takes from it.
+  await page.getByRole('button', { name: 'Frame after' }).click();
+  await expect(colors.first()).toBeChecked();
+  expect(await colors.first().getAttribute('title')).not.toBe(usual);
+});
+
+test('says so when a color joins a palette that the artwork does not show', async ({ page }) => {
+  await open(page);
+  await chooseArtwork(page, 'Barcode');
+  await page.getByRole('button', { name: 'Add to the palette' }).click();
+  const message = page.locator('.message').filter({ hasText: 'Added to the palette.' });
+  await message.getByRole('button', { name: 'Use the palette' }).click();
+  await panel(page, 'Color');
+  await expect(page.getByRole('switch', { name: /^Only colors of the palette/ })).toBeChecked();
+});
+
+test('a selected text takes the color instead of the title', async ({ page }) => {
+  await open(page);
+  const box = await layer(page, 'facts').boundingBox();
+  if (!box) throw new Error('No facts');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByRole('complementary', { name: 'Properties' })).toBeVisible();
+  await page.getByRole('button', { name: 'Color Film facts' }).click();
+  await expect(page.getByRole('button', { name: 'Undo color' })).toBeVisible();
+  await page.locator('.stage').focus();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('complementary', { name: 'Properties' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Color the title' })).toBeVisible();
+});
+
+test('the properties cover no part of a wide poster', async ({ page }) => {
+  await open(page);
+  await panel(page, 'Sheet');
+  await page.getByRole('button', { name: 'Turn on its side' }).click();
+  await idle(page);
+  const poster = page.getByTestId('poster');
+  const before = await poster.boundingBox();
+  const title = await layer(page, 'title').boundingBox();
+  if (!before || !title) throw new Error('No poster');
+  await page.mouse.click(title.x + title.width / 2, title.y + title.height / 2);
+  const column = page.getByRole('complementary', { name: 'Properties' });
+  await expect(column).toBeVisible();
+  await expect
+    .poll(async () => {
+      const [a, b] = [await poster.boundingBox(), await column.boundingBox()];
+      return !!a && !!b && a.x + a.width <= b.x;
+    })
+    .toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(column).toHaveCount(0);
+  await expect.poll(async () => (await poster.boundingBox())?.width).toBeCloseTo(before.width, 0);
+});
+
+test('from a video over an exact frame and its color to the file', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await importFilm(page, 'six-colors.webm');
+  // The panel has given its room to the poster and the film.
+  await expect(page.locator('.panel:not([hidden])')).toHaveCount(0);
+  const last = Number(await marked(page).getAttribute('max'));
+  await marked(page).fill(String(Math.round((3.5 / 6) * last)));
+  const at = Number(await marked(page).inputValue());
+  await page.getByRole('button', { name: 'Frame before' }).click();
+  await expect(marked(page)).toHaveValue(String(at - 1));
+  const color = page.getByRole('radiogroup', { name: 'Colors of this frame' }).getByRole('radio');
+  const hex = (await color.first().getAttribute('aria-label'))?.slice(0, 7) ?? '';
+  const rgb = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)) as Rgb;
+  for (const [i, v] of (REEL[3] as Rgb).entries()) {
+    expect(Math.abs((rgb[i] as number) - v)).toBeLessThanOrEqual(9);
+  }
+  await page.getByRole('button', { name: 'Color the paper' }).click();
+  const { bytes } = await save(page, 'PNG');
+  const { colors } = await readPixels(page, bytes, 'image/png', [[4, bytes.readUInt32BE(20) - 4]]);
+  for (const [i, v] of rgb.entries()) {
+    expect(Math.abs((colors[0]?.[i] as number) - v)).toBeLessThanOrEqual(1);
+  }
+});
+
+test('folds the picture and its colors away on a phone, and keeps it so', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await closePanel(page);
+  const height = async () => (await page.getByTestId('poster').boundingBox())?.height ?? 0;
+  const usual = await height();
+  await page.getByRole('button', { name: 'Hide the picture and its colors' }).click();
+  await expect(page.locator('.marked')).toHaveCount(0);
+  await expect(page.locator('.marked-time')).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Frame after' })).toBeInViewport({ ratio: 1 });
+  await expect.poll(height).toBeGreaterThan(usual);
+  await expect.poll(() => storedSetting(page, 'frame-open')).toBe(false);
+  await page.reload();
+  await idle(page);
+  await closePanel(page);
+  await expect(page.locator('.marked')).toHaveCount(0);
+  await menu(page, 'Reset the workspace');
+  await expect(page.locator('.marked')).toHaveCount(1);
+});
+
+test('a panel on a phone lies where the film was, and leads back to it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await closePanel(page);
+  await panel(page, 'Color');
+  await expect(page.locator('.timeline')).toHaveCount(0);
+  const back = page.getByRole('button', { name: 'Back to the film' });
+  await back.focus();
+  await page.keyboard.press('Enter');
+  await expect(marked(page)).toBeFocused();
+  await frameOptions(page);
+  await expect(page.getByRole('radiogroup', { name: 'On the poster' })).toBeInViewport();
+});
+
+test('a mouse pulls the running film, and a click without a pull marks', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await closePanel(page);
+  const at = async () => Number(await marked(page).inputValue());
+  // Coming into view, the film marks nothing by itself.
+  const wide = await at();
+  expect(wide).toBeGreaterThan(40);
+  expect(wide).toBeLessThan(80);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.waitForTimeout(300);
+  expect(await at()).toBe(wide);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const film = await page.locator('.strip').boundingBox();
+  if (!film) throw new Error('No film');
+  const [x, y] = [film.x + film.width / 2, film.y + 20];
+  const first = await at();
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 120, y, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(at).toBeGreaterThan(first + 5);
+  const second = await at();
+  await page.mouse.click(x - 100, y);
+  await expect.poll(at).toBeLessThan(second - 3);
+  // The keys go from frame to frame, and the film follows.
+  const third = await at();
+  await marked(page).press('ArrowRight');
+  expect(await at()).toBe(third + 1);
+});
