@@ -41,7 +41,7 @@ import { selectionName } from './names.ts';
 import { movePlaces, placesNow } from './places.ts';
 import { duplicateSelected, removeSelected } from './shortcuts.ts';
 import { TypeControls } from './TypeControls.tsx';
-import { editField, focusStage, openPanel } from './ui.ts';
+import { editField, focusStage, goToPanel } from './ui.ts';
 
 /** What is selected on the poster, or else the marked frame of the film. */
 export function Inspector() {
@@ -156,7 +156,7 @@ function ArtSettings() {
   return (
     <>
       <Section title={label}>
-        <Button className="button" onClick={() => openPanel.set('artwork')}>
+        <Button className="button" onClick={() => goToPanel('artwork')}>
           <Icon name="SlidersHorizontal" size={16} /> Artwork settings
         </Button>
       </Section>

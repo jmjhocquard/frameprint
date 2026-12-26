@@ -37,9 +37,11 @@ import { shortcutFor } from './shortcuts.ts';
 import { Timeline } from './Timeline.tsx';
 import { saveProjectFile, Toolbar } from './Toolbar.tsx';
 import {
+  catchFocus,
   hasColumn as columnShown,
   columnWidth,
   dialog,
+  focusStage,
   isColumnOpen,
   isPreview,
   isStarting,
@@ -357,8 +359,12 @@ function Panels(props: {
   // Without a column, what is selected shows its properties above the layers, which says so.
   const showsSelected = isSelecting && !hasColumn;
   useEffect(() => columnShown.set(hasColumn), [hasColumn]);
+  const wasSelecting = useRef(false);
   useEffect(() => {
     if (!isSelecting) leaveSelected();
+    // The properties went away, maybe with the focus in them.
+    if (wasSelecting.current && !isSelecting) catchFocus(focusStage);
+    wasSelecting.current = isSelecting;
   }, [isSelecting]);
   if (isHidden) return null;
   const hasFilm = isCompact || isLow;

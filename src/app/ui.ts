@@ -30,6 +30,11 @@ export type PanelId = 'film' | 'looks' | 'artwork' | 'color' | 'text' | 'sheet' 
 
 /** The open panel, or `null` if the poster has all the room. A first visit begins with the film. */
 export const openPanel = atom<PanelId | null>('film');
+/** Goes on in another panel, with the keyboard at its tab if it was in the one before. */
+export function goToPanel(id: PanelId) {
+  openPanel.set(id);
+  catchFocus(() => document.querySelector<HTMLElement>('.rail-tab[aria-selected=true]')?.focus());
+}
 /** Whether the properties are in a column of their own now, and not in the panel for layers. */
 export const hasColumn = atom(false);
 /** What was open before an element was selected, to go back to it. */
@@ -96,6 +101,10 @@ export const askZoom = (to: 'fit' | 'in' | 'out' | 'actual') =>
 
 /** For controls that go away when they are used: the keyboard goes on at the poster. */
 export const focusStage = () => document.querySelector<HTMLElement>('.stage')?.focus();
+
+/** After a change that may have taken the focused control away: only then the keyboard goes on there. */
+export const catchFocus = (goOn: () => void) =>
+  setTimeout(() => document.activeElement === document.body && goOn());
 
 /**
  * For buttons that go away once they are used: whoever works with the keyboard goes on at what comes

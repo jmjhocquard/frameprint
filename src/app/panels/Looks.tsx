@@ -167,7 +167,9 @@ function useUses(all: readonly Preset[]): (preset: Preset) => Use {
     const inUse = all.filter(({ parts }) => isInUse(doc, parts));
     const steps = [...past, present];
     // Without one that was chosen here, it is the one that the project was opened with.
-    const from = steps.findLast(({ label }) => label.startsWith('Look ')) ?? past[0];
+    const isStart = ({ label }: { label: string }) =>
+      label.startsWith('Look ') || label === 'Reset the design';
+    const from = steps.findLast(isStart) ?? past[0];
     const changed =
       inUse.length === 0 && from?.state.filmId === filmId
         ? all.find(({ parts }) => isInUse(from.state.doc, parts))

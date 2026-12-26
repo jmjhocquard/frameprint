@@ -106,6 +106,23 @@ describe('select', () => {
     expect(pick({ mode: 'manual', included: [50, 3], excluded: [3] })).toEqual([50]);
   });
 
+  it('never takes a moment twice, whatever was swapped, used or left out by hand', () => {
+    const count = 34;
+    const steady = (over: Partial<Selection>) =>
+      select(film, { ...FIRST_SELECTION, count, ...over }, true);
+    const usual = steady({});
+    for (let at = 1; at < usual.length - 1; at++) {
+      const [before, own, after] = usual.slice(at - 1, at + 2) as [number, number, number];
+      for (const shown of [own - 1, own + 1]) {
+        const replaced: [number, number][] = [[own, shown]];
+        for (const over of [{ excluded: [before] }, { excluded: [after] }, { included: [shown] }]) {
+          const taken = steady({ replaced, ...over });
+          expect(new Set(taken).size).toBe(taken.length);
+          expect(taken).toHaveLength(count);
+        }
+      }
+    }
+  });
   it('leaves the other moments alone if it is steady', () => {
     const steady = (over: Partial<Selection>) =>
       select(film, { ...FIRST_SELECTION, count: 10, ...over }, true);
@@ -138,6 +155,11 @@ describe('select', () => {
     }
     expect(steady({ included: [1, 2, 3], count: 2 })).toHaveLength(3);
     expect(steady({ from: 200, to: 300 })).toEqual([]);
+    // What is left out makes room for others, even if a rule would skip those.
+    const part = { from: 40, to: 49, count: 4, skipRepeats: true, least: 1 };
+    const good = steady(part);
+    expect(steady({ ...part, excluded: good }).filter((i) => good.includes(i))).toEqual([]);
+    expect(steady({ ...part, excluded: good }).length).toBeGreaterThan(0);
   });
 
   it('puts samples in a custom order, and unknown ones after them', () => {

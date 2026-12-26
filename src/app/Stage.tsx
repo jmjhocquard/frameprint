@@ -48,6 +48,7 @@ import {
   guides as guidesAtom,
   hoverTime,
   isPreview,
+  openPanel,
   showSelected,
   useAtom,
   viewState,
@@ -60,6 +61,8 @@ const PADDING = 28;
 const SLOP = 4;
 /** Lines pull from this far, in pixels. */
 const REACH = 6;
+/** How long a second click of two may take, in milliseconds. */
+const DOUBLE = 350;
 const NO_GUIDES: Snapped['guides'] = { x: [], y: [] };
 
 type Gesture =
@@ -198,6 +201,9 @@ export function Stage({ hasBar }: { hasBar: boolean }) {
 
   const gesture = useRef<Gesture | null>(null);
   const touches = useRef(new Map<number, Point>());
+  /** The panel that opens for what was clicked, unless a second click follows. */
+  const opening = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(opening.current), []);
   const [met, setMet] = useState<Snapped['guides']>(NO_GUIDES);
   const [isDragging, setDragging] = useState(false);
   const [frame, setFrame] = useState<Box | null>(null);
@@ -429,11 +435,22 @@ export function Stage({ hasBar }: { hasBar: boolean }) {
       } else studio.select([now.id]);
       const sample = now.id === 'art' ? sampleAt(point) : null;
       if (sample) studio.mark(sample.time);
-      if (now.id !== null && !now.isAdding) showSelected();
+      clearTimeout(opening.current);
+      if (now.id !== null && !now.isAdding) {
+        // Opening a panel moves the poster, and the second click of two would miss the text.
+        if (openPanel.get() !== null) showSelected();
+        else {
+          opening.current = setTimeout(
+            () => studio.getState().selected.length > 0 && showSelected(),
+            DOUBLE,
+          );
+        }
+      }
     } else if (now.kind !== 'pan' && now.kind !== 'pinch') endDrag();
   };
 
   const doubleClick = () => {
+    clearTimeout(opening.current);
     const element = selected.length === 1 ? elementOf(doc, selected[0] as string) : undefined;
     if (element?.kind === 'text' && !element.locked) editWords(element);
   };

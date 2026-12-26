@@ -224,8 +224,13 @@ export function select(
       good = left();
     }
     const pool = good.length > 0 ? good : allowed;
-    if (isSteady) chosen = settled(choose(mode, pool, selection.count), pool);
-    else {
+    if (isSteady) {
+      // What was left out by hand is never taken instead of the rest.
+      const rest = pool.some((i) => !excluded.has(i))
+        ? pool
+        : allowed.filter((i) => !excluded.has(i));
+      chosen = settled(choose(mode, rest, selection.count), rest);
+    } else {
       const others = pool.filter((i) => !included.includes(i));
       const count = Math.max(0, selection.count - included.length);
       chosen = [...included, ...choose(mode, others, count)];
@@ -235,6 +240,9 @@ export function select(
   /** The same moments, but for those that were decided by hand. */
   function settled(all: readonly number[], pool: readonly number[]): number[] {
     const taken = new Set(all);
+    const pairs = selection.replaced.map((pair) => indexesOf(pair));
+    // Both sides of a swap belong to it, or one of them would be there twice.
+    const paired = new Set(pairs.flat());
     const nearest = (among: readonly number[], to: number) => {
       const apart = (i: number) => Math.abs((frames[i] as Frame).time - (frames[to] as Frame).time);
       return among.reduce<number | null>(
@@ -245,15 +253,13 @@ export function select(
     for (const i of all.filter((own) => excluded.has(own))) {
       taken.delete(i);
       const next = nearest(
-        pool.filter((own) => !taken.has(own) && !excluded.has(own)),
+        pool.filter((own) => !taken.has(own) && !excluded.has(own) && !paired.has(own)),
         i,
       );
       if (next !== null) taken.add(next);
     }
     // A moment that came by a swap is there already, and one that was swapped keeps its swap.
-    const swaps = selection.replaced
-      .map((pair) => indexesOf(pair))
-      .filter(([i]) => taken.has(i ?? -1));
+    const swaps = pairs.filter(([i]) => taken.has(i ?? -1));
     const [swapped, brought] = [0, 1].map((k) => new Set(swaps.map((pair) => pair[k]))) as [
       Set<number>,
       Set<number>,
@@ -299,7 +305,8 @@ export function select(
       .map(([chosenTime, shown]) => [indexAt(frames, chosenTime), indexAt(frames, shown)] as const)
       .filter(([a, b]) => a >= 0 && b >= 0),
   );
-  const shown = inFilm.map((i) => swaps.get(i) ?? i);
+  const swapped = inFilm.map((i) => swaps.get(i) ?? i);
+  const shown = isSteady ? [...new Set(swapped)] : swapped;
   if (!selection.order) return shown;
   // Samples that the custom order does not know stay where the film would put them, at the end.
   const rank = new Map(indexesOf(selection.order).map((i, place) => [i, place]));

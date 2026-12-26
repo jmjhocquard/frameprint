@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { type CSSProperties, useMemo } from 'react';
 import { COMPACT, useMedia } from '../ui/useMedia.ts';
 import { sheetShare, useAtom } from './ui.ts';
 import { SHEET } from './workspace.ts';
@@ -15,23 +15,30 @@ export function useInsteadOfPanel() {
   };
 }
 
-/** The same, and on larger screens a window that lies over the panel it belongs to. */
-export function useOverPanel(trigger: () => HTMLElement | null) {
+/**
+ * The same, and on larger screens a window that lies over the panel it belongs to. With another
+ * `key`, it goes to where the trigger is then.
+ */
+export function useOverPanel(trigger: () => HTMLElement | null, key: unknown = null) {
   const instead = useInsteadOfPanel();
-  if (instead) return instead;
   // Beside the trigger from top to bottom, and inside the panel from left to right.
-  const anchor = () => {
-    const own = trigger();
-    const around = own?.closest('.panel, .inspector');
-    if (!own || !around) return own;
-    return {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new anchor is what moves the window
+  const anchor = useMemo(
+    () => ({
       getBoundingClientRect() {
-        const { left, width } = around.getBoundingClientRect();
-        const { top, height } = own.getBoundingClientRect();
-        return new DOMRect(left, top, width, height);
+        const own = trigger();
+        const { top, height, ...beside } = (own ?? document.body).getBoundingClientRect().toJSON();
+        const around = own?.closest('.panel, .inspector')?.getBoundingClientRect() ?? beside;
+        return new DOMRect(around.left, top, around.width, height);
       },
-    };
-  };
+      // What scrolls around it moves the window along.
+      get contextElement() {
+        return trigger() ?? document.body;
+      },
+    }),
+    [key],
+  );
+  if (instead) return instead;
   return {
     positioner: {
       anchor,

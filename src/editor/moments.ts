@@ -50,10 +50,13 @@ export const swappedFrom = ({ replaced }: Selection, time: number): number | nul
 export const decide =
   (time: number, use: 'always' | 'never' | 'auto') =>
   (doc: PosterDoc): PosterDoc => {
-    const { included, excluded, replaced } = doc.selection;
+    const { included, excluded, replaced, order } = doc.selection;
     // A frame that came by a swap goes together with the one it stands for, or that one would
     // bring it back.
     const swaps = use === 'never' ? replaced.filter(([, shown]) => isSame(shown, time)) : [];
+    // One that was swapped for another comes back in its place, or asking for it would do nothing.
+    const undone = use === 'always' ? replaced.filter(([chosen]) => isSame(chosen, time)) : [];
+    const over = [...swaps, ...undone];
     const times = [time, ...swaps.map(([chosen]) => chosen)];
     const without = (all: readonly number[]) =>
       all.filter((t) => !times.some((own) => isSame(own, t)));
@@ -61,7 +64,11 @@ export const decide =
     return setIn('selection', {
       included: use === 'always' ? joined(included) : without(included),
       excluded: use === 'never' ? joined(excluded) : without(excluded),
-      ...(swaps.length > 0 && { replaced: replaced.filter((pair) => !swaps.includes(pair)) }),
+      ...(over.length > 0 && { replaced: replaced.filter((pair) => !over.includes(pair)) }),
+      ...(order &&
+        undone.length > 0 && {
+          order: order.map((t) => (undone.some(([, shown]) => isSame(shown, t)) ? time : t)),
+        }),
     })(doc);
   };
 

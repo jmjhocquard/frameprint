@@ -31,22 +31,29 @@ function useMarked() {
       ? 'always'
       : 'auto';
   const part = partOf(time);
-  return { frame, samples, selection, place, part, hasFew, isByHand, choice } as const;
+  // Chosen by hand, a frame is taken out again whether its picture is seen or only its colors.
+  const isUsed = isByHand ? place >= 0 : part === 'picture';
+  const isReading = useFilm().expected !== null;
+  const facts = { frame, samples, selection, place, part, isUsed };
+  return { ...facts, hasFew, isByHand, choice, isReading } as const;
+}
+
+function decideOn(time: number, use: Choice) {
+  // The poster can show another frame in the middle after this, and the next press would be about
+  // that one.
+  studio.mark(time);
+  if (use === 'always') putOnPoster(time);
+  else studio.setMoment(time, use);
 }
 
 /** The one decision that is made again and again while looking through a film. */
 export function UseToggle() {
-  const { frame, part } = useMarked();
-  const isUsed = part === 'picture';
+  const { frame, isUsed, isReading } = useMarked();
   return (
     <Button
       className="button quiet use-toggle"
-      disabled={!frame}
-      onClick={() => {
-        if (!frame) return;
-        if (isUsed) studio.setMoment(frame.time, 'never');
-        else putOnPoster(frame.time);
-      }}
+      disabled={!frame || isReading}
+      onClick={() => frame && decideOn(frame.time, isUsed ? 'never' : 'always')}
     >
       <Icon name={isUsed ? 'Prohibit' : 'Plus'} size={14} /> {isUsed ? 'Leave out' : 'Use frame'}
     </Button>
@@ -67,13 +74,13 @@ const BY_HAND: readonly Option<Choice>[] = [
 /** Everything about the marked frame: what it looks like, its colors and its part in the poster. */
 export function FrameSection() {
   const film = useFilm();
-  const { frame, samples, selection, place, part, hasFew, isByHand, choice } = useMarked();
+  const { frame, samples, selection, place, part, isUsed, ...rest } = useMarked();
+  const { hasFew, isByHand, choice, isReading } = rest;
   const { method } = useDoc().art;
-  const isBusy = useStudio((state) => state.job !== null) || film.expected !== null;
+  const isBusy = useStudio((state) => state.job !== null) || isReading;
   const canReadMore = useStudio(canRead);
   if (!frame) return null;
   const { time } = frame;
-  const isUsed = part === 'picture';
   const reading = frameHex(frame, method);
   const colors = frame.palette.map(({ rgb }) => frameHex({ ...frame, vivid: rgb }, 'vivid'));
   const times = samples.map((s) => s.time);
@@ -149,9 +156,10 @@ export function FrameSection() {
         label="On the poster"
         value={isByHand ? (isUsed ? 'always' : 'never') : choice}
         options={isByHand ? BY_HAND : CHOICES}
-        onChange={(next) => (next === 'always' ? putOnPoster(time) : studio.setMoment(time, next))}
+        disabled={isReading}
+        onChange={(next) => decideOn(time, next)}
       />
-      {reason && !isUsed && <p className="secondary">{reason}</p>}
+      {reason && part !== 'picture' && <p className="secondary">{reason}</p>}
       {/* What does not apply is only disabled, or what lies below would jump from frame to frame. */}
       <fieldset className="frame-row" data-off={!isUsed || undefined}>
         <legend className="visually-hidden">Another picture in its place</legend>

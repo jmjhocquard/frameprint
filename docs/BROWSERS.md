@@ -20,7 +20,7 @@ What has been tested, and how the browsers differ. The automated tests run the p
 ## Films
 
 - A film opens if your browser can decode it. H.264 in MP4 and VP9 in WebM work in most, and are what the tests use. VP8 and AV1 are read if the browser can, but have not been tested. HEVC and ProRes often do not, and Frameprint then says that the picture cannot be decoded.
-- The inspector shows how the frames of a film were found: by the times in the file (exact), by a video player whose answers agree with the file (checked), or by one that gives no reliable answer (not checked).
+- The Film panel shows, under File details, how the frames of a film were found: by the times in the file (exact), by a video player whose answers agree with the file (checked), or by one that gives no reliable answer (not checked), which is always in view.
 - Video that does not name its color matrix is read the way common players do, alike in all browsers. See [color](COLOR.md).
 - Recordings made in a browser often have no length and no index. They are read to the end first, and then like any other film.
 

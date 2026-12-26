@@ -125,7 +125,7 @@ function PaletteList(props: { colors: readonly PaletteColor[]; frames: readonly 
   const [open, setOpen] = useState({ at: 0, isOpen: false });
   const idOf = (at: number) => `${base}-${at}`;
   const current = colors[open.at];
-  const over = useOverPanel(() => document.getElementById(idOf(open.at)));
+  const over = useOverPanel(() => document.getElementById(idOf(open.at)), open.at);
   // The order of the poster can be another one than that of the film.
   const traces = useMemo(
     () =>
@@ -328,7 +328,13 @@ export function ColorPanel() {
         {isOfFrames && (
           <p className="secondary">
             Every frame shows a color of its own, and not one of these.{' '}
-            <Button className="link" onClick={() => edit('Only palette colors', { snap: true })}>
+            <Button
+              className="link"
+              onClick={(event) => {
+                focusBeside(event.currentTarget);
+                edit('Only palette colors', { snap: true });
+              }}
+            >
               Use these colors
             </Button>
           </p>

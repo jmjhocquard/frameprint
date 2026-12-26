@@ -228,6 +228,49 @@ test('what is selected shows its properties, and leaves the panel as it was', as
   }
 });
 
+test('a double click opens the words of a text while no panel is open', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await open(page);
+  await page.getByRole('tab', { selected: true }).click();
+  await expect(page.locator('.panel:not([hidden])')).toHaveCount(0);
+  await idle(page);
+  const box = await layer(page, 'title').boundingBox();
+  if (!box) throw new Error('No title');
+  // Near the edge, so that a poster that moves between the clicks is missed.
+  await page.mouse.dblclick(box.x + 8, box.y + box.height / 2, { delay: 60 });
+  await expect(titleField(page)).toBeFocused();
+});
+
+test('goes on with the keyboard where the properties led', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await open(page);
+  await panel(page, 'Looks');
+  const box = await layer(page, 'art').boundingBox();
+  if (!box) throw new Error('No artwork');
+  const select = () => page.mouse.click(box.x + box.width / 3, box.y + box.height / 3);
+  await select();
+  const settings = page.getByRole('button', { name: 'Artwork settings' });
+  await settings.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('tab', { name: 'Artwork', exact: true })).toBeFocused();
+  await panel(page, 'Layers');
+  await settings.focus();
+  await page.keyboard.press('Escape');
+  await expect(settings).toHaveCount(0);
+  await expect(page.locator('.stage')).toBeFocused();
+});
+
+test('leaves out the frame that is shown, and no other after it', async ({ page }) => {
+  await open(page);
+  const button = page.getByRole('button', { name: 'Leave out', exact: true });
+  const words = page.locator('.moment-words');
+  const time = (await words.innerText()).split(',')[0] as string;
+  await button.click();
+  await expect(words).toContainText(`${time},`);
+  await expect(words).toContainText('not in the poster');
+  await expect(button).toHaveCount(0);
+});
+
 test('says when the colors of the palette are not on the poster', async ({ page }) => {
   await open(page);
   await chooseArtwork(page, 'Contact sheet');

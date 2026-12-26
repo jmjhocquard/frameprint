@@ -108,7 +108,7 @@ Reading a film took 6 to 12 seconds in Chromium and 11 to 18 in Firefox on a bus
 - **A selection, not every frame.** Up to 240 moments are read at first, so a short shot can fall between two of them. Reading closer around a place helps.
 - **Films of up to six hours**, and at least 0.2 seconds.
 - **Colors are sRGB.** There is no CMYK conversion and no printer profile, and PDF files are not made for certified prepress. HDR film has not been tested.
-- **The automatic main picture can be a blurred one.** Pick another on the film strip.
+- **The automatic main picture can be a blurred one.** Pick another of the six that are suggested, or any on the film strip.
 - **Letters that no bundled font has**, such as Chinese or Japanese, come from the fonts of your device. They look right in PNG and PDF; an SVG shows them in whatever font the next device has.
 - **JPEG and WebP** need the whole picture at once, so browsers limit their size. PNG and PDF go further.
 - **A project keeps small pictures.** For sharp photographs in a large print, Frameprint reads the video again, so it asks for the file if the project was reopened.
