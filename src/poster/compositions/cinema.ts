@@ -39,8 +39,48 @@ function filled(studio: Studio, points: readonly Point[], frame: Frame, isPictur
     : { kind: 'path', d, fill: studio.tone(frame) };
 }
 
-/** One picture melts into the next in so many steps. Each covers all that comes after it. */
-const STEPS = 64;
+/** One picture melts into the next in so many steps of equal strength. */
+const STEPS = 32;
+/**
+ * Steps that start again from the two pictures. Colors are rounded after every layer, so with all
+ * steps on top of each other they would end up far from where they should. Halfway the edge of a
+ * new start could be seen as a faint line, so there is none.
+ */
+const FRESH: ReadonlySet<number> = new Set([3, 6, 9, 11, 13, 19, 21, 23, 26, 29]);
+
+/** Where a transition with a soft start and end has come to a strength, both from 0 to 1. */
+const placeOf = (strength: number) => 0.5 - Math.sin(Math.asin(1 - 2 * strength) / 3);
+
+/** What lies over a picture, from the start of the overlap on, for the next one to take its place. */
+function melt(last: Node, next: Node, isDown: boolean, over: number): Node[] {
+  const from = (node: Node, y: number, opacity: number): Node => {
+    const { start, length } = spanOf(node, isDown);
+    return { ...rest(node, Math.max(0, (y - start) / length), isDown), opacity };
+  };
+  const { start } = spanOf(next, isDown);
+  const nodes: Node[] = [];
+  let shown = 0;
+  for (let q = 0; q < STEPS; q++) {
+    // Half a step early and half a step late, so that on average it is right.
+    const y = start + over * placeOf((q + 0.5) / STEPS);
+    const wanted = (q + 1) / STEPS;
+    if (FRESH.has(q)) {
+      // The stronger picture first, whole, and the other one over it.
+      nodes.push(
+        ...(wanted < 0.5
+          ? [from(last, y, 1), from(next, y, wanted)]
+          : [from(next, y, 1), from(last, y, 1 - wanted)]),
+      );
+    } else nodes.push(from(next, y, q < STEPS - 1 ? (wanted - shown) / (1 - shown) : 1));
+    shown = wanted;
+  }
+  return nodes;
+}
+
+const spanOf = (node: Node, isDown: boolean) => {
+  if (node.kind !== 'image' && node.kind !== 'rect') throw new TypeError('This is no picture.');
+  return isDown ? { start: node.y, length: node.h } : { start: node.x, length: node.w };
+};
 
 const dissolve: Composition = {
   id: 'dissolve',
@@ -77,6 +117,7 @@ const dissolve: Composition = {
     const nodes: Node[] = [];
     const zones: Zone[] = [];
     const taken: number[] = [];
+    let last: Node | null = null;
     parts.forEach((part, k) => {
       const from = k > 0 ? start + k * step - over / 2 : start;
       const to = k < count - 1 ? start + (k + 1) * step + over / 2 : start + length;
@@ -89,17 +130,11 @@ const dissolve: Composition = {
       zones.push({ kind: 'box', index, ...cut(start + k * step, start + (k + 1) * step) });
       if (k === 0) {
         nodes.push(picture);
+        last = picture;
         return;
       }
-      let shown = 0;
-      for (let q = 0; q < STEPS; q++) {
-        const at = (q + 1) / STEPS;
-        const wanted = at * at * (3 - 2 * at);
-        // What is below shines through this piece and all the ones before it.
-        const opacity = q < STEPS - 1 ? (wanted - shown) / (1 - shown) : 1;
-        shown = wanted;
-        nodes.push({ ...rest(picture, (over * q) / STEPS / (to - from), isDown), opacity });
-      }
+      nodes.push(...melt(last as Node, picture, isDown, over));
+      last = picture;
     });
     return { nodes, zones: seen(studio, zones) };
   },

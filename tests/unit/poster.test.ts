@@ -364,42 +364,52 @@ describe('the artworks of the second edition', () => {
   const images = (nodes: readonly Node[]) =>
     flat(nodes).flatMap((node) => (node.kind === 'image' ? [node] : []));
 
-  it.each([2, 3, 5])('melts %s pictures into each other without a seam', (count) => {
-    for (const axis of ['x', 'y']) {
+  it.each([2, 3, 5])('melts %s pictures into each other evenly', (count) => {
+    for (const axis of ['x', 'y'] as const) {
       const { box, nodes } = artOf(drawn('dissolve', { count, axis, overlap: 0.5 }));
-      const all = images(nodes);
-      const byPicture = new Map(
-        all.map(({ href }) => [href, all.filter((piece) => piece.href === href)] as const),
-      );
-      expect(byPicture.size).toBe(count);
       const [start, length] = axis === 'y' ? (['y', 'h'] as const) : (['x', 'w'] as const);
-      let end = box[start];
-      for (const pieces of byPicture.values()) {
-        // Every piece ends where its picture ends, and the last one hides what is below.
-        const ends = pieces.map((piece) => piece[start] + piece[length]);
-        for (const own of ends) expect(own).toBeCloseTo(ends[0] as number, 3);
-        expect(pieces.at(-1)?.opacity ?? 1).toBe(1);
-        expect(Math.min(...pieces.map((piece) => piece[start]))).toBeLessThanOrEqual(end + 0.01);
-        // Where a piece is cut, its picture is cut by as much, so nothing is squeezed.
-        for (const { crop, ...piece } of pieces) {
-          const scale = piece[length] / crop[length];
-          const first = pieces[0] as (typeof pieces)[number];
-          expect(scale).toBeCloseTo(first[length] / first.crop[length], 2);
-          expect(piece[start] - crop[start] * scale).toBeCloseTo(
-            first[start] - first.crop[start] * scale,
-            2,
-          );
-        }
-        // Less and less of the picture before shines through, down to nothing.
-        let through = 1;
-        for (const { opacity = 1 } of pieces) {
-          expect(opacity).toBeGreaterThan(0);
-          through *= 1 - opacity;
-        }
-        expect(through).toBe(0);
-        end = ends[0] as number;
+      const all = images(nodes);
+      const names = [...new Set(all.map(({ href }) => href))];
+      expect(names).toHaveLength(count);
+      // Where a piece is cut, its picture is cut by as much, so nothing is moved or squeezed.
+      for (const name of names) {
+        const pieces = all.filter(({ href }) => href === name);
+        const scales = pieces.map((piece) => piece[length] / piece.crop[length]);
+        const origins = pieces.map(
+          (piece, i) => piece[start] - piece.crop[start] * (scales[i] ?? 0),
+        );
+        for (const scale of scales) expect(scale / (scales[0] as number)).toBeCloseTo(1, 3);
+        for (const origin of origins) expect(origin).toBeCloseTo(origins[0] as number, 1);
       }
-      expect(end).toBeCloseTo(box[start] + box[length], 1);
+      /** How much of every picture shows at a place, and through how many layers. */
+      const mixAt = (at: number) => {
+        const parts = new Map(names.map((name) => [name, 0]));
+        let layers = 0;
+        for (const { href, opacity = 1, ...piece } of all) {
+          if (at < piece[start] || at > piece[start] + piece[length]) continue;
+          layers = opacity === 1 ? 0 : layers + 1;
+          for (const [name, part] of parts) parts.set(name, part * (1 - opacity));
+          parts.set(href, (parts.get(href) as number) + opacity);
+        }
+        return { parts: names.map((name) => parts.get(name) as number), layers };
+      };
+      const step = box[length] / count;
+      for (let i = 0; i <= 400; i++) {
+        const at = ((i + 0.5) / 401) * count;
+        const { parts, layers } = mixAt(box[start] + at * step);
+        const wanted = names.map((_, k) => {
+          const share = (edge: number) => {
+            const t = Math.min(1, Math.max(0, (at - edge) / 0.5 + 0.5));
+            return t * t * (3 - 2 * t);
+          };
+          return (k > 0 ? share(k) : 1) - (k < count - 1 ? share(k + 1) : 0);
+        });
+        parts.forEach((part, k) => {
+          expect(Math.abs(part - (wanted[k] as number))).toBeLessThan(0.017);
+        });
+        // Every layer rounds the colors once more.
+        expect(layers).toBeLessThan(8);
+      }
     }
   });
 
