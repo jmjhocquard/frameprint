@@ -1,13 +1,19 @@
 import type { Rgb } from '../../core/color.ts';
 import { chroma, contrast, fromLab, parseHex, toHex, toLab } from '../../core/color.ts';
 import type { Frame } from '../../core/film.ts';
-import type { Param } from '../../doc/document.ts';
+import type { Edition, Param } from '../../doc/document.ts';
+import { bestCut, type Focus, pickFrom, type Reel } from '../eye.ts';
 import type { PaletteColor } from '../palette.ts';
 import type { Box, Node, Point, Zone } from '../scene.ts';
 import { divide, onCircle } from '../shapes.ts';
 
 /** A setting of a composition. The inspector makes its controls from these. */
-export type Control = { id: string; label: string } & (
+export type Control = {
+  id: string;
+  label: string;
+  /** What posters of the first edition have where they say nothing, if it is not `value`. */
+  first?: Param;
+} & (
   | {
       kind: 'range';
       min: number;
@@ -41,6 +47,7 @@ export interface TextOptions {
 
 /** What a composition can draw with. Boxes are in units of the sheet. */
 export interface Studio {
+  edition: Edition;
   /** The place for the artwork, with the bleed if it reaches the edge of the sheet. */
   area: Box;
   /** The short side of the sheet, for lengths that have to look the same in every format. */
@@ -49,6 +56,8 @@ export interface Studio {
   samples: readonly Frame[];
   isRead(index: number): boolean;
   duration: number;
+  /** What single pictures are compared with, to find the best ones. */
+  reel: Reel;
   /** The colors of the film, after all settings. Never empty. */
   palette: readonly PaletteColor[];
   /** The one color that speaks for a sample. */
@@ -63,7 +72,7 @@ export interface Studio {
   /** The main colors of some samples, lightest first. Colors too small to be seen are left out. */
   colorsOf(frames: readonly Frame[], count: number): { hex: string; share: number }[];
   /** A picture that fills a box. `focus` is the part that stays in view, 0 to 1. */
-  picture(frame: Frame, box: Box, focus?: readonly [number, number], zoom?: number): Node;
+  picture(frame: Frame, box: Box, focus?: Focus, zoom?: number): Node;
   /** The height of capitals in the font of the title, in ems. */
   capital: number;
   write(text: string, x: number, y: number, size: number, options?: TextOptions): Node[];
@@ -80,6 +89,8 @@ export interface Studio {
 export interface Drawing {
   nodes: Node[];
   zones: Zone[];
+  /** The one picture that it is built around, and the shape in which it shows. */
+  chosen?: { index: number; aspect: number };
 }
 
 export type Group = 'Color' | 'Photograph' | 'Abstract' | 'Type' | 'Analysis';
@@ -92,8 +103,12 @@ export interface Composition {
   note: string;
   /** Whether it looks right up to the edges of the sheet. Others keep a margin. */
   bleeds: boolean;
+  /** The choice with which it reaches the edges after all, if there is one. */
+  bleedsWith?: readonly [control: string, value: string];
   /** Whether each sample shows as one color, so that the choice of reading changes it. */
   usesMethod: boolean;
+  /** How the running time is told in the small print, if the artwork shows it as well. */
+  time?(film: { duration: number }): string;
   /** What the small print has to add about the colors, for some settings. */
   remark?(values: ParamValues | undefined): string | null;
   /** Whether it draws the title itself, so that the layout leaves it out. */
@@ -107,6 +122,14 @@ export interface Composition {
 }
 
 export type ParamValues = Readonly<Record<string, Param>>;
+
+/** The controls of a composition with the usual values that they have in an edition. */
+export const controlsOf = ({ controls }: Composition, edition: Edition): readonly Control[] =>
+  edition === 1
+    ? controls.map((control) =>
+        control.first === undefined ? control : ({ ...control, value: control.first } as Control),
+      )
+    : controls;
 
 /** Whether a control counts something, such as columns, so that parts make no sense. */
 export const isCounted = (control: Control): boolean =>
@@ -129,7 +152,18 @@ export function paramOf(control: Control, values: ParamValues | undefined): Para
   }
 }
 
-type Extra = { unit?: '%' | '°'; least?: string };
+/** Whether an artwork looks right up to the edges of the sheet with these settings. */
+export function bleedsOf(
+  composition: Composition,
+  values: ParamValues | undefined,
+  edition: Edition,
+): boolean {
+  const [id, value] = composition.bleedsWith ?? [];
+  const control = controlsOf(composition, edition).find((own) => own.id === id);
+  return composition.bleeds || (control !== undefined && paramOf(control, values) === value);
+}
+
+type Extra = { unit?: '%' | '°'; least?: string; first?: number };
 export const range = (
   id: string,
   label: string,
@@ -142,10 +176,14 @@ export const choice = (
   label: string,
   options: readonly (readonly [string, string])[],
   value = options[0]?.[0] as string,
-): Control => ({ kind: 'choice', id, label, options, value });
-export const toggle = (id: string, label: string, value: boolean): Control => ({
-  ...{ kind: 'switch', id, label, value },
-});
+  extra: { first?: string } = {},
+): Control => ({ kind: 'choice', id, label, options, value, ...extra });
+export const toggle = (
+  id: string,
+  label: string,
+  value: boolean,
+  extra: { first?: boolean } = {},
+): Control => ({ kind: 'switch', id, label, value, ...extra });
 
 export const AXIS = choice('axis', 'Direction', [
   ['x', 'Upright'],
@@ -217,6 +255,15 @@ export function thin(total: number, count: number): number[] {
   return Array.from({ length: n }, (_, i) => Math.floor(((i + 0.5) * total) / n));
 }
 
+/** Equal parts of the samples. */
+export const acts = (total: number, wanted: number): Passage[] => {
+  const count = Math.min(total, wanted);
+  const cut = (i: number) => Math.floor((i * total) / count);
+  return Array.from({ length: count }, (_, i) => ({
+    ...{ from: cut(i), to: cut(i + 1), part: 1 / count },
+  }));
+};
+
 /** Picks the column count with the fewest empty cells, then the cell shape nearest `aspect`. */
 export function gridColumns(area: Box, count: number, aspect: number): number {
   let best = { columns: 1, empty: Number.POSITIVE_INFINITY, distance: Number.POSITIVE_INFINITY };
@@ -287,13 +334,49 @@ function strength(frame: Frame): number {
   return (range + color * 2.2 + variety * 0.35) * isSeen;
 }
 
-/** The place of the picture that a composition is built around. */
-export function pickSample(studio: Studio): number {
+/** Which part of a picture shows, from its left or upper edge. Below 0 it is the best one. */
+export const focusOn = (label: string, first: number): Control =>
+  range('focus', label, [-0.01, 1, 0.01], -0.01, { unit: '%', least: 'Auto', first });
+export const FOCUS = focusOn('Part in view', 0.5);
+
+/** A picture that fills a box and shows its best part, or in the first edition its middle. */
+export function show(studio: Studio, frame: Frame, box: Box, zoom = 1): Node {
+  if (studio.edition === 1) return studio.picture(frame, box, [0.5, 0.5], zoom);
+  return studio.picture(frame, box, bestCut(frame, box.w / box.h).focus, zoom);
+}
+
+/** The same for artworks with the control `FOCUS`. */
+export function showPart(studio: Studio, frame: Frame, box: Box, zoom = 1): Node {
+  const by = studio.num('focus');
+  const aspect = box.w / box.h;
+  if (by < 0) return studio.picture(frame, box, bestCut(frame, aspect).focus, zoom);
+  // It can only move in the direction in which something is cut off.
+  const isLow = studio.edition > 1 && aspect > frame.aspect;
+  return studio.picture(frame, box, isLow ? [0.5, by] : [by, 0.5], zoom);
+}
+
+/**
+ * The place, from `from` up to `to`, of the picture that is best for a box of this shape, and shows
+ * something else than those that were `taken`.
+ */
+export function bestIn(
+  { edition, samples, reel }: Studio,
+  { from, to }: { from: number; to: number },
+  aspect: number,
+  taken: readonly number[] = [],
+): number {
+  if (edition === 1) return bestOf(samples, from, to);
+  const among = Array.from({ length: to - from }, (_, i) => from + i);
+  return pickFrom(samples, among, aspect, reel, taken);
+}
+
+/** The place of the picture that a composition is built around, in a box of the given shape. */
+export function pickSample(studio: Studio, aspect: number): number {
   const { samples } = studio;
   const pick = studio.str('pick');
   if (pick === 'hand') return Math.round(studio.num('moment') * (samples.length - 1));
+  if (pick === 'strong') return bestIn(studio, { from: 0, to: samples.length }, aspect);
   const score: Record<string, (frame: Frame) => number> = {
-    strong: strength,
     vivid: (frame) => frame.chroma + chroma(toLab(frame.vivid)) * 0.3,
     light: (frame) => frame.light.mean,
     dark: (frame) => (frame.light.high > 0.35 ? -frame.light.mean : -2),

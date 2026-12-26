@@ -1,10 +1,11 @@
 import { METHODS, type Method } from '../core/color.ts';
-import { DEFAULT_SELECTION, type Selection } from '../core/selection.ts';
+import type { Selection } from '../core/selection.ts';
 import {
   type Art,
-  DEFAULT_PALETTE,
   DOC_VERSION,
   defaultDoc,
+  EDITION,
+  type Edition,
   type Element,
   emptyFields,
   FIELDS,
@@ -15,6 +16,7 @@ import {
   type TextStyle,
   type Voice,
 } from './document.ts';
+import { FIRST_DESIGN, FIRST_SELECTION } from './first.ts';
 import { DPI, formatProblem, MAX_BLEED, type Unit } from './format.ts';
 import {
   bool,
@@ -139,6 +141,9 @@ const selection = shape<Selection>({
   skipDark: bool,
   skipFlat: bool,
   skipRepeats: bool,
+  // Posters from before these rules were there do not change because of them.
+  skipCredits: orUsual(bool, FIRST_SELECTION.skipCredits),
+  least: orUsual((value, path) => Math.round(num(0, 240)(value, path)), FIRST_SELECTION.least),
   excluded: list(time, LIMITS.times),
   included: list(time, LIMITS.times),
   replaced: list(pair, LIMITS.times),
@@ -150,6 +155,15 @@ const param: Read<Param> = (value, path) => {
   if (typeof value === 'number') return num(-1e6, 1e6)(value, path);
   return text(64)(value, path);
 };
+
+const NEWER = 'was made with a newer version of Frameprint. Reload the page to update.';
+
+/** Whatever was stored without an edition is older than the second one. */
+export const readEdition: Read<Edition> = orUsual((value, path) => {
+  const edition = num(1, 1e6)(value, path);
+  if (edition > EDITION) throw new DocError('', NEWER);
+  return edition === EDITION ? EDITION : 1;
+}, 1);
 
 /** The parts of a document that presets can hold by themselves. */
 export const readFormat: Read<PosterDoc['format']> = (value, path) => {
@@ -194,6 +208,7 @@ export const readLayout = shape<PosterDoc['layout']>({
   artShare: num(0.1, 1),
   fullBleed: bool,
   labels: bool,
+  facts: orUsual(oneOf('short', 'full'), FIRST_DESIGN.layout.facts),
 });
 export const readType = shape<PosterDoc['type']>({ display: voice, text: voice });
 export const readStyle = partial<TextStyle>(styleFields);
@@ -203,6 +218,7 @@ const current: Read<PosterDoc> = shape<PosterDoc>({
     if (value !== DOC_VERSION) throw new DocError(path, 'is not a version this app knows.');
     return DOC_VERSION;
   },
+  edition: readEdition,
   format: readFormat,
   paper: readPaper,
   selection,
@@ -252,11 +268,10 @@ function fromVersion1(source: Fields): PosterDoc {
   ] as readonly [number, number];
   const layout = oneOf(...V1_LAYOUTS)(source.layout, 'layout');
   return {
-    ...doc,
+    ...{ ...doc, ...FIRST_DESIGN },
     format: { width, height, unit: 'px', dpi: 300, bleed: 0 },
     paper: source.background as string,
-    selection: { ...DEFAULT_SELECTION, count: (source.samples as number | undefined) ?? 72 },
-    palette: DEFAULT_PALETTE,
+    selection: { ...FIRST_SELECTION, count: (source.samples as number | undefined) ?? 72 },
     art: {
       ...doc.art,
       // Rows were barcodes lying down, and are now a setting of them.
@@ -279,10 +294,7 @@ export function readDoc(value: unknown): PosterDoc {
   let source = record(value, '');
   let version = num(1, 1e6)(source.version, 'version');
   if (version > DOC_VERSION) {
-    throw new DocError(
-      '',
-      'was made with a newer version of Frameprint. Reload the page to update.',
-    );
+    throw new DocError('', NEWER);
   }
   while (version < DOC_VERSION) {
     const migrate = MIGRATIONS[version];

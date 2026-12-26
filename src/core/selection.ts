@@ -16,10 +16,13 @@ export interface Selection {
   /** In and out points in seconds; `null` is the start or the end of the film. */
   from: number | null;
   to: number | null;
-  /** Leaves out moments that are dark, or empty, or repeat the one before. */
+  /** Leaves out moments that are dark, or empty, or repeat the one before, or the credits. */
   skipDark: boolean;
   skipFlat: boolean;
   skipRepeats: boolean;
+  skipCredits: boolean;
+  /** These rules give way, one after another, where fewer moments than this would be left. */
+  least: number;
   /** Moments, by their time, that are never used, always used, or picked by hand. */
   excluded: readonly number[];
   included: readonly number[];
@@ -34,9 +37,11 @@ export const DEFAULT_SELECTION: Selection = {
   count: 72,
   from: null,
   to: null,
-  skipDark: false,
-  skipFlat: false,
-  skipRepeats: false,
+  skipDark: true,
+  skipFlat: true,
+  skipRepeats: true,
+  skipCredits: true,
+  least: 24,
   excluded: [],
   included: [],
   replaced: [],
@@ -178,7 +183,7 @@ export interface Scan {
  * and selection always give the same answer. It is empty only if nothing is left to choose from.
  */
 export function select({ frames, traits, scenes }: Scan, selection: Selection): number[] {
-  const { mode, from, to, skipDark, skipFlat, skipRepeats } = selection;
+  const { mode, from, to, skipDark, skipFlat, skipRepeats, skipCredits } = selection;
   const weights = timeWeights(frames);
   const weightOf = (i: number) => weights[i] as number;
   const indexesOf = (times: readonly number[]) =>
@@ -197,12 +202,21 @@ export function select({ frames, traits, scenes }: Scan, selection: Selection): 
           time >= (from ?? Number.NEGATIVE_INFINITY) && time <= (to ?? Number.POSITIVE_INFINITY)
         );
       });
-    const isSkipped = (i: number) => {
-      const { dark, flat, repeat } = traits[i] as Trait;
-      return (skipDark && dark) || (skipFlat && flat) || (skipRepeats && repeat);
-    };
     const allowed = inRange.filter((i) => !excluded.has(i));
-    const good = allowed.filter((i) => !isSkipped(i));
+    // In the order in which they give way: a film of still pictures is better than no film.
+    const rules = [
+      ...(skipRepeats ? (['repeat'] as const) : []),
+      ...(skipFlat ? (['flat'] as const) : []),
+      ...(skipDark ? (['dark'] as const) : []),
+      ...(skipCredits ? (['credits'] as const) : []),
+    ];
+    const left = () => allowed.filter((i) => !rules.some((rule) => (traits[i] as Trait)[rule]));
+    const enough = Math.min(selection.least, selection.count, allowed.length / 3);
+    let good = left();
+    while (good.length < enough && rules.length > 0) {
+      rules.shift();
+      good = left();
+    }
     const pool = (good.length > 0 ? good : allowed).filter((i) => !included.includes(i));
     const count = Math.max(0, selection.count - included.length);
     chosen = [...included, ...choose(mode, pool, count)];

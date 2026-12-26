@@ -10,7 +10,7 @@ import {
 } from '../../src/doc/document.ts';
 import { compose, type Film, styleOf, textOf } from '../../src/poster/compose.ts';
 import { COMPOSITIONS, compositionOf } from '../../src/poster/compositions/index.ts';
-import type { Control } from '../../src/poster/compositions/kit.ts';
+import { bleedsOf, type Control } from '../../src/poster/compositions/kit.ts';
 import { adjust, filmPalette, inkFor, intoGamut, paperHex } from '../../src/poster/palette.ts';
 import { type Node, type Scene, turned, zoneAt } from '../../src/poster/scene.ts';
 import { SCHEMES } from '../../src/poster/schemes.ts';
@@ -241,9 +241,15 @@ describe('what the artwork says about the film', () => {
   });
 
   it('describes the colors truthfully, and only the demo as synthetic', () => {
-    const facts = (over: { composition?: string; method?: Method; film?: Partial<Film> }) => {
+    const facts = (over: {
+      composition?: string;
+      method?: Method;
+      film?: Partial<Film>;
+      facts?: 'short' | 'full';
+    }) => {
       const base = doc({}, over.composition ?? 'barcode');
-      const own = { ...base, art: { ...base.art, method: over.method ?? 'average' } };
+      const layout = { ...base.layout, facts: over.facts ?? 'full' };
+      const own = { ...base, layout, art: { ...base.art, method: over.method ?? 'average' } };
       const element = own.elements.find(({ id }) => id === 'facts') as TextElement;
       return textOf(element, own, film(12, over.film));
     };
@@ -257,6 +263,9 @@ describe('what the artwork says about the film', () => {
     expect(facts({})).toMatch(/12 samples, evenly spaced/);
     expect(facts({ film: { isSynthetic: true } })).toMatch(/Synthetic demo/);
     expect(facts({})).not.toMatch(/Synthetic/);
+    // The short form leaves out how it was made, but never that the demo is no film.
+    expect(facts({ facts: 'short' })).toBe('Running time 0:24');
+    expect(facts({ facts: 'short', film: { isSynthetic: true } })).toMatch(/Synthetic demo/);
   });
 
   it.each(['#f4f3ee', '#ffffff', '#b4b5b2', '#242628', '#808080', '#c81e1e', '#000000'])(
@@ -304,7 +313,7 @@ describe('artwork that can be read', () => {
       const scene = compose({ ...base, art }, dark, book);
       const facts = textOf(
         base.elements.find((e) => e.id === 'facts') as TextElement,
-        { ...base, art },
+        { ...base, art, layout: { ...base.layout, facts: 'full' } },
         dark,
       );
       const fills = flat(artOf(scene).nodes).flatMap((n) =>
@@ -344,6 +353,258 @@ describe('artwork that can be read', () => {
       }
     }
     expect(drawn).toBeGreaterThan(0);
+  });
+});
+
+describe('the artworks of the second edition', () => {
+  const drawn = (id: string, params: Record<string, number | string>, over = film(48)) => {
+    const base = doc({ format: { ...FORMATS.portrait, bleed: 0 } }, id);
+    return compose({ ...base, art: { ...base.art, params: { [id]: params } } }, over, book);
+  };
+  const images = (nodes: readonly Node[]) =>
+    flat(nodes).flatMap((node) => (node.kind === 'image' ? [node] : []));
+
+  it.each([2, 3, 5])('melts %s pictures into each other evenly', (count) => {
+    for (const axis of ['x', 'y'] as const) {
+      const { box, nodes } = artOf(drawn('dissolve', { count, axis, overlap: 0.5 }));
+      const [start, length] = axis === 'y' ? (['y', 'h'] as const) : (['x', 'w'] as const);
+      const all = images(nodes);
+      const names = [...new Set(all.map(({ href }) => href))];
+      expect(names).toHaveLength(count);
+      // Where a piece is cut, its picture is cut by as much, so nothing is moved or squeezed.
+      for (const name of names) {
+        const pieces = all.filter(({ href }) => href === name);
+        const scales = pieces.map((piece) => piece[length] / piece.crop[length]);
+        const origins = pieces.map(
+          (piece, i) => piece[start] - piece.crop[start] * (scales[i] ?? 0),
+        );
+        for (const scale of scales) expect(scale / (scales[0] as number)).toBeCloseTo(1, 3);
+        for (const origin of origins) expect(origin).toBeCloseTo(origins[0] as number, 1);
+      }
+      /** How much of every picture shows at a place, and through how many layers. */
+      const mixAt = (at: number) => {
+        const parts = new Map(names.map((name) => [name, 0]));
+        let layers = 0;
+        for (const { href, opacity = 1, ...piece } of all) {
+          if (at < piece[start] || at > piece[start] + piece[length]) continue;
+          layers = opacity === 1 ? 0 : layers + 1;
+          for (const [name, part] of parts) parts.set(name, part * (1 - opacity));
+          parts.set(href, (parts.get(href) as number) + opacity);
+        }
+        return { parts: names.map((name) => parts.get(name) as number), layers };
+      };
+      const step = box[length] / count;
+      for (let i = 0; i <= 400; i++) {
+        const at = ((i + 0.5) / 401) * count;
+        const { parts, layers } = mixAt(box[start] + at * step);
+        const wanted = names.map((_, k) => {
+          const share = (edge: number) => {
+            const t = Math.min(1, Math.max(0, (at - edge) / 0.5 + 0.5));
+            return t * t * (3 - 2 * t);
+          };
+          return (k > 0 ? share(k) : 1) - (k < count - 1 ? share(k + 1) : 0);
+        });
+        parts.forEach((part, k) => {
+          expect(Math.abs(part - (wanted[k] as number))).toBeLessThan(0.017);
+        });
+        // Every layer rounds the colors once more.
+        expect(layers).toBeLessThan(8);
+      }
+    }
+  });
+
+  it('offers other pictures for Dissolve', () => {
+    const times = (other: number) => [
+      ...new Set(images(artOf(drawn('dissolve', { other })).nodes).map(({ time }) => time)),
+    ];
+    expect(new Set([1, 2, 3].map((other) => String(times(other)))).size).toBe(3);
+    expect(times(6)).toHaveLength(3);
+  });
+
+  it.each([
+    [7 * 60, '7 minutes', 1],
+    [52, '52 seconds', 2],
+    [59.6, '1 minute', 1],
+    [96 * 60 + 20, '96 minutes', 2],
+    [142 * 60, '142 minutes', 3],
+    [0.4, '1 second', 1],
+  ])('shows %s seconds of film as %s', (duration, time, count) => {
+    for (const format of Object.values(FORMATS)) {
+      const base = doc({ format: { ...format, bleed: 0 } }, 'numeral');
+      const scene = compose(base, { ...film(48), duration }, book);
+      const { box, nodes } = artOf(scene);
+      const figures = nodes.flatMap((node) => (node.kind === 'clip' ? [bounds(node.d)] : []));
+      expect(figures).toHaveLength(count);
+      figures.forEach((own, i) => {
+        expect(own.left).toBeGreaterThanOrEqual(box.x);
+        expect(own.right).toBeLessThanOrEqual(box.x + box.w);
+        expect(own.top).toBeGreaterThanOrEqual(box.y);
+        expect(own.bottom).toBeLessThanOrEqual(box.y + box.h);
+        const next = figures[i + 1];
+        if (next) expect(next.left >= own.right || next.top >= own.bottom).toBe(true);
+      });
+      const facts = base.elements.find(({ id }) => id === 'facts') as TextElement;
+      const said = textOf(facts, base, { ...film(48), duration });
+      expect(said).toBe(`Running time ${time}`);
+    }
+  });
+
+  it('gives bars with pictures in Slant room for them', () => {
+    const scene = drawn('slant', { bars: 24, photos: 0.15 }, film(72));
+    const clips = flat(artOf(scene).nodes)
+      .filter((node) => node.kind === 'clip')
+      .slice(1);
+    expect(clips.length).toBeGreaterThan(1);
+    for (const { d } of clips) {
+      const [a, b, c] = [...d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) =>
+        m.slice(1).map(Number),
+      );
+      const across = Math.hypot((c?.[0] ?? 0) - (b?.[0] ?? 0), (c?.[1] ?? 0) - (b?.[1] ?? 0));
+      expect(a).toHaveLength(2);
+      expect(across).toBeGreaterThan(Math.min(scene.width, scene.height) * 0.14);
+    }
+  });
+
+  it('finds the chambers of Coil under the pointer', () => {
+    const scene = drawn('coil', { chambers: 20 }, film(60));
+    const { box } = artOf(scene);
+    let hits = 0;
+    for (let i = 0; i < 200; i++) {
+      const [u, v] = [(i * 0.618) % 1, (i * 0.7548) % 1];
+      if (zoneAt(scene, box.x + u * box.w, box.y + v * box.h)) hits++;
+    }
+    expect(hits).toBeGreaterThan(170);
+  });
+});
+
+describe('artworks that the second edition draws differently', () => {
+  const drawn = (id: string, over: Film, change: Partial<PosterDoc> = {}, params = {}) => {
+    const base = doc({ format: { ...FORMATS.portrait, bleed: 0 }, ...change }, id);
+    return compose({ ...base, art: { ...base.art, params: { [id]: params } } }, over, book);
+  };
+  const paths = (scene: Scene) =>
+    flat(artOf(scene).nodes).flatMap((node) => (node.kind === 'path' ? [node] : []));
+
+  it('takes Portholes to the edges only when they are large', () => {
+    const large = drawn('portholes', film(48));
+    const packed = drawn('portholes', film(48), {}, { arrange: 'packed' });
+    expect(artOf(large).box.x).toBe(0);
+    expect(artOf(packed).box.x).toBeGreaterThan(0);
+    const own = compositionOf('portholes');
+    expect(bleedsOf(own, undefined, 2)).toBe(true);
+    expect(bleedsOf(own, undefined, 1)).toBe(false);
+    expect(bleedsOf(own, { arrange: 'packed' }, 2)).toBe(false);
+    expect(bleedsOf(compositionOf('barcode'), undefined, 1)).toBe(true);
+  });
+
+  it.each([3, 4, 8, 24])('keeps %s large Portholes apart in every format', (count) => {
+    for (const format of Object.values(FORMATS)) {
+      const scene = drawn('portholes', film(72), { format: { ...format, bleed: 0 } }, { count });
+      const discs = scene.zones.flatMap((zone) => (zone.kind === 'ring' ? [zone] : []));
+      expect(discs.length).toBeGreaterThan(1);
+      discs.forEach((p, i) => {
+        expect(p.outer).toBeGreaterThan(0);
+        for (const q of discs.slice(i + 1)) {
+          expect(Math.hypot(p.cx - q.cx, p.cy - q.cy)).toBeGreaterThanOrEqual(p.outer + q.outer);
+        }
+      });
+    }
+  });
+
+  it('leaves no holes in the Halftone of a black film', () => {
+    const black = film(24, {
+      samples: film(24).samples.map((own) => ({
+        ...(own as Frame),
+        grid: (own as Frame).grid.map(() => 0),
+      })) as Film['samples'],
+    });
+    const sizes = paths(drawn('dots', black)).map(({ d }) => bounds(d).right - bounds(d).left);
+    expect(sizes.length).toBeGreaterThan(300);
+    expect(Math.min(...sizes)).toBeGreaterThan(500 * 0.002);
+  });
+
+  it('turns Tiles by what is lighter than usual in this film', () => {
+    // Every picture is lightest at the top left. Half of them are lighter than usual below.
+    const lit = film(24, {
+      samples: film(24).samples.map((own, i) => ({
+        ...(own as Frame),
+        grid: (own as Frame).grid.map((_, k) => {
+          const [row, column] = [Math.floor(k / 48), Math.floor(k / 3) % 16];
+          if (row < 4 && column < 8) return 220;
+          return i % 2 && row > 4 && column > 7 ? 120 : 20;
+        }),
+      })) as Film['samples'],
+    });
+    const shapes = (turn: string) =>
+      new Set(
+        paths(drawn('tiles', lit, {}, { tiles: 24, turn })).map(({ d }) => {
+          const { left, top } = bounds(d);
+          const [, x, y] = /M(-?[\d.]+) (-?[\d.]+)/.exec(d) ?? [];
+          return `${Math.round(Number(x) - left)} ${Math.round(Number(y) - top)}`;
+        }),
+      ).size;
+    expect(shapes('frame')).toBe(1);
+    expect(shapes('film')).toBeGreaterThan(1);
+  });
+
+  it('leaves moments without any range out of Exposure, unless there are no others', () => {
+    const plain = (isPlain: (i: number) => boolean) =>
+      film(20, {
+        samples: film(20).samples.map((own, i) =>
+          isPlain(i) ? { ...(own as Frame), light: { low: 0, mean: 0, high: 0 } } : own,
+        ),
+      });
+    expect(
+      paths(
+        drawn(
+          'exposure',
+          plain((i) => i % 4 === 0),
+        ),
+      ),
+    ).toHaveLength(15);
+    expect(
+      paths(
+        drawn(
+          'exposure',
+          plain(() => true),
+        ),
+      ),
+    ).toHaveLength(20);
+  });
+
+  it('spreads Constellation over the sheet, and survives a film of one color', () => {
+    const scene = drawn('constellation', film(48));
+    const { box } = artOf(scene);
+    const middles = scene.zones.flatMap((zone) => (zone.kind === 'ring' ? [zone] : []));
+    const reach = (of: number[]) => Math.max(...of) - Math.min(...of);
+    expect(reach(middles.map(({ cx }) => cx))).toBeCloseTo(box.w * 0.88, 0);
+    expect(reach(middles.map(({ cy }) => cy))).toBeCloseTo(box.h * 0.88, 0);
+    const one = { ...film(1) };
+    expect(JSON.stringify(drawn('constellation', one).layers)).not.toMatch(/NaN|null/);
+  });
+});
+
+describe('films that show almost nothing', () => {
+  const same = (over: Partial<Frame>) =>
+    film(72, { samples: film(72).samples.map((own) => ({ ...(own as Frame), ...over })) });
+  const one = film(72).samples[0] as Frame;
+  const black: Partial<Frame> = {
+    grid: one.grid.map(() => 0),
+    profile: one.profile.map(() => [0, 0, 0] as const),
+    palette: [{ rgb: [0, 0, 0], share: 1 }],
+    ...{ average: [0, 0, 0], dominant: [0, 0, 0], vivid: [0, 0, 0] },
+    ...{ highlight: [0, 0, 0], shadow: [0, 0, 0] },
+    light: { low: 0, mean: 0, high: 0 },
+    chroma: 0,
+  };
+  it.each(COMPOSITIONS.map(({ id }) => id))('%s draws a black film and one still picture', (id) => {
+    for (const over of [same(black), same({ ...one })]) {
+      for (const format of [FORMATS.portrait, FORMATS.landscape]) {
+        const scene = compose(doc({ format }, id), over, book);
+        expect(artOf(scene).nodes.length).toBeGreaterThan(0);
+        expect(JSON.stringify(scene)).not.toMatch(/NaN|Infinity|null/);
+      }
+    }
   });
 });
 
@@ -444,16 +705,19 @@ describe('layout schemes', () => {
     word: 'Donaudampfschifffahrtsgesellschaft',
     lines: 'Low\nLight\nFerry',
   };
-  for (const { id } of SCHEMES) {
-    it(`${id} keeps text on the sheet, off the picture and off other text`, () => {
+  const editions = SCHEMES.flatMap(({ id, before }) =>
+    before ? [[id, 1] as const, [id, 2] as const] : [[id, 2] as const],
+  );
+  for (const [id, edition] of editions) {
+    it(`${id} of edition ${edition} keeps text on the sheet, off the picture and off other text`, () => {
       for (const [shape, format] of Object.entries(FORMATS)) {
         for (const [length, title] of Object.entries(titles)) {
           for (const all of [true, false]) {
-            const base = doc({ format }, 'contact');
+            const base = doc({ format, edition }, 'contact');
             const scene = compose(
               {
                 ...base,
-                layout: { ...base.layout, scheme: id },
+                layout: { ...base.layout, scheme: id, facts: all ? 'full' : 'short' },
                 fields: all ? { ...fields, title } : { ...defaultDoc().fields, title },
               },
               film(24),
@@ -525,6 +789,37 @@ describe('layout schemes', () => {
       expect(after.layers.find((l) => l.id === 'title')?.nodes).toHaveLength(layer.nodes.length);
     });
   }
+
+  it('sets nothing smaller than 6.5 points on paper, however much there is to say', () => {
+    for (const [width, height] of [
+      [210, 297],
+      [148, 210],
+      [420, 148],
+    ] as const) {
+      const format = { width, height, unit: 'mm', dpi: 300, bleed: 0 } as const;
+      for (const { id } of SCHEMES) {
+        const base = doc({ format, fields });
+        const layout = { ...base.layout, scheme: id, facts: 'full' as const };
+        const scene = compose({ ...base, layout }, film(24), book);
+        for (const layer of scene.layers) {
+          if (layer.size === undefined || layer.id === 'title') continue;
+          const points = (layer.size * Math.min(width, height) * 72) / 25.4;
+          expect(points, `${id} ${layer.id}`).toBeGreaterThan(6.49);
+        }
+      }
+    }
+  });
+
+  it('sets people larger than what was measured, which is quiet', () => {
+    const base = doc({ fields });
+    const scene = compose(base, film(24), book);
+    const [facts, director] = ['facts', 'director'].map((id) =>
+      scene.layers.find((layer) => layer.id === id),
+    );
+    expect((director?.size ?? 0) / (facts?.size ?? 1)).toBeGreaterThan(1.7);
+    const fills = (facts?.nodes ?? []).map((node) => ('fill' in node ? node.fill : ''));
+    expect(new Set(fills)).toEqual(new Set([scene.quiet]));
+  });
 
   it('does not give a title more room that was made larger after it was moved', () => {
     const at = (size: number) => {

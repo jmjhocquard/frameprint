@@ -11,6 +11,7 @@ import {
 } from '../../src/doc/edit.ts';
 import {
   applyParts,
+  FAMILIES,
   LOOKS,
   PAIRINGS,
   PARTS,
@@ -22,7 +23,7 @@ import {
 } from '../../src/doc/presets.ts';
 import { readDoc } from '../../src/doc/validate.ts';
 import { COMPOSITIONS, compositionOf } from '../../src/poster/compositions/index.ts';
-import { paramOf } from '../../src/poster/compositions/kit.ts';
+import { controlsOf, paramOf } from '../../src/poster/compositions/kit.ts';
 import { SCHEMES } from '../../src/poster/schemes.ts';
 import fonts from '../../src/type/fonts.json' with { type: 'json' };
 
@@ -60,6 +61,12 @@ describe('curated looks', () => {
     expect(of(({ id }) => id)).toBe(LOOKS.length);
     expect(of(({ parts }) => parts.art?.composition)).toBe(LOOKS.length);
     expect(of(({ note }) => note)).toBe(LOOKS.length);
+  });
+  it('say what they are in one short line, and can be found by family', () => {
+    for (const { note, name } of LOOKS) expect(note.length, name).toBeLessThanOrEqual(45);
+    for (const family of FAMILIES) {
+      expect(LOOKS.filter((own) => own.family === family).length, family).toBeGreaterThan(1);
+    }
   });
   it('have pairings whose fonts are there', () => {
     expect(PAIRINGS).toHaveLength(19);
@@ -135,6 +142,43 @@ describe('applying a preset', () => {
     const saved = partsOf(styled);
     const back = applyParts(applyParts(styled, look.parts), saved);
     expect(partsOf(back)).toEqual(saved);
+  });
+});
+
+describe('the edition of a poster', () => {
+  const look = LOOKS[0] as Preset;
+  const old: PosterDoc = { ...doc, edition: 1 };
+  it('comes with a complete design, and only with that', () => {
+    expect(applyParts(old, look.parts).edition).toBe(2);
+    for (const part of PARTS) {
+      expect(applyParts(old, look.parts, [part]).edition).toBe(1);
+      const others = PARTS.filter((other) => other !== part);
+      expect(applyParts(old, look.parts, others).edition).toBe(1);
+      expect(applyParts(old, partsOf(doc, others)).edition).toBe(1);
+    }
+    expect(applyParts(doc, partsOf(old)).edition).toBe(1);
+  });
+  it('is the first one for presets that were kept before there were any', async () => {
+    const file = JSON.parse(await presetFile([look]).text());
+    delete file.presets[0].parts.edition;
+    const [read] = readPresetFile(JSON.stringify(file));
+    expect(read?.parts).toEqual({ ...look.parts, edition: 1 });
+  });
+  it('makes no difference to the settings that a single part brings', () => {
+    const editions = [1, 2] as const;
+    for (const { id: composition } of COMPOSITIONS) {
+      for (const from of editions) {
+        const art = { composition, method: 'vivid' as const, params: {} };
+        for (const to of editions) {
+          const next = applyParts({ ...doc, edition: to }, { edition: from, art }, ['art']);
+          const values = (edition: 1 | 2, params = {}) =>
+            controlsOf(compositionOf(composition), edition).map((c) => paramOf(c, params));
+          const own = next.art.params[composition];
+          expect(values(to, own), composition).toEqual(values(from));
+          if (from === to) expect(own).toEqual({});
+        }
+      }
+    }
   });
 });
 
