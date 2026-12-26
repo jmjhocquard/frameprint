@@ -374,6 +374,16 @@ const tiles: Composition = {
       ['half', 'Half circles'],
       ['corner', 'Triangles'],
     ]),
+    choice(
+      'turn',
+      'Turned to the light',
+      [
+        ['film', 'Compared with the whole film'],
+        ['frame', 'In the picture alone'],
+      ],
+      'film',
+      { first: 'frame' },
+    ),
   ],
   draw(studio) {
     const { area, samples } = studio;
@@ -386,10 +396,17 @@ const tiles: Composition = {
     const boxes = cells(area, chosen.length, 0, 1, columns);
     const shape = studio.str('shape');
     const [w, h] = [area.w / columns, area.h / rows];
+    // Most pictures are lightest at the top. What is lighter than usual tells them apart.
+    const all = chosen.map((index) => quarters(samples[index] as Frame));
+    const isRelative = studio.str('turn') === 'film';
+    const usual = [0, 1, 2, 3].map((k) =>
+      isRelative ? all.reduce((sum, own) => sum + (own[k] as number), 0) / all.length : 0,
+    );
     const nodes = boxes.flatMap((box, i): Node[] => {
       const frame = samples[chosen[i] as number] as Frame;
       const [ground, figure] = twoColors(frame, studio);
-      const corner = lightestCorner(frame);
+      const lights = (all[i] as number[]).map((light, k) => light - (usual[k] as number));
+      const corner = lights.indexOf(Math.max(...lights));
       return [
         { kind: 'rect', ...box, fill: ground },
         { kind: 'path', d: tile({ x: box.x, y: box.y, w, h }, corner, shape), fill: figure },
@@ -421,8 +438,8 @@ function twoColors(frame: Frame, studio: Studio): [string, string] {
   return [studio.color(first.rgb), studio.color(second?.rgb ?? frame.highlight)];
 }
 
-/** 0 to 3: top left, top right, bottom right, bottom left. */
-function lightestCorner({ grid: colors }: Frame): number {
+/** The light at the top left, top right, bottom right and bottom left. */
+function quarters({ grid: colors }: Frame): number[] {
   const sums = [0, 0, 0, 0];
   for (let row = 0; row < GRID_ROWS; row++) {
     for (let column = 0; column < GRID_COLUMNS; column++) {
@@ -435,7 +452,7 @@ function lightestCorner({ grid: colors }: Frame): number {
       sums[quarter] = (sums[quarter] as number) + light;
     }
   }
-  return sums.indexOf(Math.max(...sums));
+  return sums;
 }
 
 function tile(

@@ -103,6 +103,8 @@ export interface Composition {
   note: string;
   /** Whether it looks right up to the edges of the sheet. Others keep a margin. */
   bleeds: boolean;
+  /** The choice with which it reaches the edges after all, if there is one. */
+  bleedsWith?: readonly [control: string, value: string];
   /** Whether each sample shows as one color, so that the choice of reading changes it. */
   usesMethod: boolean;
   /** How the running time is told in the small print, if the artwork shows it as well. */
@@ -150,6 +152,17 @@ export function paramOf(control: Control, values: ParamValues | undefined): Para
   }
 }
 
+/** Whether an artwork looks right up to the edges of the sheet with these settings. */
+export function bleedsOf(
+  composition: Composition,
+  values: ParamValues | undefined,
+  edition: Edition,
+): boolean {
+  const [id, value] = composition.bleedsWith ?? [];
+  const control = controlsOf(composition, edition).find((own) => own.id === id);
+  return composition.bleeds || (control !== undefined && paramOf(control, values) === value);
+}
+
 type Extra = { unit?: '%' | '°'; least?: string; first?: number };
 export const range = (
   id: string,
@@ -163,10 +176,14 @@ export const choice = (
   label: string,
   options: readonly (readonly [string, string])[],
   value = options[0]?.[0] as string,
-): Control => ({ kind: 'choice', id, label, options, value });
-export const toggle = (id: string, label: string, value: boolean): Control => ({
-  ...{ kind: 'switch', id, label, value },
-});
+  extra: { first?: string } = {},
+): Control => ({ kind: 'choice', id, label, options, value, ...extra });
+export const toggle = (
+  id: string,
+  label: string,
+  value: boolean,
+  extra: { first?: boolean } = {},
+): Control => ({ kind: 'switch', id, label, value, ...extra });
 
 export const AXIS = choice('axis', 'Direction', [
   ['x', 'Upright'],

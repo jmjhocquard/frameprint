@@ -1,8 +1,8 @@
 import { type Rgb, toLab } from '../../core/color.ts';
 import type { Frame } from '../../core/film.ts';
-import { bestCut } from '../eye.ts';
-import { type Box, inset, type Node } from '../scene.ts';
-import { circle, even, rounded } from '../shapes.ts';
+import { bestCut, worth } from '../eye.ts';
+import { type Box, inset, type Node, type Zone } from '../scene.ts';
+import { boxPath, circle, even, rounded } from '../shapes.ts';
 import {
   AXIS,
   acts,
@@ -156,16 +156,18 @@ const slit: Composition = {
       ['move', 'Move through the picture'],
       ['stay', 'Stay in one place'],
     ]),
+    range('slices', 'Number of slices', [0, 96, 1], 40, { least: 'Every moment', first: 0 }),
     range('focus', 'Part in view', [0, 1, 0.01], 0.5, { unit: '%' }),
   ],
   draw(studio) {
     const { area, samples } = studio;
     const axis = studio.str('axis');
-    const boxes = bands(area, axis, even(samples.length));
+    const chosen = thin(samples.length, studio.num('slices') || samples.length);
+    const boxes = bands(area, axis, even(chosen.length));
     const moves = studio.str('follow') === 'move';
     const nodes = boxes.map((box, i): Node => {
-      const frame = samples[i] as Frame;
-      const place = samples.length > 1 ? i / (samples.length - 1) : 0.5;
+      const frame = samples[chosen[i] as number] as Frame;
+      const place = chosen.length > 1 ? i / (chosen.length - 1) : 0.5;
       const along = moves ? place : studio.num('focus');
       const isAcross = axis === 'x';
       // Shown at the scale at which the whole picture would cover the artwork.
@@ -176,7 +178,10 @@ const slit: Composition = {
       const focus = isAcross ? ([along, 0.5] as const) : ([0.5, along] as const);
       return studio.picture(frame, box, focus, Math.max(1, zoom));
     });
-    return { nodes, zones: boxZones(boxes, studio) };
+    const zones = boxes.map(
+      (box, i): Zone => ({ kind: 'box', index: chosen[i] as number, ...box }),
+    );
+    return { nodes, zones: zones.filter(({ index }) => studio.isRead(index)) };
   },
 };
 
@@ -554,42 +559,100 @@ const portholes: Composition = {
   group: 'Photograph',
   note: 'A round piece of each part of the film, as large as the part is long',
   bleeds: false,
+  bleedsWith: ['arrange', 'large'],
   usesMethod: true,
   usesPictures: true,
   controls: [
-    range('count', 'Pictures', [3, 24, 1], 14),
-    range('rim', 'Rim of color', [0, 0.4, 0.01], 0.08, { unit: '%' }),
-    choice('size', 'Size', [
-      ['time', 'By length of the part'],
-      ['equal', 'Equal'],
-    ]),
+    choice(
+      'arrange',
+      'Arrangement',
+      [
+        ['large', 'A few large ones, cut by the edges'],
+        ['packed', 'Close together'],
+      ],
+      'large',
+      { first: 'packed' },
+    ),
+    range('count', 'Pictures', [3, 24, 1], 4, { first: 14 }),
+    range('rim', 'Rim of color', [0, 0.4, 0.01], 0, { unit: '%', first: 0.08 }),
+    choice(
+      'size',
+      'Size',
+      [
+        ['best', 'The best picture largest'],
+        ['time', 'By length of the part'],
+        ['equal', 'Equal'],
+      ],
+      'best',
+      { first: 'time' },
+    ),
   ],
   draw(studio) {
     const { area, samples } = studio;
     const parts = studio.passages(studio.num('count'));
-    const isEqual = studio.str('size') === 'equal';
-    const sizes = parts.map(({ part }) => (isEqual ? 1 : Math.sqrt(part + 0.02)));
-    const discs = packDiscs(sizes, area, 0.012);
-    const nodes: Node[] = [];
     const taken: number[] = [];
-    const zones = parts.flatMap((part, i) => {
-      const index = bestIn(studio, part, 1, taken);
-      taken.push(index);
+    for (const part of parts) taken.push(bestIn(studio, part, 1, taken));
+    const by = studio.str('size');
+    const values = taken.map((index) => worth(samples[index] as Frame, 1, studio.reel));
+    const ranks = values.map((own) => values.filter((other) => other > own).length);
+    const sizes = parts.map(({ part }, i) => {
+      if (by === 'best') return Math.max(0.3, 0.72 ** (ranks[i] as number));
+      return by === 'equal' ? 1 : Math.sqrt(part + 0.02);
+    });
+    const isLarge = studio.str('arrange') === 'large';
+    const discs = isLarge ? scattered(sizes, area) : packDiscs(sizes, area, 0.012);
+    const nodes: Node[] = [];
+    const zones = taken.flatMap((index, i) => {
       const frame = samples[index] as Frame;
       const { cx, cy, r } = discs[i] as (typeof discs)[number];
       const inner = r * (1 - studio.num('rim'));
       const box = { x: cx - inner, y: cy - inner, w: inner * 2, h: inner * 2 };
-      nodes.push(
-        { kind: 'path', d: circle(cx, cy, r), fill: studio.tone(frame) },
-        { kind: 'clip', d: circle(cx, cy, inner), nodes: [show(studio, frame, box)] },
-      );
+      if (inner < r || !isLarge) {
+        nodes.push({ kind: 'path', d: circle(cx, cy, r), fill: studio.tone(frame) });
+      }
+      nodes.push({ kind: 'clip', d: circle(cx, cy, inner), nodes: [show(studio, frame, box)] });
       return studio.isRead(index)
         ? [{ kind: 'ring' as const, index, cx, cy, inner: 0, outer: r }]
         : [];
     });
-    return { nodes, zones };
+    if (!isLarge) return { nodes, zones };
+    return { nodes: [{ kind: 'clip', d: boxPath(area), nodes }], zones };
   },
 };
+
+/**
+ * Discs of clearly different sizes, the longest part first. The first one is off the middle, and
+ * each of the others goes where there is most room, partly beyond the edge.
+ */
+function scattered(sizes: readonly number[], area: Box) {
+  const order = sizes.map((_, i) => i).sort((p, q) => (sizes[q] as number) - (sizes[p] as number));
+  const most = Math.min(Math.min(area.w, area.h) * 0.5, Math.max(area.w, area.h) * 0.36);
+  const isEqual = Math.max(...sizes) === Math.min(...sizes);
+  const placed: { cx: number; cy: number; r: number }[] = [];
+  const gap = most * 0.05;
+  const discs = sizes.map(() => ({ cx: 0, cy: 0, r: 0 }));
+  order.forEach((i, rank) => {
+    const wanted = isEqual ? most * 0.62 : most * ([1, 0.62, 0.48, 0.38, 0.3][rank] ?? 0.22);
+    // The edge clearly cuts the first one, not only touches it.
+    const first = { cx: area.x + area.w - most * 0.84, cy: area.y + most * 0.98 };
+    let best = { ...first, r: rank ? 0 : wanted, free: 0 };
+    for (let k = 0; rank > 0 && k < 41 * 41; k++) {
+      const cx = area.x + (area.w * (k % 41)) / 40;
+      const cy = area.y + (area.h * Math.floor(k / 41)) / 40;
+      const free = Math.min(...placed.map((p) => Math.hypot(p.cx - cx, p.cy - cy) - p.r)) - gap;
+      // At least two thirds of its radius stay on the sheet on every side.
+      const [across, down] = [cx - area.x, cy - area.y];
+      const edge = Math.min(across, area.w - across, down, area.h - down) / 0.66;
+      const r = Math.min(wanted, free, edge);
+      // Of the places with enough room, the one furthest from the others.
+      const isEven = Math.abs(r - best.r) <= 1e-6;
+      if (isEven ? free > best.free : r > best.r) best = { cx, cy, r, free };
+    }
+    placed.push(best);
+    discs[i] = best;
+  });
+  return discs;
+}
 
 export const PHOTO = [
   ...[contact, hero, triptych, slivers, slit, modules, interleave, portholes, mosaic],

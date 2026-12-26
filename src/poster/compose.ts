@@ -13,7 +13,14 @@ import { isBuiltIn } from '../doc/edit.ts';
 import { sceneSize, toInches } from '../doc/format.ts';
 import type { TypeBook } from '../type/library.ts';
 import { compositionOf } from './compositions/index.ts';
-import { clock, controlsOf, type ParamValues, paramOf, type Studio } from './compositions/kit.ts';
+import {
+  bleedsOf,
+  clock,
+  controlsOf,
+  type ParamValues,
+  paramOf,
+  type Studio,
+} from './compositions/kit.ts';
 import { reelOf } from './eye.ts';
 import {
   adjust,
@@ -273,7 +280,7 @@ export function compose(doc: PosterDoc, film: Film, book: TypeBook): Composed {
     margin: doc.layout.margin * short,
     gap: doc.layout.gap * short,
     artShare: doc.layout.artShare,
-    bleeds: composition.bleeds && doc.layout.fullBleed,
+    bleeds: bleedsOf(composition, doc.art.params[composition.id], edition) && doc.layout.fullBleed,
     title: title ? itemOf(title) : null,
     heads: automatic.filter((e) => HEADS.has(e.source)).map(itemOf),
     details: automatic.filter((e) => e.source !== 'title' && !HEADS.has(e.source)).map(itemOf),
@@ -383,9 +390,16 @@ export function compose(doc: PosterDoc, film: Film, book: TypeBook): Composed {
     const once = sized.reduce((sum, { high }) => sum + high + space, 0);
     // As often as it goes, and then a little larger or smaller, so that the last line ends below.
     const times = repeats ? Math.max(1, Math.round((target.h + space) / once)) : 1;
-    const all = Array.from({ length: times }, () => sized).flat();
-    const by = Math.min(1, target.h / (once * times - space));
-    const total = (once * times - space) * by;
+    let all = Array.from({ length: times }, () => sized).flat();
+    let total = once * times - space;
+    if (edition > 1 && isJustified && repeats && once - space <= target.h) {
+      // Full width comes first: as many lines as there is room for, even if the last title breaks.
+      all = Array.from({ length: times + 1 }, () => sized).flat();
+      total = once * (times + 1) - space;
+      while (total > target.h) total -= (all.pop()?.high ?? 0) + space;
+    }
+    const by = Math.min(1, target.h / total);
+    total *= by;
     const spare = repeats && all.length > 1 ? (target.h - total) / (all.length - 1) : 0;
     let y = target.y + (spare > 0 ? 0 : (target.h - total) / 2);
     return all.map(({ set, ink0, size, high }) => {

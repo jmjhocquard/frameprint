@@ -10,7 +10,7 @@ import {
 } from '../../src/doc/document.ts';
 import { compose, type Film, styleOf, textOf } from '../../src/poster/compose.ts';
 import { COMPOSITIONS, compositionOf } from '../../src/poster/compositions/index.ts';
-import type { Control } from '../../src/poster/compositions/kit.ts';
+import { bleedsOf, type Control } from '../../src/poster/compositions/kit.ts';
 import { adjust, filmPalette, inkFor, intoGamut, paperHex } from '../../src/poster/palette.ts';
 import { type Node, type Scene, turned, zoneAt } from '../../src/poster/scene.ts';
 import { SCHEMES } from '../../src/poster/schemes.ts';
@@ -464,6 +464,113 @@ describe('the artworks of the second edition', () => {
       if (zoneAt(scene, box.x + u * box.w, box.y + v * box.h)) hits++;
     }
     expect(hits).toBeGreaterThan(170);
+  });
+});
+
+describe('artworks that the second edition draws differently', () => {
+  const drawn = (id: string, over: Film, change: Partial<PosterDoc> = {}, params = {}) => {
+    const base = doc({ format: { ...FORMATS.portrait, bleed: 0 }, ...change }, id);
+    return compose({ ...base, art: { ...base.art, params: { [id]: params } } }, over, book);
+  };
+  const paths = (scene: Scene) =>
+    flat(artOf(scene).nodes).flatMap((node) => (node.kind === 'path' ? [node] : []));
+
+  it('takes Portholes to the edges only when they are large', () => {
+    const large = drawn('portholes', film(48));
+    const packed = drawn('portholes', film(48), {}, { arrange: 'packed' });
+    expect(artOf(large).box.x).toBe(0);
+    expect(artOf(packed).box.x).toBeGreaterThan(0);
+    const own = compositionOf('portholes');
+    expect(bleedsOf(own, undefined, 2)).toBe(true);
+    expect(bleedsOf(own, undefined, 1)).toBe(false);
+    expect(bleedsOf(own, { arrange: 'packed' }, 2)).toBe(false);
+    expect(bleedsOf(compositionOf('barcode'), undefined, 1)).toBe(true);
+  });
+
+  it.each([3, 4, 8, 24])('keeps %s large Portholes apart in every format', (count) => {
+    for (const format of Object.values(FORMATS)) {
+      const scene = drawn('portholes', film(72), { format: { ...format, bleed: 0 } }, { count });
+      const discs = scene.zones.flatMap((zone) => (zone.kind === 'ring' ? [zone] : []));
+      expect(discs.length).toBeGreaterThan(1);
+      discs.forEach((p, i) => {
+        expect(p.outer).toBeGreaterThan(0);
+        for (const q of discs.slice(i + 1)) {
+          expect(Math.hypot(p.cx - q.cx, p.cy - q.cy)).toBeGreaterThanOrEqual(p.outer + q.outer);
+        }
+      });
+    }
+  });
+
+  it('leaves no holes in the Halftone of a black film', () => {
+    const black = film(24, {
+      samples: film(24).samples.map((own) => ({
+        ...(own as Frame),
+        grid: (own as Frame).grid.map(() => 0),
+      })) as Film['samples'],
+    });
+    const sizes = paths(drawn('dots', black)).map(({ d }) => bounds(d).right - bounds(d).left);
+    expect(sizes.length).toBeGreaterThan(300);
+    expect(Math.min(...sizes)).toBeGreaterThan(500 * 0.002);
+  });
+
+  it('turns Tiles by what is lighter than usual in this film', () => {
+    // Every picture is lightest at the top left. Half of them are lighter than usual below.
+    const lit = film(24, {
+      samples: film(24).samples.map((own, i) => ({
+        ...(own as Frame),
+        grid: (own as Frame).grid.map((_, k) => {
+          const [row, column] = [Math.floor(k / 48), Math.floor(k / 3) % 16];
+          if (row < 4 && column < 8) return 220;
+          return i % 2 && row > 4 && column > 7 ? 120 : 20;
+        }),
+      })) as Film['samples'],
+    });
+    const shapes = (turn: string) =>
+      new Set(
+        paths(drawn('tiles', lit, {}, { tiles: 24, turn })).map(({ d }) => {
+          const { left, top } = bounds(d);
+          const [, x, y] = /M(-?[\d.]+) (-?[\d.]+)/.exec(d) ?? [];
+          return `${Math.round(Number(x) - left)} ${Math.round(Number(y) - top)}`;
+        }),
+      ).size;
+    expect(shapes('frame')).toBe(1);
+    expect(shapes('film')).toBeGreaterThan(1);
+  });
+
+  it('leaves moments without any range out of Exposure, unless there are no others', () => {
+    const plain = (isPlain: (i: number) => boolean) =>
+      film(20, {
+        samples: film(20).samples.map((own, i) =>
+          isPlain(i) ? { ...(own as Frame), light: { low: 0, mean: 0, high: 0 } } : own,
+        ),
+      });
+    expect(
+      paths(
+        drawn(
+          'exposure',
+          plain((i) => i % 4 === 0),
+        ),
+      ),
+    ).toHaveLength(15);
+    expect(
+      paths(
+        drawn(
+          'exposure',
+          plain(() => true),
+        ),
+      ),
+    ).toHaveLength(20);
+  });
+
+  it('spreads Constellation over the sheet, and survives a film of one color', () => {
+    const scene = drawn('constellation', film(48));
+    const { box } = artOf(scene);
+    const middles = scene.zones.flatMap((zone) => (zone.kind === 'ring' ? [zone] : []));
+    const reach = (of: number[]) => Math.max(...of) - Math.min(...of);
+    expect(reach(middles.map(({ cx }) => cx))).toBeCloseTo(box.w * 0.88, 0);
+    expect(reach(middles.map(({ cy }) => cy))).toBeCloseTo(box.h * 0.88, 0);
+    const one = { ...film(1) };
+    expect(JSON.stringify(drawn('constellation', one).layers)).not.toMatch(/NaN|null/);
   });
 });
 
