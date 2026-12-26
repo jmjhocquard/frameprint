@@ -9,17 +9,16 @@ import { projectFile, UNSOUND } from '../state/projects.ts';
 import { docOf, filmOf, type Project } from '../state/studio.ts';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
-import { COMPACT, useMedia } from '../ui/useMedia.ts';
-import { keeper, studio, useDoc, useStudio } from './context.ts';
-import { chooseFile, openFile, PROJECT_TYPES, VIDEO_TYPES } from './files.ts';
+import { Mark } from '../ui/Mark.tsx';
+import { COMPACT, LOW, ROOMY, useMedia } from '../ui/useMedia.ts';
+import { keeper, studio, useDoc, usePoster, useStudio } from './context.ts';
+import { chooseFile, importFilm, openFile, PROJECT_TYPES } from './files.ts';
 import { leaveFor } from './leave.ts';
 import { keysOf, MOD, saveNow } from './shortcuts.ts';
-import { dialog, isPreview } from './ui.ts';
+import { dialog, isColumnOpen, isPreview, room, useAtom } from './ui.ts';
+import { ViewBar } from './ViewBar.tsx';
+import { chooseRoom, resetWorkspace, showColumn } from './workspace.ts';
 
-export const importFilm = async () => {
-  const file = await chooseFile(VIDEO_TYPES);
-  if (file) await openFile(file);
-};
 export const newProject = () => leaveFor((isForced) => keeper.create(isForced));
 const openProjectFile = async () => {
   const file = await chooseFile(PROJECT_TYPES);
@@ -115,11 +114,27 @@ function Item(props: { icon: IconName; label: string; keys?: string; onClick: ()
   );
 }
 
+/** The colors of the open film in the sign of the app: as many as can be told apart in it. */
+const STRIPES = 4;
+const DEMO_STRIPES = ['#1f5a74', '#d99a3d', '#9c3b56', '#2f4a3a'];
+function useStripes(): readonly string[] {
+  const palette = usePoster()?.scene.palette ?? [];
+  if (palette.length === 0) return DEMO_STRIPES;
+  const last = palette.length - 1;
+  const at = (i: number) => Math.round((i * last) / (STRIPES - 1));
+  return Array.from({ length: STRIPES }, (_, i) => palette[at(i)]?.hex ?? '');
+}
+
 export function Toolbar() {
   const history = useStudio((state) => state.history);
   const isBusy = useStudio((state) => state.job?.kind === 'import');
   const hasFilm = useStudio((state) => filmOf(state).name !== null);
   const isCompact = useMedia(COMPACT);
+  const isLow = useMedia(LOW);
+  const isRoomy = useMedia(ROOMY);
+  const hasColumn = useAtom(isColumnOpen);
+  const light = useAtom(room);
+  const stripes = useStripes();
   const undone = undoLabel(history);
   const redone = redoLabel(history);
   return (
@@ -127,7 +142,7 @@ export function Toolbar() {
       <h1 className="visually-hidden">Frameprint</h1>
       <Menu.Root>
         <Menu.Trigger className="brand" aria-label="Frameprint menu">
-          <Icon name="FilmSlate" size={20} />
+          <Mark colors={stripes} size={22} />
           <span className="wordmark">Frameprint</span>
           <Icon name="CaretDown" size={12} />
         </Menu.Trigger>
@@ -171,6 +186,12 @@ export function Toolbar() {
               />
               <Menu.Separator className="menu-line" />
               <Item
+                icon={light === 'dark' ? 'Sun' : 'Moon'}
+                label={light === 'dark' ? 'Light room' : 'Dark room'}
+                onClick={() => chooseRoom(light === 'dark' ? 'light' : 'dark')}
+              />
+              <Item icon="Layout" label="Reset the workspace" onClick={resetWorkspace} />
+              <Item
                 icon="Keyboard"
                 label="Keyboard shortcuts"
                 onClick={() => dialog.set('shortcuts')}
@@ -199,6 +220,7 @@ export function Toolbar() {
         </IconButton>
       </div>
       <div className="toolbar-group actions">
+        {!isCompact && !isLow && <ViewBar side="bottom" />}
         <IconButton
           data-preview
           label="Show the poster alone"
@@ -207,6 +229,15 @@ export function Toolbar() {
         >
           <Icon name="CornersOut" size={18} />
         </IconButton>
+        {isRoomy && !isLow && (
+          <IconButton
+            label={hasColumn ? 'Hide the properties' : 'Show the properties'}
+            aria-pressed={hasColumn}
+            onClick={() => showColumn(!hasColumn)}
+          >
+            <Icon name="SidebarSimple" size={18} />
+          </IconButton>
+        )}
         {isCompact ? (
           <IconButton label="Import film" onClick={() => void importFilm()}>
             <Icon name="FilmStrip" size={18} />

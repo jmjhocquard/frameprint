@@ -41,7 +41,7 @@ describe('unpackWoff2', () => {
     const web = new Uint8Array(
       await readFile(
         new URL(
-          '../../node_modules/@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2',
+          '../../node_modules/@fontsource-variable/special-gothic/files/special-gothic-latin-standard-normal.woff2',
           import.meta.url,
         ),
       ),

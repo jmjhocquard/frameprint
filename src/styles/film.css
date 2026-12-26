@@ -6,49 +6,35 @@
   display: grid;
   gap: 0.375rem;
   min-width: 0;
-  padding: 0.5rem 0.75rem 0.625rem;
-  border-top: 1px solid var(--line);
+  padding: 0.375rem 0.75rem 0.5rem;
 }
 
-/* Lies over the line above the film. In a panel the film has a height of its own. */
-.film-size {
-  display: none;
+.film-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: 2.25rem;
 }
 
-.timeline > .film-size {
-  position: absolute;
-  z-index: 4;
-  top: -0.3125rem;
-  right: 0;
-  left: 0;
-  display: block;
-  height: 0.625rem;
-  cursor: ns-resize;
-  touch-action: none;
+.film-bar .button {
+  height: 2rem;
 }
 
-.film-size::after {
-  position: absolute;
-  top: 0.25rem;
-  right: 0;
-  left: 0;
-  height: 2px;
-  content: "";
+.use-toggle {
+  min-width: 7rem;
 }
 
-.film-size:hover::after,
-.film-size:active::after,
-.film-size:focus-visible::after {
-  background: var(--lamp);
+/* In a panel there is less room than in the dock. */
+.panel .film-bar {
+  flex-wrap: wrap;
 }
 
-.film-size:focus-visible {
-  outline: none;
+.panel .film-bar .moment-words {
+  flex: 1 1 8rem;
 }
 
-.film-bar,
-.moment-bar,
-.moment-actions,
+/* The row of the panel that goes with the film. */
 .count,
 .film-span,
 .time-field {
@@ -58,13 +44,9 @@
   min-width: 0;
 }
 
-.film-bar .select {
-  width: 13rem;
-}
-
-.film-bar .button,
-.moment-bar .button {
-  height: 2rem;
+.count > .button,
+.count > .secondary {
+  margin-left: auto;
 }
 
 .count .number-field {
@@ -74,11 +56,17 @@
 }
 
 .count .number-box {
-  width: 3.5rem;
+  width: 3.75rem;
 }
 
+.film-span .time-field,
 .time-field .text-input {
-  width: 4.25rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.time-field .button {
+  flex: none;
 }
 
 .strip {
@@ -88,7 +76,6 @@
   /* The poster comes first where a window is low. */
   max-height: 34dvh;
   overflow: hidden;
-  background: var(--base);
 }
 
 .strip[data-zoomed] {
@@ -124,7 +111,7 @@
   flex: 1;
   min-width: 0;
   /* The black between two frames. */
-  border-right: 1px solid var(--base);
+  border-right: 1px solid var(--field);
   background: var(--raised);
 }
 
@@ -155,7 +142,7 @@
 .film-times {
   position: relative;
   overflow: hidden;
-  color: var(--muted);
+  color: var(--edge-print);
   font-size: 0.6875rem;
   line-height: 0.875rem;
 }
@@ -245,8 +232,8 @@
   bottom: 0;
   width: 3px;
   margin-left: -1.5px;
-  background: var(--lamp);
-  box-shadow: 0 0 0 1px var(--base);
+  background: var(--mark);
+  box-shadow: 0 0 0 1px var(--field);
   pointer-events: none;
 }
 
@@ -291,33 +278,11 @@
   pointer-events: none;
 }
 
-.moment-bar {
-  min-height: 2rem;
-}
-
 .moment-words {
-  /* As wide for every frame, whatever is said about it, so that the rows below do not jump. */
-  flex: 0 1 13rem;
+  /* As wide for every frame, whatever is said about it, so that what follows does not jump. */
+  flex: 0 1 17rem;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.moment-bar,
-.moment-actions {
-  flex-wrap: wrap;
-}
-
-.moment-actions {
-  flex: 1 1 auto;
-}
-
-.moment-actions > .button:first-child {
-  min-width: 6.75rem;
-}
-
-.moment-place {
-  min-width: 7.5rem;
-  text-align: right;
 }

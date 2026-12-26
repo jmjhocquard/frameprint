@@ -11,7 +11,7 @@
   height: var(--target);
   padding: 0;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--round);
   background: none;
   white-space: nowrap;
   cursor: pointer;
@@ -29,21 +29,21 @@
 .button.quiet {
   padding: 0 0.5rem;
   background: none;
-  box-shadow: inset 0 0 0 1px var(--line);
+  box-shadow: inset 0 0 0 1px var(--edge);
 }
 
 .button.primary {
-  background: var(--text);
-  color: var(--base);
+  background: var(--ink);
+  color: var(--on-ink);
 }
 
 .button.danger {
   background: var(--alert);
-  color: var(--base);
+  color: var(--on-ink);
 }
 
 .icon-button[aria-pressed="true"] {
-  color: var(--lamp);
+  color: var(--pencil);
 }
 
 .icon-button[data-popup-open],
@@ -78,16 +78,22 @@
   .icon-button:not([data-disabled]):hover,
   .brand:hover,
   .project-name:hover,
-  .select:hover {
+  .rail-tab:not([data-active]):hover {
     background: var(--hover);
   }
 
   .button.primary:not([data-disabled]):hover {
-    background: #fff;
+    background: color-mix(in srgb, var(--ink) 84%, var(--panel));
   }
 
   .reset:hover {
     color: var(--text);
+  }
+
+  .select:hover,
+  .text-input:hover,
+  .number-box:hover {
+    border-color: var(--text);
   }
 }
 

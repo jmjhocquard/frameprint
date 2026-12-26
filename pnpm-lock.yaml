@@ -11,7 +11,7 @@ importers:
       '@base-ui/react':
         specifier: 1.10.0
         version: 1.10.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@fontsource-variable/archivo':
+      '@fontsource-variable/special-gothic':
         specifier: 5.3.1
         version: 5.3.1
       brotli:
@@ -182,8 +182,8 @@ packages:
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
 
-  '@fontsource-variable/archivo@5.3.1':
-    resolution: {integrity: sha512-kslyKExv7f1/M2puYDcNKh7cqWIBkkjKguP4cX2luuXuAW4Ogzz9DFvm6g8p92sozdTBUaxum0KNyrLvZt+DYg==}
+  '@fontsource-variable/special-gothic@5.3.1':
+    resolution: {integrity: sha512-1NnAUFskZ2zaUctb97g8GBIVIkwMIqzdzZitsL4sEjTbzuumIy+/FTbH7dwIXK1LTm5YxXbaliTLs9eDnB4cEg==}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -887,7 +887,7 @@ snapshots:
 
   '@floating-ui/utils@0.2.13': {}
 
-  '@fontsource-variable/archivo@5.3.1': {}
+  '@fontsource-variable/special-gothic@5.3.1': {}
 
   '@jridgewell/resolve-uri@3.1.3': {}
 

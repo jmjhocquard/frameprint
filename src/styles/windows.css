@@ -32,7 +32,6 @@
   }
 
   .film-bar .button,
-  .moment-bar .button,
   .section-head .button {
     height: 2.75rem;
   }
@@ -59,7 +58,7 @@
 
   .timeline {
     gap: 0.25rem;
-    padding-block: 0.375rem;
+    padding-block: 0.25rem 0.375rem;
   }
 }
 
@@ -72,12 +71,6 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-  }
-
-  .film-bar,
-  .moment-bar,
-  .moment-actions {
-    flex-wrap: wrap;
   }
 }
 
@@ -108,29 +101,42 @@
     flex-direction: column-reverse;
   }
 
+  /* All seven, on the smallest phone as well. */
   .rail {
     flex-direction: row;
     width: auto;
-    overflow: auto hidden;
+    overflow: hidden;
     padding-bottom: env(safe-area-inset-bottom);
-    border-top: 1px solid var(--line);
   }
 
-  /* Half a tab at the edge shows that there are more of them. */
   .rail-tab {
-    flex: 1 0 calc(100% / 6.5);
-  }
-
-  .rail-tab[data-active]::after {
-    inset: 0 0 auto;
-    width: auto;
-    height: 2px;
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 0.6875rem;
   }
 
   .panel {
     width: auto;
-    height: 44dvh;
-    padding-bottom: 1rem;
+    max-width: none;
+    height: var(--sheet-share);
+  }
+
+  .panel-body {
+    padding-top: 1.125rem;
+  }
+
+  /* A grip, because a finger cannot find an edge that does not show. */
+  .panel > .splitter {
+    top: -0.375rem;
+    height: 1.5rem;
+  }
+
+  .panel > .splitter::after {
+    inset: 0.75rem calc(50% - 1.25rem) auto;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--edge);
+    opacity: 1;
   }
 
   .looks,
@@ -159,15 +165,6 @@
     height: 6.375rem;
     max-height: none;
   }
-
-  .film-bar .select {
-    width: 100%;
-  }
-
-  .view-bar {
-    right: 0.25rem;
-    bottom: 0.25rem;
-  }
 }
 
 @media (max-height: 499px) and (min-width: 600px), (max-height: 399px) {
@@ -176,7 +173,8 @@
   }
 
   .rail-tab {
-    height: 2.75rem;
+    height: calc((100dvh - 2.75rem) / 7);
+    min-height: 2.5rem;
   }
 
   .strip {
@@ -186,31 +184,8 @@
   }
 }
 
-@media (max-width: 767px) {
-  .film-span .secondary {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
-@media (max-width: 419px) and (min-height: 400px) {
-  .rail-tab {
-    flex-basis: calc(100% / 5.5);
-  }
-}
-
-@media (max-width: 339px) and (min-height: 400px) {
-  .rail-tab {
-    flex-basis: calc(100% / 4.5);
-  }
-}
-
-/* Beside a panel there is no room for the note, and the poster itself says that it is a demo. */
-@media (max-height: 399px) and (max-width: 759px) {
+/* Beside the poster there is no room for the note. The Film panel says the same. */
+@media (max-width: 1099px), (max-height: 499px) {
   .demo-note {
     display: none;
   }

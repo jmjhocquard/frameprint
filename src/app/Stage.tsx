@@ -1,6 +1,4 @@
-import { Button } from '@base-ui/react/button';
 import { ContextMenu } from '@base-ui/react/context-menu';
-import { Menu } from '@base-ui/react/menu';
 import {
   type PointerEvent as ReactPointerEvent,
   useCallback,
@@ -39,21 +37,19 @@ import {
 } from '../editor/geometry.ts';
 import { type Box, center, type Layer, type Point, zoneAt } from '../poster/scene.ts';
 import type { Poster } from '../state/poster.ts';
-import { Icon } from '../ui/Icon.tsx';
-import { IconButton } from '../ui/IconButton.tsx';
 import { studio, useDoc, usePoster, useStudio } from './context.ts';
 import { PosterSvg } from './PosterSvg.tsx';
 import { placeElements } from './places.ts';
 import { editWords, StageMenu } from './StageMenu.tsx';
 import {
-  askZoom,
-  type Guides,
   guides as guidesAtom,
   hoverTime,
   isPreview,
   useAtom,
+  viewState,
   zoomRequest,
 } from './ui.ts';
+import { ViewBar } from './ViewBar.tsx';
 
 const PADDING = 28;
 /** The pointer has to move this far before a click becomes a drag, in pixels. */
@@ -72,7 +68,7 @@ type Gesture =
   | { kind: 'resize'; start: Point; handle: Handle; layer: Layer; element: Element }
   | { kind: 'turn'; layer: Layer; offset: number };
 
-export function Stage() {
+export function Stage({ hasBar }: { hasBar: boolean }) {
   const poster = usePoster();
   const doc = useDoc();
   const selected = useStudio((state) => state.selected);
@@ -124,6 +120,11 @@ export function Stage() {
     const { width } = pixelSize({ ...doc.format, dpi: 96 });
     return width / scene.width;
   }, [doc.format, scene]);
+
+  // The controls for it can be anywhere in the workspace.
+  useEffect(() => {
+    viewState.set(view ? { scale: view.scale / actual, isFit: own === null } : null);
+  }, [view, own, actual]);
 
   const zoomBy = useCallback(
     (by: number, at?: Point) => {
@@ -500,11 +501,11 @@ export function Stage() {
       </StageMenu>
       {!isAlone && poster?.isEmpty && (
         <p className="stage-note" role="status">
-          No moments are left to show, so the poster stays as it was. Change the selection in the
-          film below.
+          No moments are left to show, so the poster stays as it was. Change how they are chosen in
+          the Film panel.
         </p>
       )}
-      {!isAlone && scene && view && <ViewBar scale={view.scale / actual} isFit={own === null} />}
+      {!isAlone && hasBar && <ViewBar />}
       <HoverTag poster={poster} />
     </section>
   );
@@ -602,61 +603,6 @@ function GuideLines(props: { view: View; poster: Poster; margin: number; met: Sn
         'guide met',
       )}
     </>
-  );
-}
-
-const GUIDES: readonly (readonly [keyof Guides, string])[] = [
-  ['margins', 'Margins'],
-  ['thirds', 'Thirds'],
-  ['columns', 'Columns'],
-  ['snap', 'Snap to lines'],
-];
-
-function ViewBar({ scale, isFit }: { scale: number; isFit: boolean }) {
-  const shown = useAtom(guidesAtom);
-  return (
-    <div className="view-bar" role="toolbar" aria-label="View">
-      <Menu.Root>
-        <Menu.Trigger className="icon-button" aria-label="Guides" title="Guides">
-          <Icon name="GridFour" size={16} />
-        </Menu.Trigger>
-        <Menu.Portal>
-          <Menu.Positioner className="positioner" side="top" align="end" sideOffset={6}>
-            <Menu.Popup className="menu">
-              {GUIDES.map(([id, label]) => (
-                <Menu.CheckboxItem
-                  key={id}
-                  className="menu-item"
-                  checked={shown[id]}
-                  onCheckedChange={(on) => guidesAtom.set({ ...shown, [id]: on })}
-                >
-                  <span className="menu-check">
-                    <Menu.CheckboxItemIndicator>
-                      <Icon name="Check" size={12} />
-                    </Menu.CheckboxItemIndicator>
-                  </span>
-                  {label}
-                </Menu.CheckboxItem>
-              ))}
-            </Menu.Popup>
-          </Menu.Positioner>
-        </Menu.Portal>
-      </Menu.Root>
-      <IconButton label="Zoom out" shortcut="−" side="top" onClick={() => askZoom('out')}>
-        <Icon name="MagnifyingGlassMinus" size={16} />
-      </IconButton>
-      <Button
-        className="zoom-value number"
-        title={isFit ? 'Show at real size' : 'Show the whole poster'}
-        onClick={() => askZoom(isFit ? 'actual' : 'fit')}
-      >
-        <span className="visually-hidden">Zoom, </span>
-        {Math.round(scale * 100)}%
-      </Button>
-      <IconButton label="Zoom in" shortcut="+" side="top" onClick={() => askZoom('in')}>
-        <Icon name="MagnifyingGlassPlus" size={16} />
-      </IconButton>
-    </div>
   );
 }
 

@@ -17,16 +17,16 @@
 
 .stage-room {
   position: absolute;
-  /* The strip below holds the zoom buttons and the note, so that neither covers the poster. */
-  inset: 0 0 calc(var(--target) + 0.75rem);
+  inset: 0;
   overflow: hidden;
   /* One finger moves things, two move and magnify the poster. */
   touch-action: none;
   user-select: none;
 }
 
-.workspace[data-alone] .stage-room {
-  inset: 0;
+/* The column of buttons beside the poster on a phone does not cover it. */
+.stage:has(> .view-bar) .stage-room {
+  right: 3rem;
 }
 
 .stage-room[data-panning] {
@@ -44,10 +44,11 @@
   display: block;
   width: 100%;
   height: 100%;
-  /* The hairline keeps the edge of a dark sheet visible against the wall. */
+  /* A sheet that lies on the table. */
   box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.22),
-    0 2px 24px rgb(0 0 0 / 0.35);
+    0 0 0 0.5px rgb(0 0 0 / 0.3),
+    0 1px 2px rgb(0 0 0 / 0.25),
+    0 12px 32px -6px rgb(0 0 0 / 0.38);
 }
 
 .overlay {
@@ -62,9 +63,9 @@
 /* Two tones, so that a line shows on any artwork. */
 .outline {
   fill: none;
-  stroke: #fff;
+  stroke: var(--mark);
   stroke-width: 1.5;
-  filter: drop-shadow(0 0 1px #000);
+  filter: drop-shadow(0 0 0.75px var(--mark-edge)) drop-shadow(0 0 0.75px var(--mark-edge));
 }
 
 .outline.quiet {
@@ -73,26 +74,28 @@
 }
 
 .selecting {
-  fill: rgb(255 255 255 / 0.12);
-  stroke: #fff;
+  fill: rgb(164 221 237 / 0.16);
+  stroke: var(--mark);
   stroke-width: 1;
-  filter: drop-shadow(0 0 1px #000);
+  filter: drop-shadow(0 0 1px var(--mark-edge));
 }
 
 .guide {
   fill: none;
-  stroke: #3fd0ff;
+  stroke: #2ba9d6;
   stroke-dasharray: 4 3;
   stroke-width: 1;
 }
 
 .guide.met {
-  stroke: #ff4fd0;
+  stroke: var(--mark);
   stroke-dasharray: none;
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 0.75px var(--mark-edge)) drop-shadow(0 0 0.75px var(--mark-edge));
 }
 
 .guide-column {
-  fill: rgb(63 208 255 / 0.14);
+  fill: rgb(43 169 214 / 0.16);
 }
 
 .handles {
@@ -111,9 +114,9 @@
 .handle::after {
   position: absolute;
   inset: calc(50% - 4px);
-  border: 1.5px solid #000;
+  border: 1.5px solid var(--mark-edge);
   border-radius: 1px;
-  background: #fff;
+  background: var(--mark);
   content: "";
 }
 
@@ -159,13 +162,18 @@
 }
 
 .view-bar {
-  position: absolute;
-  right: 0.5rem;
-  bottom: 0.5rem;
   display: flex;
   align-items: center;
-  border-radius: 4px;
-  background: var(--panel);
+}
+
+.stage > .view-bar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  flex-direction: column;
+  justify-content: center;
+  width: 3rem;
 }
 
 .zoom-value {
@@ -184,7 +192,7 @@
   display: grid;
   gap: 0.25rem;
   padding: 0.375rem;
-  border-radius: 4px;
+  border-radius: var(--round);
   background: var(--panel);
   pointer-events: none;
 }
@@ -201,26 +209,21 @@
   inset: 0;
   display: grid;
   place-items: center;
-  color: var(--muted);
 }
 
 .stage-note {
   inset: 0.5rem 0.5rem auto;
   padding: 0.625rem 0.75rem;
-  border-radius: 4px;
+  border-radius: var(--round);
   background: var(--panel);
   color: var(--text);
 }
 
 .demo-note {
   position: absolute;
-  right: 11.5rem;
-  bottom: 0.5rem;
-  left: 0.75rem;
-  display: grid;
-  align-content: center;
-  min-height: var(--target);
-  color: var(--muted);
+  bottom: 0.75rem;
+  left: 1rem;
+  max-width: 9rem;
   pointer-events: none;
 }
 
@@ -231,7 +234,7 @@
 .notices {
   position: absolute;
   z-index: 6;
-  bottom: 3.25rem;
+  bottom: 0.75rem;
   left: 50%;
   display: grid;
   justify-items: center;
@@ -248,11 +251,11 @@
   max-width: 38rem;
   min-height: 2.75rem;
   padding: 0.25rem 0.375rem 0.25rem 0.875rem;
-  border-radius: 6px;
-  background: var(--base);
+  border-radius: 4px;
+  background: var(--field);
   box-shadow:
     0 0 0 1px var(--line),
-    0 6px 18px rgb(0 0 0 / 0.35);
+    0 8px 24px var(--shade);
 }
 
 .message[data-tone="error"] > svg {
@@ -262,6 +265,14 @@
 .message-text {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* On the film it needs no box of its own. */
+.film-bar .message {
+  min-height: 2rem;
+  padding: 0;
+  background: none;
+  box-shadow: none;
 }
 
 /* Of one size whatever it says, or its button would move away under the pointer. */
@@ -294,7 +305,6 @@ progress {
   height: 4px;
   overflow: hidden;
   border: 0;
-  border-radius: 2px;
   background: var(--line);
   appearance: none;
 }
@@ -304,9 +314,9 @@ progress::-webkit-progress-bar {
 }
 
 progress::-webkit-progress-value {
-  background: var(--lamp);
+  background: var(--pencil);
 }
 
 progress::-moz-progress-bar {
-  background: var(--lamp);
+  background: var(--pencil);
 }

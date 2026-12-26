@@ -1,6 +1,4 @@
 import { Button } from '@base-ui/react/button';
-import { useState } from 'react';
-import { frameHex } from '../core/film.ts';
 import { formatTime } from '../core/sampling.ts';
 import type {
   Element,
@@ -16,62 +14,43 @@ import {
   clearStyle,
   distribute,
   type Edge,
-  patch,
   reorder,
   resetPlaces,
   type Shift,
   setElement,
   setStyle,
-  turnSheet,
 } from '../doc/edit.ts';
-import {
-  convert,
-  DPI,
-  type Format,
-  formatProblem,
-  MAX_BLEED,
-  PRESETS,
-  pixelSize,
-  presetOf,
-  type Unit,
-} from '../doc/format.ts';
 import { styleOf } from '../poster/compose.ts';
-import { isDemo } from '../state/film.ts';
-import { canRead, fileOf, selectedElements } from '../state/studio.ts';
+import { selectedElements } from '../state/studio.ts';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
-import { markedFrame, studio, useDoc, useFilm, usePoster, useStudio } from './context.ts';
+import { markedFrame, studio, useDoc, usePoster, useStudio } from './context.ts';
+import { FrameSection } from './FrameTools.tsx';
 import {
   ColorField,
-  copyText,
   NumberInput,
   type Option,
-  Picker,
   Range,
   Section,
   Segments,
   TextInput,
   Toggle,
 } from './fields.tsx';
-import { chooseFile, VIDEO_TYPES } from './files.ts';
 import { selectionName } from './names.ts';
-import { METHODS } from './panels/Artwork.tsx';
 import { movePlaces, placesNow } from './places.ts';
 import { duplicateSelected, removeSelected } from './shortcuts.ts';
 import { TypeControls } from './TypeControls.tsx';
 import { editField, focusStage } from './ui.ts';
 
+/** What is selected on the poster, or else the marked frame of the film. */
 export function Inspector() {
+  const isSelecting = useStudio((state) => state.selected.length > 0);
+  return isSelecting ? <Selected /> : <FrameSection />;
+}
+
+export function Selected() {
   const elements = useStudio(selectedElements);
-  if (elements.length === 0) {
-    return (
-      <>
-        <FormatSection />
-        <FrameSection />
-        <FilmSection />
-      </>
-    );
-  }
+  if (elements.length === 0) return null;
   const only = elements.length === 1 ? (elements[0] as Element) : null;
   return (
     <>
@@ -479,200 +458,6 @@ function PlaceSection({ elements }: { elements: readonly Element[] }) {
               </Button>
             ))}
           </fieldset>
-        </>
-      )}
-    </Section>
-  );
-}
-
-/* The sheet */
-
-const UNITS: readonly Option<Unit>[] = [
-  { value: 'mm', label: 'mm' },
-  { value: 'in', label: 'in' },
-  { value: 'px', label: 'px' },
-];
-
-function FormatSection() {
-  const { format } = useDoc();
-  /** Sizes that cannot be made yet, while they are being typed. */
-  const [draft, setDraft] = useState<Format | null>(null);
-  const shown = draft ?? format;
-  const problem = draft && formatProblem(draft);
-  const { width, height, unit, dpi, bleed } = shown;
-  const pixels = pixelSize(shown);
-  const isWide = width > height;
-  const preset = presetOf(format);
-  const change = (label: string, next: Partial<Format>, key?: string) => {
-    const wanted = { ...shown, ...next };
-    if (formatProblem(wanted)) return setDraft(wanted);
-    setDraft(null);
-    studio.edit(label, (doc) => patch(doc, { format: wanted }), key ?? null);
-  };
-  const toUnit = (next: Unit) =>
-    change('Unit', {
-      ...{ unit: next, width: convert(width, unit, next, dpi) },
-      height: convert(height, unit, next, dpi),
-    });
-  const side = (label: string, key: 'width' | 'height') => (
-    <NumberInput
-      {...{ label, unit, min: 0, max: 100_000 }}
-      step={{ mm: 1, in: 0.5, px: 10 }[unit]}
-      value={shown[key]}
-      onChange={(value) => change('Size', { [key]: value }, key)}
-    />
-  );
-  return (
-    <Section title="Format">
-      <div className="with-button">
-        <Picker
-          isBare
-          label="Format"
-          value={preset?.id ?? 'own'}
-          options={[
-            ...PRESETS.map(({ id, label }) => ({ value: id, label })),
-            { value: 'own', label: 'Own size' },
-          ]}
-          onChange={(id) => {
-            const next = PRESETS.find((p) => p.id === id);
-            if (!next) return;
-            const [short, long] = [next.width, next.height];
-            change(`Format ${next.label}`, {
-              ...(isWide ? { width: long, height: short } : { width: short, height: long }),
-              unit: next.unit,
-            });
-          }}
-        />
-        <IconButton
-          label={isWide ? 'Turn upright' : 'Turn on its side'}
-          onClick={() => {
-            setDraft(null);
-            studio.edit('Turn sheet', turnSheet);
-          }}
-        >
-          <Icon name="DeviceRotate" size={18} />
-        </IconButton>
-      </div>
-      <div className="number-grid">
-        {side('Width', 'width')}
-        {side('Height', 'height')}
-      </div>
-      <Segments label="Unit" value={unit} options={UNITS} onChange={toUnit} />
-      {unit !== 'px' && (
-        <NumberInput
-          label="Resolution"
-          unit="dpi"
-          value={dpi}
-          {...{ min: DPI.min, max: DPI.max, step: 10 }}
-          onChange={(next) => change('Resolution', { dpi: next }, 'dpi')}
-        />
-      )}
-      <NumberInput
-        label="Bleed"
-        unit="mm"
-        value={bleed}
-        {...{ min: 0, max: MAX_BLEED, step: 0.5 }}
-        onChange={(next) => change('Bleed', { bleed: next }, 'bleed')}
-      />
-      {problem ? (
-        <p className="problem" role="alert">
-          {problem} The poster keeps its last size until then.
-        </p>
-      ) : (
-        <p className="secondary number">
-          {pixels.width} × {pixels.height} pixels
-        </p>
-      )}
-    </Section>
-  );
-}
-
-/* The film */
-
-function FrameSection() {
-  const frame = useStudio(markedFrame);
-  const { method } = useDoc().art;
-  if (!frame) return null;
-  const reading = frameHex(frame, method);
-  const colors = frame.palette.map(({ rgb }) => frameHex({ ...frame, vivid: rgb }, 'vivid'));
-  return (
-    <Section title="Marked frame">
-      <div className="marked">
-        {frame.picture && <img src={frame.picture} alt="" />}
-        <div className="marked-facts">
-          <span className="number">{formatTime(frame.time)}</span>
-          <Button
-            className="button quiet number"
-            aria-label={`Copy ${reading}, the ${method} color`}
-            title={METHODS.find(({ value }) => value === method)?.label}
-            onClick={() => void copyText(reading)}
-          >
-            <span className="chip" style={{ background: reading }} />
-            {reading}
-          </Button>
-        </div>
-      </div>
-      <div className="chips">
-        {colors.map((hex, i) => (
-          <Button
-            // Two main colors can round to the same value.
-            // biome-ignore lint/suspicious/noArrayIndexKey: see above
-            key={i}
-            className="chip"
-            style={{ background: hex }}
-            aria-label={`Copy ${hex}`}
-            title={hex}
-            onClick={() => void copyText(hex)}
-          />
-        ))}
-      </div>
-    </Section>
-  );
-}
-
-const ACCURACY = {
-  exact: 'Frames were found by the times that are written in the file.',
-  checked: 'The browser found the frames, and their times agree with the file.',
-  unverified: 'This browser does not say which frame it shows, so times can be off by a frame.',
-} as const;
-
-function FilmSection() {
-  const film = useFilm();
-  const file = useStudio(fileOf);
-  const isReadable = useStudio(canRead);
-  const isBusy = useStudio((state) => state.job !== null);
-  if (isDemo(film)) return null;
-  const { name, width, height, duration, rate, coding, accuracy, keepBars, crop } = film;
-  return (
-    <Section title="Film">
-      <p className="film-name">{name}</p>
-      <p className="secondary number">
-        {width} × {height}, {formatTime(duration)}
-        {rate > 0 && `, ${Number(rate.toFixed(2))} pictures per second`}, {coding}
-      </p>
-      <p className="secondary">{ACCURACY[accuracy]}</p>
-      {(crop || keepBars) && file && (
-        <Toggle
-          label="Black bars are part of the picture"
-          value={keepBars}
-          disabled={isBusy}
-          onChange={(keep) => void studio.setKeepBars(keep)}
-        />
-      )}
-      {!isReadable && (
-        <>
-          <p className="secondary">
-            The video itself is never stored. Choose it again to read more frames, or to export
-            sharp pictures.
-          </p>
-          <Button
-            className="button"
-            onClick={() =>
-              void chooseFile(VIDEO_TYPES).then((chosen) => chosen && studio.reconnect(chosen))
-            }
-          >
-            Choose the video again
-          </Button>
         </>
       )}
     </Section>

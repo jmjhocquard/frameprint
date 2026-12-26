@@ -1,19 +1,70 @@
-/* One typeface at three widths: wide for names, normal for the interface, narrow for data.
-   The surfaces are dark neutrals until `roomLight` leans them towards the marked frame. */
+/* Prints are judged in neutral light, so every surface of the light room is a gray without any color
+   of its own. Two things stand out from it: the film, which is black, and the marks made on a
+   poster, in the blue pencil that a print camera does not see. */
 :root {
-  --stage: #232323;
-  --panel: #1a1a1a;
-  --raised: #2e2e2e;
-  --hover: #3a3a3a;
-  --line: #3c3c3c;
-  --base: #050505;
-  --edge: #8a8a88;
-  --text: #f0efec;
-  --muted: #bab9b5;
-  --lamp: #e8e4d8;
-  --alert: #ffb3a4;
+  --stage: #a6a6a6;
+  --rail: #cecece;
+  --panel: #e6e6e6;
+  --field: #fbfbfb;
+  --raised: #d5d5d5;
+  --hover: #c7c7c7;
+  --line: #c4c4c4;
+  --edge: #717171;
+  --text: #141414;
+  --muted: #4c4c4c;
+  --ink: #141414;
+  --on-ink: #fff;
+  --pencil: #09679a;
+  --alert: #a4220b;
+  --shade: rgb(0 0 0 / 0.22);
+
+  /* The pencil on a poster, where it needs a light and a dark line to be seen. */
+  --mark: #a4dded;
+  --mark-edge: #053a57;
   --target: 2.25rem;
+  --round: 2px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  color-scheme: light;
+}
+
+:root[data-room="dark"] {
+  --stage: #464646;
+  --rail: #131313;
+  --panel: #202020;
+  --field: #0c0c0c;
+  --raised: #333;
+  --hover: #424242;
+  --line: #3c3c3c;
+  --edge: #8c8c8c;
+  --text: #f0f0f0;
+  --muted: #b6b6b6;
+  --ink: #f0f0f0;
+  --on-ink: #111;
+  --pencil: #a4dded;
+  --alert: #ffb3a4;
+  --shade: rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+
+/* The film is black in any room. */
+.timeline,
+.strip {
+  --panel: #101010;
+  --field: #000;
+  --raised: #2b2b2b;
+  --hover: #3b3b3b;
+  --line: #3a3a3a;
+  --edge: #8c8c8c;
+  --text: #f0f0f0;
+  --muted: #b6b6b6;
+  --pencil: #a4dded;
+  --alert: #ffb3a4;
+
+  /* What the maker of a film exposes along its edge. */
+  --edge-print: #e3bd5f;
+  background: var(--panel);
+  color: var(--text);
   color-scheme: dark;
 }
 
@@ -53,10 +104,10 @@ html {
 }
 
 body {
-  background: #1a1a1a;
+  background: var(--rail);
   color: var(--text);
   font:
-    450 0.8125rem / 1.4 "Archivo Variable",
+    450 0.8125rem / 1.4 "Special Gothic Variable",
     system-ui,
     sans-serif;
   -webkit-tap-highlight-color: transparent;
@@ -79,7 +130,7 @@ input {
 h2,
 h3 {
   font-size: inherit;
-  font-weight: 640;
+  font-weight: 650;
 }
 
 svg {
@@ -87,8 +138,8 @@ svg {
 }
 
 ::selection {
-  background: var(--text);
-  color: var(--base);
+  background: var(--ink);
+  color: var(--on-ink);
 }
 
 :focus-visible,
@@ -119,7 +170,7 @@ svg {
 }
 
 .number {
-  font-stretch: 75%;
+  font-stretch: 84%;
   font-variant-numeric: tabular-nums;
 }
 

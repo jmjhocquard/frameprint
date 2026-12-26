@@ -10,7 +10,8 @@ import { focusStage } from './ui.ts';
 /** News that need no answer leave by themselves, errors stay until they are closed. */
 const STAY = 9000;
 
-function JobBar() {
+/** What is being read, and the way to stop it. The film carries it where it has its own place. */
+export function JobBar() {
   const job = useStudio((state) => state.job);
   return job && <RunningJob job={job} />;
 }
@@ -165,12 +166,12 @@ export function DemoNote() {
   );
 }
 
-export function Notices() {
+export function Notices({ hasDock }: { hasDock: boolean }) {
   return (
     <div className="notices">
       <FontBar />
       <NoticeBar />
-      <JobBar />
+      {!hasDock && <JobBar />}
     </div>
   );
 }

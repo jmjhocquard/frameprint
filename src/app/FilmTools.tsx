@@ -2,23 +2,32 @@ import { Button } from '@base-ui/react/button';
 import { Select } from '@base-ui/react/select';
 import { useMemo, useState } from 'react';
 import type { Frame } from '../core/film.ts';
-import { parseTime } from '../core/sampling.ts';
+import { formatTime, parseTime } from '../core/sampling.ts';
 import type { Mode } from '../core/selection.ts';
 import { setIn } from '../doc/edit.ts';
 import { modeChange } from '../editor/moments.ts';
 import { sceneAt, sceneBeside, spread } from '../editor/ruler.ts';
 import { samplesOf } from '../state/film.ts';
-import { filmOf } from '../state/studio.ts';
+import { docOf, filmOf } from '../state/studio.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
-import { studio, useDoc, useFilm, useStudio } from './context.ts';
-import { focusFilm } from './ui.ts';
+import { studio, useDoc, useFilm, usePoster, useStudio } from './context.ts';
+import { focusBeside, focusFilm } from './ui.ts';
 
 export const editSelection = (
   label: string,
   change: Parameters<typeof setIn<'selection'>>[1],
   key?: string,
 ) => studio.edit(label, setIn('selection', change), key ?? null);
+
+/** The moments on the poster, in its order. */
+export function useSamples(): readonly Frame[] {
+  const poster = usePoster();
+  return useMemo(
+    () => (poster && !poster.isEmpty ? poster.samples.filter((s) => s !== null) : []),
+    [poster],
+  );
+}
 
 const MODES: readonly { value: Mode; label: string; note: string }[] = [
   { value: 'even', label: 'Evenly in time', note: 'The same time between all of them' },
@@ -88,7 +97,7 @@ export function ModePicker(props: {
       <Select.Portal>
         <Select.Positioner
           className="positioner"
-          {...{ side: 'top', sideOffset: 4, collisionPadding: 8, alignItemWithTrigger: false }}
+          {...{ sideOffset: 4, collisionPadding: 8, alignItemWithTrigger: false }}
         >
           <Select.Popup className="menu mode-menu">
             <Select.List>
@@ -174,7 +183,7 @@ export function AddByTime() {
   };
   return (
     <form
-      className="time-field push"
+      className="time-field"
       onSubmit={(event) => {
         event.preventDefault();
         if (isUsable && !isBusy) void add(time);
@@ -199,5 +208,81 @@ export function AddByTime() {
         Add frame
       </Button>
     </form>
+  );
+}
+
+/** Sets a limit and keeps the two apart. At the ends of the film there is none. */
+export function setLimit(side: 'from' | 'to', time: number, duration: number) {
+  const { from, to } = docOf(studio.getState()).selection;
+  const least = Math.min(duration / 50, 1);
+  const label = side === 'from' ? 'Start of the part' : 'End of the part';
+  if (side === 'from') {
+    const next = Math.min(time, (to ?? duration) - least);
+    editSelection(label, { from: next <= least / 4 ? null : Number(next.toFixed(3)) }, 'from');
+  } else {
+    const next = Math.max(time, (from ?? 0) + least);
+    const isEnd = next >= duration - least / 4;
+    editSelection(label, { to: isEnd ? null : Number(next.toFixed(3)) }, 'to');
+  }
+}
+
+function TimeInput(props: { label: string; time: number; onChange: (time: number) => void }) {
+  const { label, time, onChange } = props;
+  const [draft, setDraft] = useState<string | null>(null);
+  const isWrong = draft !== null && parseTime(draft) === null;
+  const finish = () => {
+    const value = draft === null ? null : parseTime(draft);
+    if (value !== null) onChange(value);
+    setDraft(null);
+  };
+  return (
+    <label className="time-field">
+      <span className="secondary">{label}</span>
+      <input
+        className="text-input number"
+        autoComplete="off"
+        aria-invalid={isWrong || undefined}
+        title="Minutes and seconds, such as 1:15.5"
+        value={draft ?? formatTime(time)}
+        onFocus={(event) => event.target.select()}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={finish}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') finish();
+          if (event.key === 'Escape') setDraft(null);
+        }}
+      />
+    </label>
+  );
+}
+
+/** The part of the film that frames are taken from. */
+export function Span() {
+  const { duration } = useFilm();
+  const { mode, from, to } = useDoc().selection;
+  if (mode === 'manual') return null;
+  const set = (side: 'from' | 'to') => (time: number) => {
+    setLimit(side, Math.min(time, duration), duration);
+    studio.settle();
+  };
+  return (
+    <div className="film-span">
+      <TimeInput label="From" time={from ?? 0} onChange={set('from')} />
+      <TimeInput label="to" time={to ?? duration} onChange={set('to')} />
+      {(from !== null || to !== null) && (
+        <Button
+          className="reset"
+          aria-label="Use the whole film"
+          title="Use the whole film"
+          onClick={(event) => {
+            // This button goes away with the change.
+            focusBeside(event.currentTarget);
+            editSelection('Whole film', { from: null, to: null });
+          }}
+        >
+          <Icon name="ArrowCounterClockwise" size={12} />
+        </Button>
+      )}
+    </div>
   );
 }

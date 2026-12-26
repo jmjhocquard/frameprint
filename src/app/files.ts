@@ -111,3 +111,8 @@ export function openFile(file: File): Promise<unknown> {
   }
   return studio.importFile(file);
 }
+
+export async function importFilm() {
+  const file = await chooseFile(VIDEO_TYPES);
+  if (file) await openFile(file);
+}

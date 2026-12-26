@@ -3,30 +3,24 @@
 .workspace {
   display: grid;
   grid-template:
-    "toolbar toolbar toolbar" 3rem
-    "panels stage inspector" minmax(0, 1fr)
+    "toolbar toolbar toolbar" 2.75rem
+    "panels stage column" minmax(0, 1fr)
     "timeline timeline timeline" auto / auto minmax(0, 1fr) auto;
   height: 100dvh;
   overflow: hidden;
-  background: var(--panel);
-}
-
-.workspace,
-.stage {
-  transition: background-color 400ms ease;
+  background: var(--rail);
 }
 
 .workspace[data-alone] {
   grid-template: "stage" minmax(0, 1fr) / minmax(0, 1fr);
-  background: var(--stage);
 }
 
 .alone-bar {
   position: absolute;
   z-index: 5;
   top: max(0.5rem, env(safe-area-inset-top));
-  right: 0.5rem;
-  border-radius: 3px;
+  right: max(0.5rem, env(safe-area-inset-right));
+  border-radius: var(--round);
   background: var(--panel);
 }
 
@@ -36,11 +30,13 @@
   inset: 0;
   display: grid;
   place-items: center;
-  border: 3px solid var(--lamp);
-  background: rgb(0 0 0 / 0.72);
-  font-size: 1.5rem;
-  font-weight: 600;
-  font-stretch: 125%;
+  border: 4px solid var(--mark);
+  background: rgb(0 0 0 / 0.78);
+  color: #fff;
+  font-size: 2.25rem;
+  font-weight: 700;
+  font-stretch: 75%;
+  line-height: 1;
   text-align: center;
   pointer-events: none;
 }
@@ -56,6 +52,68 @@
 }
 
 .crash h1 {
-  font-size: 1.75rem;
-  font-stretch: 125%;
+  font-size: 2.5rem;
+  font-stretch: 75%;
+  line-height: 1;
+}
+
+/* An edge between two parts. It only shows once the pointer has rested on it. */
+.splitter {
+  position: absolute;
+  z-index: 4;
+  touch-action: none;
+}
+
+.splitter::after {
+  position: absolute;
+  background: var(--pencil);
+  opacity: 0;
+  content: "";
+  transition: opacity 120ms ease;
+}
+
+.splitter:is([data-edge="left"], [data-edge="right"]) {
+  top: 0;
+  bottom: 0;
+  width: 0.5rem;
+  cursor: col-resize;
+}
+
+.splitter[data-edge="left"] {
+  left: -0.25rem;
+}
+
+.splitter[data-edge="right"] {
+  right: -0.25rem;
+}
+
+.splitter:is([data-edge="left"], [data-edge="right"])::after {
+  inset: 0 calc(50% - 1px);
+}
+
+.splitter[data-edge="top"] {
+  top: -0.25rem;
+  right: 0;
+  left: 0;
+  height: 0.5rem;
+  cursor: row-resize;
+}
+
+.splitter[data-edge="top"]::after {
+  inset: calc(50% - 1px) 0;
+}
+
+.splitter:is(:active, :focus-visible)::after {
+  opacity: 1;
+}
+
+.splitter:focus-visible {
+  outline: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .splitter:hover::after {
+    opacity: 1;
+    transition-delay: 160ms;
+  }
 }

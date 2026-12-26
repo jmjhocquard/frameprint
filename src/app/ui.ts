@@ -25,13 +25,13 @@ export function atom<T>(value: T): Atom<T> {
 export const useAtom = <T>(source: Atom<T>): T =>
   useSyncExternalStore(source.subscribe, source.get);
 
-export const PANELS = ['looks', 'artwork', 'color', 'type', 'layout', 'words', 'layers'] as const;
-export type PanelId = (typeof PANELS)[number];
-/** On phones the timeline and the selected element are panels too. */
-export type ViewId = PanelId | 'film' | 'selected';
+/** In the order of the work: from the film to the finished sheet. */
+export type PanelId = 'film' | 'looks' | 'artwork' | 'color' | 'text' | 'sheet' | 'layers';
 
 /** The open panel, or `null` if the poster has all the room. */
-export const openPanel = atom<ViewId | null>('looks');
+export const openPanel = atom<PanelId | null>('looks');
+/** The two halves of the panel for text. */
+export const textPart = atom<'words' | 'type'>('words');
 /** The poster alone, without any tools. */
 export const isPreview = atom(false);
 /** The time of the moment under the pointer, on the poster or in the timeline. */
@@ -40,8 +40,19 @@ export const dialog = atom<'export' | 'projects' | 'shortcuts' | 'leave' | null>
 /** What was asked for while the poster on screen was not kept, to do it after all. */
 export const leaving = atom<{ go: () => Promise<void> } | null>(null);
 
-/** The height of the film strip in pixels, or `null` for the usual one. */
+/** Sizes of the parts of the workspace in pixels, or `null` for the usual ones. */
 export const filmHeight = atom<number | null>(null);
+export const panelWidth = atom<number | null>(null);
+export const columnWidth = atom<number | null>(null);
+/** The panel on a phone, as a part of the height of the window. */
+export const sheetShare = atom<number | null>(null);
+/** Whether the properties have a column of their own, where there is room for one. */
+export const isColumnOpen = atom(true);
+/** Prints are judged in neutral light. The dark room is for working at night. */
+export const room = atom<'light' | 'dark'>('light');
+
+/** What the poster is shown at: its scale, and whether all of it is in view. */
+export const viewState = atom<{ scale: number; isFit: boolean } | null>(null);
 
 /** Rises whenever the presets of the user have changed. */
 export const presetsChanged = atom(0);
@@ -92,13 +103,14 @@ export const focusFilm = () =>
 /** Puts the cursor into the words of the selected free text, wherever its settings are shown. */
 export function editOwnText() {
   const find = () => document.querySelector<HTMLElement>('[data-field="own-text"]');
-  if (!find()) openPanel.set('selected');
+  if (!find()) openPanel.set('layers');
   requestAnimationFrame(() => find()?.focus());
 }
 
 /** Puts the cursor into the field for a text of the film, once its panel is there. */
 export function editField(field: string) {
-  openPanel.set('words');
+  textPart.set('words');
+  openPanel.set('text');
   isPreview.set(false);
   requestAnimationFrame(() => {
     const input = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(

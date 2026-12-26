@@ -154,7 +154,7 @@ A film goes through a decoder in a worker into a _scan_: moments with their colo
   _Tears of Steel_, (CC) Blender Foundation, [mango.blender.org](https://mango.blender.org);
   _Caminandes: Gran Dillama_, © Blender Foundation - www.caminandes.org, now at [caminandes.com](https://caminandes.com).
   The Blender Foundation is not involved in Frameprint.
-- **Fonts:** 89 families under the SIL Open Font License, most of them from Velvetyne, Collletttivo, The League of Moveable Type, Omnibus-Type, IBM and Bold Monday, Vernon Adams and Etcetera Type Company. [All makers, versions and sources](docs/FONTS.md). The interface is set in [Archivo](https://github.com/Omnibus-Type/Archivo) by Omnibus-Type.
+- **Fonts:** 89 families under the SIL Open Font License, most of them from Velvetyne, Collletttivo, The League of Moveable Type, Omnibus-Type, IBM and Bold Monday, Vernon Adams and Etcetera Type Company. [All makers, versions and sources](docs/FONTS.md). The interface is set in [Special Gothic](https://github.com/AlistairMcCready/Special-Gothic) by Alistair McCready.
 - **Libraries:** [React](https://react.dev), [Base UI](https://base-ui.com), [HarfBuzz](https://harfbuzz.github.io) for type and the [Brotli](https://github.com/google/brotli) decoder (MIT), and [Mediabunny](https://mediabunny.dev) for video files (MPL-2.0). Icons from [Phosphor](https://phosphoricons.com) (MIT).
 - **Color:** OKLab by [Björn Ottosson](https://bottosson.github.io/posts/oklab/).
 - The demo and the test clips are original and made by code in this repository.

@@ -1,4 +1,4 @@
-/* Tools: a rail of tabs and the open panel */
+/* Tools: a rail of tabs, and the open panel, which the open tab belongs to */
 
 .panels {
   grid-area: panels;
@@ -9,7 +9,7 @@
 .rail {
   display: flex;
   flex-direction: column;
-  width: 4.25rem;
+  width: 4rem;
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -21,13 +21,14 @@
   justify-items: center;
   align-content: center;
   gap: 0.1875rem;
-  height: 3.375rem;
+  height: 3.5rem;
   padding: 0;
   border: 0;
   background: none;
   color: var(--muted);
   font-size: 0.75rem;
   cursor: pointer;
+  transition: background-color 120ms ease;
 }
 
 .rail-tab:focus-visible {
@@ -35,33 +36,29 @@
 }
 
 .rail-tab[data-active] {
-  background: var(--raised);
+  background: var(--panel);
   color: var(--text);
+  font-weight: 650;
 }
 
-/* The open tab is marked with the light of the frame, on the side of its panel. */
-.rail-tab[data-active]::after {
+/* Something is selected on the poster, and its properties are here. */
+.rail-mark {
   position: absolute;
-  inset: 0 0 0 auto;
-  width: 2px;
-  background: var(--lamp);
-  content: "";
-}
-
-.panel,
-.inspector {
-  width: 18rem;
-  padding: 0.75rem 0.875rem 2rem;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-color: var(--line) transparent;
-  scrollbar-width: thin;
+  top: 0.5rem;
+  right: calc(50% - 1rem);
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--pencil);
+  box-shadow: 0 0 0 2px var(--rail);
 }
 
 .panel {
+  position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 0.875rem;
+  width: var(--panel-width);
+  max-width: 45vw;
+  background: var(--panel);
 }
 
 .panel[hidden] {
@@ -72,17 +69,43 @@
   outline-offset: -2px;
 }
 
-.panel-title,
-.inspector-head h2 {
-  font-size: 1.0625rem;
-  font-stretch: 125%;
+.column {
+  position: relative;
+  grid-area: column;
+  display: flex;
+  width: var(--column-width);
+  min-height: 0;
+  background: var(--panel);
 }
 
+.panel-body,
 .inspector {
-  grid-area: inspector;
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 0.875rem;
+  gap: 1.125rem;
+  min-width: 0;
+  padding: 0.875rem 1rem 2rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--hover) transparent;
+  scrollbar-width: thin;
+}
+
+/* A long panel scrolls. Without this its parts would shrink instead, and cut what is in them. */
+.panel-body > * {
+  flex: none;
+}
+
+/* Set like the credits at the foot of a film poster: narrow, heavy and close. */
+.panel-title,
+.inspector-head h2,
+.dialog-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  font-stretch: 75%;
+  letter-spacing: -0.005em;
+  line-height: 1;
 }
 
 .inspector-head {
@@ -94,11 +117,13 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
+  line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .section + .section,
+.inspector-head ~ .layers-head,
 .section + .art-gallery {
   padding-top: 0.875rem;
   border-top: 1px solid var(--line);
@@ -108,7 +133,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.5rem;
   min-height: 1.75rem;
+}
+
+.section-head h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .section-head .button {
@@ -118,7 +149,7 @@
 .section-body {
   display: grid;
   gap: 0.75rem;
-  padding-top: 0.5rem;
+  padding-top: 0.375rem;
 }
 
 .section-trigger {

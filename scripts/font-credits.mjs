@@ -63,7 +63,7 @@ ${sections.join('\n\n')}
 `,
 );
 
-const [start, end] = ['== Fonts for posters ==\n', '\n== Archivo ==\n'];
+const [start, end] = ['== Fonts for posters ==\n', '\n== Special Gothic ==\n'];
 const path = 'public/third-party-licenses.txt';
 const text = await read(path);
 const [head, tail] = [text.indexOf(start), text.indexOf(end)];

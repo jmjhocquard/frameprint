@@ -4,7 +4,7 @@
   position: fixed;
   z-index: 15;
   inset: 0;
-  background: rgb(0 0 0 / 0.55);
+  background: rgb(0 0 0 / 0.45);
 }
 
 .dialog {
@@ -19,12 +19,12 @@
   padding: 1rem 1.25rem 1.25rem;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-radius: 8px;
+  border-radius: 4px;
   outline: none;
   background: var(--panel);
   box-shadow:
     0 0 0 1px var(--line),
-    0 18px 48px rgb(0 0 0 / 0.5);
+    0 20px 56px var(--shade);
   transform: translate(-50%, -50%);
 }
 
@@ -37,11 +37,6 @@
   align-items: center;
   justify-content: space-between;
   margin-right: -0.5rem;
-}
-
-.dialog-title {
-  font-size: 1.25rem;
-  font-stretch: 125%;
 }
 
 .dialog.export {
@@ -183,7 +178,7 @@
 }
 
 .project-title {
-  font-weight: 600;
+  font-weight: 650;
 }
 
 .shortcuts section {
