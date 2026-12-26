@@ -641,6 +641,10 @@ test.describe('working on a poster', () => {
     const entries = page.locator('.project-entry');
     await expect(entries).toHaveCount(2);
     await expect(entries.filter({ hasText: 'The crossing' })).toHaveCount(1);
+    await entries.getByRole('button', { name: 'Delete The crossing' }).press('Enter');
+    await entries.getByRole('button', { name: 'Delete', exact: true }).press('Enter');
+    await expect(entries).toHaveCount(1);
+    await expect(entries.locator('.project-open')).toBeFocused();
   });
 });
 

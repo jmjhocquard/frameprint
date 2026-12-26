@@ -79,10 +79,12 @@ function Entry(props: { entry: ProjectEntry; onChange: () => Promise<void> }) {
           <Button
             className="button danger"
             onClick={() => {
-              // The next project takes the keyboard, or whatever there is after the last one.
-              const all = [...document.querySelectorAll<HTMLElement>('.projects button')];
-              const following = all.findLast((button) => !place.current?.contains(button));
-              const next = place.current?.nextElementSibling?.querySelector('button') ?? following;
+              // The project beside it takes the keyboard, or the button for a new one.
+              const own = place.current;
+              const beside = own?.nextElementSibling ?? own?.previousElementSibling;
+              const next = (beside ?? own?.parentElement?.nextElementSibling)?.querySelector(
+                'button',
+              );
               void run(() => keeper.remove(entry.id)).then(() => next?.focus());
             }}
           >
