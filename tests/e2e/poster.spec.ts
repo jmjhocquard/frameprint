@@ -155,7 +155,7 @@ test('shows the poster alone on request, larger, and comes back', async ({ page 
   await open(page);
   const before = await widthOf(page);
   await page.getByRole('button', { name: 'Show the poster alone' }).click();
-  for (const part of ['.toolbar', '.timeline', '.inspector', '.panels']) {
+  for (const part of ['.toolbar', '.timeline', '.panels']) {
     await expect(page.locator(part)).toHaveCount(0);
   }
   await expect.poll(() => widthOf(page)).toBeGreaterThan(before);
@@ -171,7 +171,7 @@ test('shows the poster alone on request, larger, and comes back', async ({ page 
   // It is a letter like any other in a field, and can be turned off for dictation.
   await panel(page, 'Words');
   await titleField(page).press('p');
-  await expect(page.locator('.inspector')).toBeVisible();
+  await expect(page.locator('.timeline')).toBeVisible();
   await page.getByRole('button', { name: 'Frameprint menu' }).click();
   await page.getByRole('menuitem', { name: 'Keyboard shortcuts' }).click();
   await page.getByRole('switch', { name: 'Shortcuts of a single key' }).click();
@@ -179,7 +179,7 @@ test('shows the poster alone on request, larger, and comes back', async ({ page 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.locator('.stage').focus();
   await page.keyboard.press('p');
-  await expect(page.locator('.inspector')).toBeVisible();
+  await expect(page.locator('.timeline')).toBeVisible();
   await expect(back).toHaveCount(0);
 });
 
@@ -484,6 +484,11 @@ test('scrolls every focused setting fully into view on a short screen', async ({
   allow(problems, FOLLOWS_SCROLL);
   await page.setViewportSize({ width: 1366, height: 600 });
   await open(page);
+  // The settings of what is selected have a column of their own, after those of the panel.
+  const art = await layer(page, 'art').boundingBox();
+  if (!art) throw new Error('No artwork');
+  await page.mouse.click(art.x + art.width / 3, art.y + art.height / 3);
+  await expect(page.locator('.inspector')).toBeVisible();
   await panel(page, 'Artwork');
   const seen = new Set<string>();
   /** How much of the focused control lies outside of what scrolls it, or outside the window. */
@@ -495,7 +500,10 @@ test('scrolls every focused setting fully into view on a short screen', async ({
       const field = active.closest('.range, .art-option, .text-field, .toggle') ?? active;
       const [box, room] = [field.getBoundingClientRect(), area.getBoundingClientRect()];
       const bottom = Math.min(room.bottom, innerHeight);
-      return { name: field.className, by: Math.max(room.top - box.top, box.bottom - bottom) };
+      return {
+        name: `${area.className} ${field.className}`,
+        by: Math.max(room.top - box.top, box.bottom - bottom),
+      };
     });
   await page.getByRole('tab', { name: 'Artwork', exact: true }).focus();
   for (let i = 0; i < 30; i++) {
@@ -509,6 +517,7 @@ test('scrolls every focused setting fully into view on a short screen', async ({
       .toBeLessThanOrEqual(1);
   }
   expect(seen.size).toBeGreaterThanOrEqual(5);
+  expect([...seen].some((name) => name.startsWith('inspector'))).toBe(true);
 });
 
 // The last two are 1366x768 and 1280x1024 windows at 200% and 400%.

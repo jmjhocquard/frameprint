@@ -85,7 +85,7 @@
 
 /* The marked frame stands above the film, where there is no room for both side by side */
 
-@media (max-width: 899px) {
+@media (max-width: 899px), (max-height: 499px) {
   .timeline {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -287,8 +287,13 @@
 }
 
 @media (max-height: 499px) {
-  .use-toggle svg {
+  .use-toggle svg,
+  .use-color > .secondary {
     display: none;
+  }
+
+  .use-color > .use-arrow {
+    display: flex;
   }
 }
 
@@ -302,7 +307,7 @@
 /* The smallest phones have no room for more than the words of a button. */
 @media (max-width: 379px), (max-width: 779px) and (max-height: 499px) {
   .use-toggle svg,
-  .use-color > .secondary,
+  .use-color > :is(.secondary, .use-arrow),
   .frame-card[data-folded] .frame-more > :not(.frame-fold) {
     display: none;
   }
@@ -324,6 +329,19 @@
   .frame-steps .icon-button,
   .film-bar .icon-button {
     min-width: 2.25rem;
+  }
+
+  .frame-color-row .button {
+    padding-inline: 0.25rem;
+  }
+
+  /* The ring in the row above shows the same color. */
+  .panel .copy-color {
+    min-width: 0;
+  }
+
+  .panel .copy-color .chip {
+    display: none;
   }
 }
 

@@ -61,24 +61,27 @@ export function Timeline({ place }: { place: FilmPlace }) {
               {hasScene && <OnlyThisScene />}
             </>
           )}
-          <div className="toolbar-group push">
-            <IconButton
-              label="Show more of the film"
-              side="top"
-              disabled={zoom <= least}
-              onClick={() => filmZoom.set(zoom / 2)}
-            >
-              <Icon name="MagnifyingGlassMinus" size={16} />
-            </IconButton>
-            <IconButton
-              label="Look at the film more closely"
-              side="top"
-              disabled={zoom >= MAX_ZOOM}
-              onClick={() => filmZoom.set(zoom * 2)}
-            >
-              <Icon name="MagnifyingGlassPlus" size={16} />
-            </IconButton>
-          </div>
+          {/* While it is read, a phone has room for no more than how far that has come. */}
+          {(!hasJob || place === 'dock') && (
+            <div className="toolbar-group push">
+              <IconButton
+                label="Show more of the film"
+                side="top"
+                disabled={zoom <= least}
+                onClick={() => filmZoom.set(zoom / 2)}
+              >
+                <Icon name="MagnifyingGlassMinus" size={16} />
+              </IconButton>
+              <IconButton
+                label="Look at the film more closely"
+                side="top"
+                disabled={zoom >= MAX_ZOOM}
+                onClick={() => filmZoom.set(zoom * 2)}
+              >
+                <Icon name="MagnifyingGlassPlus" size={16} />
+              </IconButton>
+            </div>
+          )}
         </div>
         <Strip {...{ zoom, seen, partOf, index, isReading, isRunning, frame }} />
       </div>

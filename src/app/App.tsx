@@ -264,10 +264,12 @@ function Workspace() {
       // Older browsers only ask if this is set.
       event.returnValue = true;
     };
-    // Firefox leaves a control where it is as long as a part of it can be seen.
+    // Firefox leaves a control where it is as long as a part of it can be seen, and WebKit shows a
+    // number without the slider that belongs to it.
     const show = ({ target }: FocusEvent) => {
       if (!(target instanceof HTMLElement) || !target.matches(':focus-visible')) return;
-      if (target.closest('.panel, .inspector')) target.scrollIntoView({ block: 'nearest' });
+      if (!target.closest('.panel, .inspector')) return;
+      (target.closest('.range') ?? target).scrollIntoView({ block: 'nearest' });
     };
     window.addEventListener('focusin', show);
     window.addEventListener('keydown', press);

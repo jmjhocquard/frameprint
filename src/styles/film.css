@@ -174,7 +174,15 @@
   white-space: nowrap;
 }
 
-.use-color .button {
+/* In the place of the words, where they have no room. */
+.use-arrow {
+  display: none;
+  flex: none;
+  color: var(--muted);
+}
+
+/* Only a name can be cut short, and says so. */
+.use-color .button:last-child {
   flex-shrink: 1;
 }
 

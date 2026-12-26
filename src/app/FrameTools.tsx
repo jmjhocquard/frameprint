@@ -220,6 +220,9 @@ function UseColor({ hex }: { hex: string }) {
       <span className="secondary" aria-hidden="true">
         Use on
       </span>
+      <span className="use-arrow">
+        <Icon name="ArrowRight" size={14} />
+      </span>
       <Button
         className="button quiet"
         aria-label="Color the paper"

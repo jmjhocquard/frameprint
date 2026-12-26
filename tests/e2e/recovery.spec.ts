@@ -220,6 +220,8 @@ test('an import takes the keyboard along only from the button that began it', as
 for (const [width, height] of [
   [390, 844],
   [1024, 440],
+  // Here the film is in its panel.
+  [568, 320],
 ] as const) {
   test(`shows one progress in view for more frames at ${width} px`, async ({ page }) => {
     test.slow();
@@ -230,6 +232,11 @@ for (const [width, height] of [
     await expectReading(page, 'six-colors.webm');
     await expect(job(page)).toHaveCount(1);
     await expect(cancel(page)).toBeInViewport({ ratio: 1 });
+    // Nothing else of that row may be pushed out of the window instead.
+    const spill = await page
+      .locator('.film-bar')
+      .evaluate((bar) => bar.scrollWidth - bar.clientWidth);
+    expect(spill).toBeLessThanOrEqual(1);
     await expectImported(page, 'six-colors.webm', 60_000);
     await frameOptions(page);
     await page.getByRole('button', { name: 'Read more frames around it' }).click();
@@ -384,6 +391,7 @@ test('says that a file has changed when it is needed again', async ({
   await page.getByTestId('file-input').setInputFiles(path);
   await expectImported(page, 'moving.mp4');
   await writeFile(path, 'something else');
+  await frameOptions(page);
   await page.getByRole('button', { name: 'Read more frames around it' }).click();
   await expect(page.getByRole('alert')).toHaveText(
     "This file can't be read. It may have changed or moved. Import it again.",

@@ -1,7 +1,9 @@
 import {
+  allow,
   chooseArtwork,
   closePanel,
   expect,
+  FOLLOWS_SCROLL,
   frameOptions,
   idle,
   importFilm,
@@ -32,6 +34,9 @@ for (const [width, height] of [
   [820, 1180],
   [390, 844],
   [844, 390],
+  [667, 375],
+  // As low as a phone and as wide as a desk: the film stands beside the poster there too.
+  [1024, 440],
 ] as const) {
   test(`shows picture, time, colors and film together at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -42,9 +47,11 @@ for (const [width, height] of [
     await page.mouse.click(film.x + film.width * 0.7, film.y + 10);
     const colors = page.getByRole('radiogroup', { name: 'Colors of this frame' });
     for (const part of [page.locator('.marked img'), page.locator('.marked-time'), colors]) {
-      await expect(part).toBeInViewport({ ratio: 1 });
+      // WebKit rounds what it reports, so the whole of it can be a little less than 1.
+      await expect(part).toBeInViewport({ ratio: 0.99 });
     }
-    await expect(page.locator('.strip')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.strip')).toBeInViewport({ ratio: 0.99 });
+    expect(film.width).toBeGreaterThan(200);
     // Nothing of a button may lie outside of it, or of the window.
     const cut = await page.locator('.timeline').evaluate((timeline) =>
       [...timeline.querySelectorAll('button')]
@@ -214,7 +221,12 @@ test('a panel on a phone lies where the film was, and leads back to it', async (
   await expect(page.getByRole('radiogroup', { name: 'On the poster' })).toBeInViewport();
 });
 
-test('a mouse pulls the running film, and a click without a pull marks', async ({ page }) => {
+test('a mouse pulls the running film, and a click without a pull marks', async ({
+  page,
+  problems,
+}) => {
+  // The words about the marked frame follow the film, which is what it is for.
+  allow(problems, FOLLOWS_SCROLL);
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
   await closePanel(page);
