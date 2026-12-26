@@ -176,6 +176,54 @@ function useActivity(): 'starting' | 'reading' | 'drawing' | 'stopped' | 'idle' 
 
 const pixels = (size: number) => `${size}px`;
 
+/**
+ * What changes with every step of a splitter or a font on its way. It is apart from the workspace, so
+ * that nothing inside of it is drawn again for that.
+ */
+function Shell(props: { isAlone: boolean; panel: Reach; children: ReactNode }) {
+  const { isAlone, panel, children } = props;
+  const sizes = {
+    '--panel-width': pixels(useAtom(panelWidth) ?? panel.usual),
+    '--column-width': pixels(useAtom(columnWidth) ?? COLUMN.usual),
+    '--sheet-share': `${useAtom(sheetShare) ?? SHEET.usual}dvh`,
+  } as CSSProperties;
+  const [isDropping, setDropping] = useState(false);
+  const activity = useActivity();
+  const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files');
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: only for dropping files; the toolbar opens the same ones
+    <div
+      className="workspace"
+      style={sizes}
+      data-activity={activity}
+      data-alone={isAlone || undefined}
+      onDragOver={(event) => {
+        // The whole page accepts files: a miss would make the browser open the file itself.
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        setDropping(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false);
+      }}
+      onDrop={(event) => {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        setDropping(false);
+        const [file] = event.dataTransfer.files;
+        if (file) void openFile(file);
+      }}
+    >
+      {children}
+      {isDropping && (
+        <div className="drop-note" aria-hidden="true">
+          Drop a video, a project, presets or a font
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Workspace() {
   const summary = useStudio((state) => state.summary);
   const isCompact = useMedia(COMPACT);
@@ -185,13 +233,6 @@ function Workspace() {
   const isAlone = useAtom(isPreview);
   const hasColumn = useAtom(isColumnOpen) && isRoomy;
   const light = useAtom(room);
-  const sizes = {
-    '--panel-width': pixels(useAtom(panelWidth) ?? panel.usual),
-    '--column-width': pixels(useAtom(columnWidth) ?? COLUMN.usual),
-    '--sheet-share': `${useAtom(sheetShare) ?? SHEET.usual}dvh`,
-  } as CSSProperties;
-  const [isDropping, setDropping] = useState(false);
-  const activity = useActivity();
   const exit = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -264,34 +305,8 @@ function Workspace() {
   }, [isAlone]);
 
   const hasDock = !isAlone && !isCompact && !isLow;
-  const isFilmOpen = useAtom(openPanel) === 'film';
-  /** Whether the film, which says how far it has been read, is in its panel. */
-  const hasFilmPanel = !isAlone && (isCompact || isLow) && isFilmOpen;
-  const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files');
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: only for dropping files; the toolbar opens the same ones
-    <div
-      className="workspace"
-      style={sizes}
-      data-activity={activity}
-      data-alone={isAlone || undefined}
-      onDragOver={(event) => {
-        // The whole page accepts files: a miss would make the browser open the file itself.
-        if (!hasFiles(event)) return;
-        event.preventDefault();
-        setDropping(true);
-      }}
-      onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false);
-      }}
-      onDrop={(event) => {
-        if (!hasFiles(event)) return;
-        event.preventDefault();
-        setDropping(false);
-        const [file] = event.dataTransfer.files;
-        if (file) void openFile(file);
-      }}
-    >
+    <Shell isAlone={isAlone} panel={panel}>
       <p className="visually-hidden" role="status">
         {summary}
       </p>
@@ -321,7 +336,7 @@ function Workspace() {
       <main className="stage-area">
         <Stage hasBar={isCompact || isLow} />
         <DemoNote />
-        <Notices hasFilm={hasDock || hasFilmPanel} />
+        <Notices film={isAlone ? null : hasDock ? 'dock' : 'panel'} />
       </main>
       {!isAlone && hasColumn && (
         <aside className="column" aria-label="Properties">
@@ -343,13 +358,8 @@ function Workspace() {
           <Timeline />
         </section>
       )}
-      {isDropping && (
-        <div className="drop-note" aria-hidden="true">
-          Drop a video, a project, presets or a font
-        </div>
-      )}
       <Dialogs />
-    </div>
+    </Shell>
   );
 }
 

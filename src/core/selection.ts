@@ -274,7 +274,11 @@ export function select(
         null,
       );
     };
-    for (const i of all.filter((own) => excluded.has(own))) {
+    // One that was swapped is not seen, so leaving it out changes nothing about the one shown.
+    const hidden = new Set(
+      pairs.filter(([, shown]) => shown !== undefined && !excluded.has(shown)).map(([i]) => i),
+    );
+    for (const i of all.filter((own) => excluded.has(own) && !hidden.has(own))) {
       taken.delete(i);
       const next = nearest(
         pool.filter((own) => !taken.has(own) && !excluded.has(own) && !paired.has(own)),
@@ -283,7 +287,7 @@ export function select(
       if (next !== null) taken.add(next);
     }
     // A moment that came by a swap is there already, and one that was swapped keeps its swap.
-    const swaps = pairs.filter(([i]) => taken.has(i ?? -1));
+    const swaps = pairs.filter(([i]) => i !== undefined && (taken.has(i) || included.includes(i)));
     const [swapped, brought] = [0, 1].map((k) => new Set(swaps.map((pair) => pair[k]))) as [
       Set<number>,
       Set<number>,

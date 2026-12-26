@@ -56,13 +56,21 @@ export const decide =
     const swaps = use === 'never' ? replaced.filter(([, shown]) => isSame(shown, time)) : [];
     // One that was swapped for another comes back in its place, or asking for it would do nothing.
     const undone = use === 'always' ? replaced.filter(([chosen]) => isSame(chosen, time)) : [];
-    const over = [...swaps, ...undone];
+    // One that was asked for and then swapped hands that over to the one shown, if it is left out.
+    const shownFor =
+      use === 'never' && included.some((t) => isSame(t, time))
+        ? replaced.filter(([chosen]) => isSame(chosen, time))
+        : [];
+    const over = [...swaps, ...undone, ...shownFor];
     const times = [time, ...swaps.map(([chosen]) => chosen)];
     const without = (all: readonly number[]) =>
       all.filter((t) => !times.some((own) => isSame(own, t)));
     const joined = (all: readonly number[]) => [...without(all), ...times].sort((a, b) => a - b);
     return setIn('selection', {
-      included: use === 'always' ? joined(included) : without(included),
+      included:
+        use === 'always'
+          ? joined(included)
+          : [...without(included), ...shownFor.map(([, shown]) => shown)].sort((a, b) => a - b),
       excluded: use === 'never' ? joined(excluded) : without(excluded),
       ...(over.length > 0 && { replaced: replaced.filter((pair) => !over.includes(pair)) }),
       ...(order &&

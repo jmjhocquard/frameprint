@@ -272,6 +272,40 @@ test('a double click opens the words of a text while no panel is open', async ({
   await expect(titleField(page)).toBeFocused();
 });
 
+test('while no panel is open, a drag after a click moves by as much as the pointer', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await open(page);
+  await page.getByRole('tab', { selected: true }).click();
+  await expect(page.locator('.panel:not([hidden])')).toHaveCount(0);
+  await idle(page);
+  const at = async () => {
+    const box = await layer(page, 'title').boundingBox();
+    if (!box) throw new Error('No title');
+    return box;
+  };
+  const before = await at();
+  const [x, y] = [before.x + 20, before.y + before.height / 2];
+  await page.mouse.click(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 40, { steps: 4 });
+  // Longer than the second click of two is waited for.
+  await page.waitForTimeout(500);
+  await page.mouse.move(x, y - 80, { steps: 4 });
+  await page.mouse.up();
+  const after = await at();
+  expect(Math.abs(after.x - before.x)).toBeLessThan(8);
+  expect(Math.abs(before.y - after.y - 80)).toBeLessThan(12);
+  await expect(page.locator('.panel:not([hidden])')).toHaveCount(0);
+
+  // Two clicks on what has no words lead to its properties.
+  const art = await layer(page, 'art').boundingBox();
+  if (!art) throw new Error('No artwork');
+  await page.mouse.dblclick(art.x + art.width / 3, art.y + 40);
+  await expect(page.getByRole('button', { name: 'Artwork settings' })).toBeInViewport();
+});
+
 test('goes on with the keyboard where the properties led', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await open(page);

@@ -118,8 +118,9 @@ let next: ReturnType<typeof setTimeout> | undefined;
 let trying: object | null = null;
 function stopTrying() {
   clearTimeout(next);
+  // What else is shown, such as the design from before, is none of its business.
+  if (trying) endTrial();
   trying = null;
-  endTrial();
 }
 
 /** How a look is tried on the poster, by coming to rest on it. A finger cannot rest, so it applies it. */
@@ -432,7 +433,13 @@ export function LooksPanel() {
   const kind = useAtom(chosenKind);
   const liked = useAtom(favorites.value);
   useEffect(() => void favorites.load(), []);
-  useEffect(() => stopTrying, []);
+  useEffect(
+    () => () => {
+      stopTrying();
+      endTrial();
+    },
+    [],
+  );
   const count = useRef(own.length);
   useEffect(() => {
     const isFewer = own.length < count.current;

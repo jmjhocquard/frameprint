@@ -187,6 +187,33 @@ describe('select', () => {
     expect(steady({ ...part, excluded: good }).length).toBeGreaterThan(0);
   });
 
+  it('keeps the number of moments when one that was asked for is swapped, and the other asked for', () => {
+    const steady = (over: Partial<Selection>) =>
+      select(film, { ...FIRST_SELECTION, count: 10, ...over }, true);
+    const usual = steady({});
+    const [own, other] = [...film.frames.keys()].filter((i) => !usual.includes(i)).slice(20) as [
+      number,
+      number,
+    ];
+    const swap = { replaced: [[own, other]] as [number, number][] };
+    expect(steady({ included: [own], ...swap })).toHaveLength(10);
+    const both = steady({ included: [own, other], ...swap });
+    expect(both).toHaveLength(10);
+    expect(both).toContain(other);
+    expect(both).not.toContain(own);
+  });
+
+  it('keeps the moment that is shown when the one it was swapped for is left out', () => {
+    const steady = (over: Partial<Selection>) =>
+      select(film, { ...FIRST_SELECTION, count: 10, ...over }, true);
+    const own = steady({})[3] as number;
+    const replaced: [number, number][] = [[own, own + 1]];
+    const before = steady({ replaced });
+    expect(before).toContain(own + 1);
+    expect(steady({ replaced, excluded: [own] })).toEqual(before);
+    expect(steady({ replaced, excluded: [own, own + 1] })).not.toContain(own + 1);
+  });
+
   it('puts samples in a custom order, and unknown ones after them', () => {
     const chosen = { mode: 'manual', included: [10, 20, 30, 40] } as const;
     expect(pick({ ...chosen, order: [30, 10, 99] })).toEqual([30, 10, 20, 40]);

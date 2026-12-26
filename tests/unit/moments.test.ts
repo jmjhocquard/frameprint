@@ -64,6 +64,12 @@ describe('swapping a sample', () => {
 
 describe('deciding about a moment', () => {
   const doc = setIn('selection', { replaced: [[2, 3]], order: [4, 3, 1] })(defaultDoc(''));
+  it('hands over to the one shown when one that was asked for and swapped is left out', () => {
+    const doc = setIn('selection', { included: [2, 5], replaced: [[2, 3]] })(defaultDoc());
+    expect(decide(2, 'never')(doc).selection).toMatchObject({
+      ...{ included: [3, 5], excluded: [2], replaced: [] },
+    });
+  });
   it('brings back one that was swapped for another, in its place', () => {
     const { included, replaced, order } = decide(2, 'always')(doc).selection;
     expect({ included, replaced, order }).toEqual({

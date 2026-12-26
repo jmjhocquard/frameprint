@@ -248,6 +248,8 @@ export function Stage({ hasBar }: { hasBar: boolean }) {
   };
 
   const pointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    // A drag right after a click must not have the poster moved from under it.
+    clearTimeout(opening.current);
     if (!scene || !view || event.button === 2) return;
     const at = inRoom(event);
     touches.current.set(event.pointerId, at);
@@ -453,6 +455,7 @@ export function Stage({ hasBar }: { hasBar: boolean }) {
     clearTimeout(opening.current);
     const element = selected.length === 1 ? elementOf(doc, selected[0] as string) : undefined;
     if (element?.kind === 'text' && !element.locked) editWords(element);
+    else if (selected.length > 0) showSelected();
   };
 
   /** The menu is about what lies under the pointer, if that is not selected already. */

@@ -5,7 +5,7 @@ import { filmOf, type Job } from '../state/studio.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { fonts, studio, useDoc, useFonts, useStudio } from './context.ts';
-import { focusStage } from './ui.ts';
+import { focusStage, openPanel, useAtom } from './ui.ts';
 
 /** News that need no answer leave by themselves, errors stay until they are closed. */
 const STAY = 9000;
@@ -166,7 +166,10 @@ export function DemoNote() {
   );
 }
 
-export function Notices({ hasFilm }: { hasFilm: boolean }) {
+/** `film` is where the film stands, which says itself how far it has been read. */
+export function Notices({ film }: { film: 'dock' | 'panel' | null }) {
+  const isFilmOpen = useAtom(openPanel) === 'film';
+  const hasFilm = film === 'dock' || (film === 'panel' && isFilmOpen);
   return (
     <div className="notices">
       <FontBar />
