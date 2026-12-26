@@ -159,6 +159,15 @@ test('keeps the colors of a frame in a high contrast mode', async ({ page }) => 
     );
   expect(shown.length).toBeGreaterThan(1);
   for (const [color, label] of shown) expect(label).toContain(hexOf(color as string));
+  // The outline of the focus is one of the system, which shows on any page.
+  await page.locator('.frame-color').first().focus();
+  await page.keyboard.press('ArrowRight');
+  const outline = await page.locator('.frame-color:focus-visible').evaluate((e) => {
+    const probe = e.ownerDocument.body.appendChild(e.ownerDocument.createElement('i'));
+    probe.style.color = 'Highlight';
+    return [getComputedStyle(e).outlineColor, getComputedStyle(probe).color];
+  });
+  expect(outline[0]).toBe(outline[1]);
 });
 
 test('a message can be answered while something is selected', async ({ page }) => {

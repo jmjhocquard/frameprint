@@ -515,6 +515,14 @@
     outline-offset: -2px;
   }
 
+  /*
+   * It keeps its own colors, and with them an outline that the page may not show. The build joins the
+   * selectors of the usual outline, which makes it as strong as the longest of them.
+   */
+  .frame-card .frame-colors .frame-color:focus-visible {
+    outline-color: Highlight;
+  }
+
   .slider-thumb,
   .switch-thumb {
     background: ButtonText;
