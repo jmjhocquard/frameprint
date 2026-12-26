@@ -35,6 +35,7 @@ How Frameprint is put together, and why. Related pages: [color](COLOR.md), [the 
 
 - An import makes one scan: up to 240 moments by default, never more than the film has frames. Moments near a chosen place can be read later, up to 600 in all; an even selection weighs moments by the time they stand for, so these do not crowd out the rest. Each has its true time, a small picture, its colors, a 16 by 9 color grid, light and flags (dark, flat, fade, near-duplicate).
 - Sampling modes (even, scenes, change, color, manual), the count, in and out points, exclusions, replacements and order only select from the scan. They need no decoding, so they are immediate and can be previewed.
+- A frame that is included or left out by hand replaces only its nearest neighbor, and artworks with few pictures show the included ones first. Posters of version 2.0.0 keep the older choice.
 - If samples are more than four seconds apart, a key frame near the moment may stand in for it. The true time is stored either way.
 - Large pictures are read again from the file at full size when a composition needs them; without the file the small picture is used, and the interface says so.
 

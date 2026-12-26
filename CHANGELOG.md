@@ -9,7 +9,8 @@ A new workspace, more to make posters from, and three films to try. Projects of 
 - The room around the poster is a neutral gray, so that it does not tint what you judge. A dark room is in the menu.
 - Seven panels instead of nine, in the order of the work: Film, Looks, Artwork, Color, Text, Sheet, Layers. All of them fit on a phone.
 - The poster has more room. Panels, properties and film strip can be resized, and the arrangement is remembered.
-- What is selected shows its properties beside the poster; otherwise the marked frame does, with its colors and its place.
+- What is selected shows its properties beside the poster; otherwise the marked frame does, with its colors and its place. On phones and small windows, a tap on an element opens its properties, and Done goes back to the panel before.
+- The window for a color lies over the panel, so the poster stays in view.
 - On a phone, the panel can be dragged to any height, and lists leave the poster in view.
 - A new sign, new icons and a new typeface for the interface, Special Gothic.
 
@@ -18,6 +19,7 @@ A new workspace, more to make posters from, and three films to try. Projects of 
 - _Sintel_, _Big Buck Bunny_ and _Tears of Steel_ of the Blender Foundation can be opened without a video.
 - While a film is read, its frames fill a contact sheet.
 - New posters leave out dark frames, even tones, repeats and end credits. Each rule can be turned off.
+- A frame set to Always shows on the poster, and moves no other picture. The film strip says whether a frame is in the poster, gives only its colors, or is not in it.
 
 ### Artworks and looks
 
@@ -29,6 +31,7 @@ A new workspace, more to make posters from, and three films to try. Projects of 
 ### Color, type and layers
 
 - A color shows where in the film it is. Colors can be added from the marked frame, and removed.
+- The color panel says when an artwork does not use the palette.
 - A font shows on the poster before it is chosen.
 - Credits are set larger than the measurements of the film.
 - Layers are sorted by dragging or with the arrow keys. Texts that are not written yet have a place of their own.
