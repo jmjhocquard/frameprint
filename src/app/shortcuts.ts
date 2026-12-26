@@ -13,6 +13,13 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 export const MOD = isMac ? '⌘' : 'Ctrl';
 export const keysOf = (...keys: string[]) => keys.join(isMac ? ' ' : '+');
 
+/** Why nothing can be exported while a film is read. */
+export const NOT_YET = 'The film is still being read. Export the poster once that is done.';
+export function openExport() {
+  if (filmOf(studio.getState()).expected === null) dialog.set('export');
+  else studio.notify('info', NOT_YET);
+}
+
 /** What the dialog of shortcuts lists. Those of one key can be turned off. */
 export const SHORTCUTS: readonly {
   title: string;
@@ -138,7 +145,7 @@ export function shortcutFor(event: KeyboardEvent): (() => void) | null {
 
   if (hasMod && !event.altKey) {
     if (key === 's') return () => void saveNow();
-    if (key === 'e') return () => dialog.set('export');
+    if (key === 'e') return openExport;
     if (key === 'o') {
       return () => void chooseFile(VIDEO_TYPES).then((file) => file && openFile(file));
     }

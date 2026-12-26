@@ -14,7 +14,7 @@ import {
 import { filmOf } from '../state/studio.ts';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
-import { COMPACT, LOW, ROOMY, useMedia } from '../ui/useMedia.ts';
+import { COMPACT, LOW, ROOMY, useMedia, VAST } from '../ui/useMedia.ts';
 import { fonts, keeper, studio, useDoc, useFonts, usePoster, useStudio } from './context.ts';
 import ExportDialog from './ExportDialog.tsx';
 import { FrameSection } from './FrameTools.tsx';
@@ -25,7 +25,7 @@ import { DemoNote, Notices } from './Notices.tsx';
 import ProjectsDialog from './ProjectsDialog.tsx';
 import { ArtworkPanel } from './panels/Artwork.tsx';
 import { ColorPanel } from './panels/Color.tsx';
-import { FilmPanel } from './panels/Film.tsx';
+import { Begin, FilmPanel } from './panels/Film.tsx';
 import { LayersPanel } from './panels/Layers.tsx';
 import { LooksPanel } from './panels/Looks.tsx';
 import { SheetPanel } from './panels/Sheet.tsx';
@@ -51,7 +51,15 @@ import {
   sheetShare,
   useAtom,
 } from './ui.ts';
-import { COLUMN, FILM, PANEL, restoreWorkspace, SHEET } from './workspace.ts';
+import {
+  COLUMN,
+  FILM,
+  PANEL,
+  type Reach,
+  restoreWorkspace,
+  SHEET,
+  WIDE_PANEL,
+} from './workspace.ts';
 
 const PANELS: readonly { id: PanelId; label: string; icon: IconName; Panel: () => ReactNode }[] = [
   { id: 'film', label: 'Film', icon: 'FilmStrip', Panel: FilmPanel },
@@ -171,11 +179,12 @@ function Workspace() {
   const isCompact = useMedia(COMPACT);
   const isRoomy = useMedia(ROOMY);
   const isLow = useMedia(LOW);
+  const panel = useMedia(VAST) ? WIDE_PANEL : PANEL;
   const isAlone = useAtom(isPreview);
   const hasColumn = useAtom(isColumnOpen) && isRoomy;
   const light = useAtom(room);
   const sizes = {
-    '--panel-width': pixels(useAtom(panelWidth) ?? PANEL.usual),
+    '--panel-width': pixels(useAtom(panelWidth) ?? panel.usual),
     '--column-width': pixels(useAtom(columnWidth) ?? COLUMN.usual),
     '--sheet-share': `${useAtom(sheetShare) ?? SHEET.usual}dvh`,
   } as CSSProperties;
@@ -297,7 +306,7 @@ function Workspace() {
       ) : (
         <Toolbar />
       )}
-      <Panels {...{ isCompact, hasColumn, isLow, isHidden: isAlone }} />
+      <Panels {...{ isCompact, hasColumn, isLow, isHidden: isAlone, panel }} />
       <main className="stage-area">
         <Stage hasBar={isCompact || isLow} />
         <DemoNote />
@@ -338,8 +347,9 @@ function Panels(props: {
   hasColumn: boolean;
   isLow: boolean;
   isHidden: boolean;
+  panel: Reach;
 }) {
-  const { isCompact, hasColumn, isLow, isHidden } = props;
+  const { isCompact, hasColumn, isLow, isHidden, panel } = props;
   const open = useAtom(openPanel);
   const isSelecting = useStudio((state) => state.selected.length > 0);
   /** What was open before a click or a key press, to tell the second one on a tab from the first. */
@@ -390,7 +400,7 @@ function Panels(props: {
           <Splitter
             {...(isCompact
               ? { reach: SHEET, label: 'Height of the panel', edge: 'top' }
-              : { reach: PANEL, label: 'Width of the panel', edge: 'right' })}
+              : { reach: panel, label: 'Width of the panel', edge: 'right' })}
             measure={({ parentElement }) =>
               isCompact
                 ? ((parentElement?.clientHeight ?? 0) / innerHeight) * 100
@@ -400,6 +410,7 @@ function Panels(props: {
           />
           <div className="panel-body">
             <h2 className="panel-title">{label}</h2>
+            {id === 'film' && <Begin isAbove />}
             {id === 'film' && hasFilm && <Timeline />}
             {id === 'layers' && showsSelected && <Selected />}
             <Panel />

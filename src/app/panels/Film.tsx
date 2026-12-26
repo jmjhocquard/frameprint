@@ -1,4 +1,5 @@
 import { Button } from '@base-ui/react/button';
+import { Collapsible } from '@base-ui/react/collapsible';
 import { Menu } from '@base-ui/react/menu';
 import type { Frame } from '../../core/film.ts';
 import { formatTime } from '../../core/sampling.ts';
@@ -7,6 +8,7 @@ import { modeChange, ORDERS, type Order, orderSamples } from '../../editor/momen
 import { isDemo } from '../../state/film.ts';
 import { canRead, fileOf } from '../../state/studio.ts';
 import { Icon } from '../../ui/Icon.tsx';
+import { COMPACT, LOW, useMedia } from '../../ui/useMedia.ts';
 import { studio, useDoc, useFilm, useStudio } from '../context.ts';
 import { isForTrying, openFilmOf } from '../demos.ts';
 import { AddByTime, editSelection, ModePicker, Span, useSamples } from '../FilmTools.tsx';
@@ -24,10 +26,15 @@ const ACCURACY = {
 const connect = () =>
   void chooseFile(VIDEO_TYPES).then((chosen) => chosen && studio.reconnect(chosen));
 
-/** The way to a film of your own, and films to try before that. */
-function Begin() {
+/**
+ * The way to a film of your own, and films to try before that. On a small screen they come before
+ * the film strip as long as no film has been chosen.
+ */
+export function Begin({ isAbove }: { isAbove: boolean }) {
   const film = useFilm();
   const isOwn = useStudio(fileOf) !== null;
+  const [isCompact, isLow] = [useMedia(COMPACT), useMedia(LOW)];
+  if (isAbove !== ((isCompact || isLow) && isDemo(film))) return null;
   // Somebody who brought the video along is not trying things any more.
   if (isOwn || !isForTrying(film)) return null;
   return (
@@ -67,10 +74,7 @@ function OpenFilm() {
   }
   return (
     <Section title={known ? `${known.title}, ${known.year}` : (name ?? 'Film')}>
-      <p className="secondary number">
-        {width} × {height}, {formatTime(duration)}
-        {rate > 0 && `, ${Number(rate.toFixed(2))} pictures per second`}, {coding}
-      </p>
+      <p className="secondary number">{formatTime(duration)}</p>
       {known && (
         <p className="secondary">
           <a href={known.terms} target="_blank" rel="noreferrer">
@@ -78,7 +82,8 @@ function OpenFilm() {
           </a>
         </p>
       )}
-      <p className="secondary">{ACCURACY[accuracy]}</p>
+      {/* This one is a warning, and not just a detail. */}
+      {accuracy === 'unverified' && <p className="secondary">{ACCURACY.unverified}</p>}
       {(crop || keepBars) && file && (
         <Toggle
           label="Black bars are part of the picture"
@@ -111,6 +116,18 @@ function OpenFilm() {
           </Button>
         )}
       </div>
+      <Collapsible.Root>
+        <Collapsible.Trigger className="section-trigger secondary">
+          File details <Icon name="CaretDown" size={12} />
+        </Collapsible.Trigger>
+        <Collapsible.Panel className="file-details secondary">
+          <p className="number">
+            {width} × {height}
+            {rate > 0 && `, ${Number(rate.toFixed(2))} pictures per second`}, {coding}
+          </p>
+          {accuracy !== 'unverified' && <p>{ACCURACY[accuracy]}</p>}
+        </Collapsible.Panel>
+      </Collapsible.Root>
     </Section>
   );
 }
@@ -220,7 +237,8 @@ function LeaveOut({ samples }: { samples: readonly Frame[] }) {
           return trait !== undefined && is(trait);
         });
         const shown = found.filter(({ time }) => used.has(time)).length;
-        const all = `${found.length} of ${film.frames.length}`;
+        // What a frame is can only be told once all of them are there.
+        const all = film.expected === null ? `${found.length} of ${film.frames.length}` : undefined;
         return (
           <Toggle
             key={key}
@@ -251,7 +269,7 @@ export function FilmPanel() {
   const samples = useSamples();
   return (
     <>
-      <Begin />
+      <Begin isAbove={false} />
       <OpenFilm />
       <ChooseFrames samples={samples} />
       <LeaveOut samples={samples} />

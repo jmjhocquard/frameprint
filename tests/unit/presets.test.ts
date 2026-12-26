@@ -12,6 +12,7 @@ import {
 import {
   applyParts,
   FAMILIES,
+  isInUse,
   LOOKS,
   PAIRINGS,
   PARTS,
@@ -53,6 +54,25 @@ describe('curated looks', () => {
       expect(slugs).toContain(type?.text.font);
       const next = applyParts(doc, look.parts);
       expect(readDoc(JSON.parse(JSON.stringify(next)))).toEqual(next);
+    },
+  );
+
+  it.each(LOOKS.map((look) => [look.name, look.parts] as const))(
+    '%s is known again in what it made, and only there',
+    (_, parts) => {
+      const made = applyParts(doc, parts);
+      expect(isInUse(made, parts)).toBe(true);
+      expect(LOOKS.filter((look) => isInUse(made, look.parts))).toHaveLength(1);
+      // A file keeps nothing of the order in which things were written.
+      const turned = JSON.parse(JSON.stringify(made), (_key, value) =>
+        value && typeof value === 'object' && !Array.isArray(value)
+          ? Object.fromEntries(Object.entries(value).reverse())
+          : value,
+      );
+      expect(isInUse(turned, parts)).toBe(true);
+      expect(isInUse(setField('title', 'Another')(made), parts)).toBe(true);
+      expect(isInUse(setIn('layout', { margin: 0.011 })(made), parts)).toBe(false);
+      expect(isInUse(setStyle('title', { size: 0.09 })(made), parts)).toBe(false);
     },
   );
 

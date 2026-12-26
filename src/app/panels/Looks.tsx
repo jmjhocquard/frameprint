@@ -1,11 +1,20 @@
 import { Button } from '@base-ui/react/button';
 import { Menu } from '@base-ui/react/menu';
-import { type FocusEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type FocusEvent,
+  type PointerEvent,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { PosterDoc } from '../../doc/document.ts';
 import {
   applyParts,
   FAMILIES,
   type Family,
+  isInUse,
   LOOKS,
   PART_LABELS,
   PARTS,
@@ -146,7 +155,36 @@ function useTrying(label: string, doc: PosterDoc) {
   };
 }
 
-function LookButton({ preset, base }: { preset: Preset; base: PosterDoc }) {
+/** What a look is to the poster: it was made with it, and may have been changed since. */
+type Use = 'as it is' | 'changed' | null;
+
+/** The looks that the poster has now, or else the one that it was made with before the last changes. */
+function useUses(all: readonly Preset[]): (preset: Preset) => Use {
+  const history = useStudio((state) => state.history);
+  return useMemo(() => {
+    const { past, present } = history;
+    const { doc, filmId } = present.state;
+    const inUse = all.filter(({ parts }) => isInUse(doc, parts));
+    const steps = [...past, present];
+    // Without one that was chosen here, it is the one that the project was opened with.
+    const from = steps.findLast(({ label }) => label.startsWith('Look ')) ?? past[0];
+    const changed =
+      inUse.length === 0 && from?.state.filmId === filmId
+        ? all.find(({ parts }) => isInUse(from.state.doc, parts))
+        : undefined;
+    return (preset) =>
+      inUse.includes(preset) ? 'as it is' : preset === changed ? 'changed' : null;
+  }, [history, all]);
+}
+
+interface LookProps {
+  preset: Preset;
+  base: PosterDoc;
+  use: Use;
+  /** What else there is to do with it, beside the star. */
+  children?: ReactNode;
+}
+function LookButton({ preset, base, use, children }: LookProps) {
   const parts = useAtom(chosenParts);
   const shown = useMemo(() => applyParts(base, preset.parts, parts), [base, preset, parts]);
   const { keep, ...trying } = useTrying(`Trying ${preset.name}`, shown);
@@ -155,14 +193,18 @@ function LookButton({ preset, base }: { preset: Preset; base: PosterDoc }) {
     <div className="look-place">
       <Button
         className="look"
+        aria-current={use !== null || undefined}
         {...trying}
         onClick={() => {
           keep();
           studio.edit(`Look ${preset.name}`, (doc) => applyParts(doc, preset.parts, parts));
         }}
       >
-        <Thumb doc={shown} side={150} />
-        <span className="look-name">{preset.name}</span>
+        <Thumb doc={shown} side={180} />
+        <span className="look-name">
+          {preset.name}
+          {use === 'changed' && <span className="secondary"> changed</span>}
+        </span>
         {preset.note && <span className="look-note secondary">{preset.note}</span>}
       </Button>
       <Button
@@ -179,6 +221,7 @@ function LookButton({ preset, base }: { preset: Preset; base: PosterDoc }) {
       >
         <Icon name={isFavorite ? 'StarFill' : 'Star'} size={16} />
       </Button>
+      {children}
     </div>
   );
 }
@@ -244,7 +287,7 @@ function Compare() {
   );
 }
 
-function OwnPreset({ preset, base }: { preset: Own; base: PosterDoc }) {
+function OwnPreset({ preset, base, use }: { preset: Own; base: PosterDoc; use: Use }) {
   const [name, setName] = useState<string | null>(null);
   const place = useRef<HTMLDivElement>(null);
   const isRenaming = name !== null;
@@ -278,52 +321,54 @@ function OwnPreset({ preset, base }: { preset: Own; base: PosterDoc }) {
   };
   return (
     <div className="own-look" ref={place}>
-      <LookButton {...{ preset, base }} />
-      {name === null ? (
-        <Menu.Root>
-          <Menu.Trigger className="icon-button" aria-label={`More for ${preset.name}`}>
-            <Icon name="DotsThree" size={18} />
-          </Menu.Trigger>
-          <Menu.Portal>
-            <Menu.Positioner className="positioner" align="end">
-              <Menu.Popup className="menu">
-                <Menu.Item className="menu-item" onClick={() => setName(preset.name)}>
-                  Rename
-                </Menu.Item>
-                <Menu.Item
-                  className="menu-item"
-                  onClick={() => {
-                    const copy = `${preset.name.slice(0, 95)} copy`;
-                    void storePresets([{ name: copy, parts: preset.parts }]);
-                  }}
-                >
-                  Duplicate
-                </Menu.Item>
-                <Menu.Item
-                  className="menu-item"
-                  onClick={() => download(presetFile([preset]), fileName(preset.name, 'json'))}
-                >
-                  Save as file
-                </Menu.Item>
-                <Menu.Item
-                  className="menu-item"
-                  onClick={() =>
-                    void change(erase('presets', preset.id)).then((isDone) => {
-                      if (!isDone) return;
-                      studio.notify('info', `Deleted the preset ${preset.name}.`, {
-                        label: 'Bring back',
-                        run: () => void change(store(preset)),
-                      });
-                    })
-                  }
-                >
-                  Delete
-                </Menu.Item>
-              </Menu.Popup>
-            </Menu.Positioner>
-          </Menu.Portal>
-        </Menu.Root>
-      ) : (
+      <LookButton {...{ preset, base, use }}>
+        {name === null && (
+          <Menu.Root>
+            <Menu.Trigger className="icon-button" aria-label={`More for ${preset.name}`}>
+              <Icon name="DotsThree" size={18} />
+            </Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner className="positioner" align="end">
+                <Menu.Popup className="menu">
+                  <Menu.Item className="menu-item" onClick={() => setName(preset.name)}>
+                    Rename
+                  </Menu.Item>
+                  <Menu.Item
+                    className="menu-item"
+                    onClick={() => {
+                      const copy = `${preset.name.slice(0, 95)} copy`;
+                      void storePresets([{ name: copy, parts: preset.parts }]);
+                    }}
+                  >
+                    Duplicate
+                  </Menu.Item>
+                  <Menu.Item
+                    className="menu-item"
+                    onClick={() => download(presetFile([preset]), fileName(preset.name, 'json'))}
+                  >
+                    Save as file
+                  </Menu.Item>
+                  <Menu.Item
+                    className="menu-item"
+                    onClick={() =>
+                      void change(erase('presets', preset.id)).then((isDone) => {
+                        if (!isDone) return;
+                        studio.notify('info', `Deleted the preset ${preset.name}.`, {
+                          label: 'Bring back',
+                          run: () => void change(store(preset)),
+                        });
+                      })
+                    }
+                  >
+                    Delete
+                  </Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        )}
+      </LookButton>
+      {name !== null && (
         <form
           className="rename"
           onKeyDown={(event) => {
@@ -407,6 +452,7 @@ export function LooksPanel() {
     const text = `${preset.name} ${preset.note ?? ''} ${family}`.toLowerCase();
     return words.every((word) => text.includes(word));
   };
+  const uses = useUses(useMemo(() => [...own, ...LOOKS], [own]));
   const looks = LOOKS.filter((look) => fits(look, look.family));
   const mine = own.filter((preset) => fits(preset, 'own'));
   const isEmpty = looks.length === 0 && mine.length === 0;
@@ -443,7 +489,7 @@ export function LooksPanel() {
       {looks.length > 0 && (
         <div className="looks">
           {looks.map((preset) => (
-            <LookButton key={preset.id} {...{ preset, base }} />
+            <LookButton key={preset.id} {...{ preset, base, use: uses(preset) }} />
           ))}
         </div>
       )}
@@ -452,7 +498,7 @@ export function LooksPanel() {
         {mine.length > 0 && (
           <div className="looks">
             {mine.map((preset) => (
-              <OwnPreset key={preset.id} {...{ preset, base }} />
+              <OwnPreset key={preset.id} {...{ preset, base, use: uses(preset) }} />
             ))}
           </div>
         )}

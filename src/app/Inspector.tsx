@@ -219,7 +219,13 @@ function TextSettings({ element }: { element: TextElement }) {
         )}
         <Toggle
           label="Size to fit"
-          note={element.place ? 'As large as its box allows' : 'The layout decides'}
+          note={
+            style.size
+              ? 'It keeps the size below'
+              : element.place
+                ? 'As large as its box allows'
+                : 'The layout decides'
+          }
           value={!style.size}
           onChange={(fits) => change('Size to fit', { size: fits ? null : size })}
         />

@@ -34,8 +34,7 @@ const PART_WORDS: Record<Part, string> = {
 };
 
 function wordsFor(frame: Frame, part: Part, flags: readonly string[], hex: string) {
-  const all = [formatTime(frame.time), hex, PART_WORDS[part]];
-  return [...all, ...flags].join(', ');
+  return [formatTime(frame.time), hex, PART_WORDS[part], ...flags].join(', ');
 }
 
 /**
@@ -69,7 +68,12 @@ export function Timeline({ isDock = false }: { isDock?: boolean }) {
           <>
             <span className="chip" style={{ background: hex }} />
             <span className="number moment-words" title={words}>
-              {words}
+              {frame && (
+                <>
+                  {formatTime(frame.time)}, <span className="moment-hex">{hex}, </span>
+                  {[PART_WORDS[partOf(frame.time)], ...flags].join(', ')}
+                </>
+              )}
             </span>
             <UseToggle />
             <SceneSteps time={frame?.time ?? 0} disabled={isReading} />

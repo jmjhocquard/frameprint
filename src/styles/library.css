@@ -14,16 +14,28 @@
 }
 
 .looks {
+  --least: 7rem;
+
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* Two at least, however narrow the panel is. */
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--least), calc(50% - 0.375rem)), 1fr));
   gap: 1rem 0.75rem;
+}
+
+/* The picture, below it the name beside its star, and then the note. */
+.look-place {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-content: start;
+  align-items: start;
+  row-gap: 0.25rem;
 }
 
 .look {
   display: grid;
-  align-content: start;
-  gap: 0.25rem;
-  width: 100%;
+  grid-area: 1 / 1 / 4 / -1;
+  grid-template-rows: subgrid;
+  grid-template-columns: subgrid;
   padding: 0;
   border: 0;
   background: none;
@@ -33,29 +45,35 @@
 
 /* Upright and wide sheets get the same room, and stand on the same line. */
 .look .thumb {
-  width: auto;
-  max-height: 12rem;
+  width: min(100%, 12rem * var(--ratio));
   margin: auto 0 0;
 }
 
-.look-place {
-  position: relative;
+:is(.look .thumb, .look-note) {
+  grid-column: 1 / -1;
 }
 
 .look-star {
-  position: absolute;
-  top: 0.25rem;
-  right: 0.25rem;
+  position: relative;
+  z-index: 1;
   display: grid;
+  grid-area: 2 / 2;
   place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 1.5rem;
+  height: 1.25rem;
   padding: 0;
   border: 0;
   border-radius: var(--round);
-  background: var(--field);
+  background: none;
   color: var(--text);
   cursor: pointer;
+}
+
+/* Larger than it looks. The pointer finds it where a finger needs even more. */
+.look-star::after {
+  position: absolute;
+  inset: -0.25rem 0;
+  content: "";
 }
 
 .look-star[aria-pressed="true"] {
@@ -113,27 +131,34 @@
 }
 
 .own-look {
-  position: relative;
   display: grid;
   align-content: start;
   gap: 0.375rem;
 }
 
-.own-look > .icon-button {
-  position: absolute;
-  right: 0;
-  bottom: -0.5rem;
+/* With a menu as well, a row of their own leaves the name its whole width. */
+.own-look .look-name {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+
+.own-look .look-place {
+  align-items: center;
+}
+
+.own-look .look-star {
+  grid-area: 3 / 2;
+}
+
+.own-look .icon-button {
+  z-index: 1;
+  grid-area: 3 / 3;
 }
 
 /* Beside a button, two letters of the name would be left. */
 .rename {
   display: grid;
   gap: 0.375rem;
-}
-
-.own-look .look-name {
-  padding-right: var(--target);
-  overflow-wrap: anywhere;
 }
 
 .save-look {
@@ -157,8 +182,14 @@
 }
 
 .art-options {
+  --least: 5.25rem;
+
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Three at least. */
+  grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(var(--least), calc((100% - 1.25rem) / 3)), 1fr)
+    );
   gap: 0.625rem;
 }
 
@@ -180,7 +211,7 @@
   font-weight: 650;
 }
 
-.art-option[data-checked] .thumb {
+:is(.look[aria-current], .art-option[data-checked]) .thumb {
   outline: 3px solid var(--pencil);
   outline-offset: 2px;
 }
@@ -191,7 +222,7 @@
     outline-offset: 2px;
   }
 
-  .art-option[data-checked]:hover .thumb {
+  :is(.look[aria-current], .art-option[data-checked]):hover .thumb {
     outline: 3px solid var(--pencil);
   }
 }
@@ -290,7 +321,7 @@
 }
 
 .try-film[aria-current] img {
-  outline: 2px solid var(--text);
+  outline: 3px solid var(--pencil);
   outline-offset: 2px;
 }
 

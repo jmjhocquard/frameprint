@@ -9,6 +9,9 @@ export const LOW = '(max-height: 499px) and (min-width: 600px), (max-height: 399
 /** From here on the properties have a column of their own. Below, they are in the panels. */
 export const ROOMY = '(min-width: 1280px)';
 
+/** Large screens, on which a panel can be wider without taking room from the poster. */
+export const VAST = '(min-width: 1900px)';
+
 export function useMedia(query: string): boolean {
   return useSyncExternalStore(
     (notify) => {

@@ -17,15 +17,15 @@ A new workspace, more to make posters from, and three films to try. Projects of 
 ### Films
 
 - _Sintel_, _Big Buck Bunny_ and _Tears of Steel_ of the Blender Foundation can be opened without a video.
-- While a film is read, its frames fill a contact sheet.
+- While a film is read, its frames fill a contact sheet. The poster can be exported once all of them are there.
 - New posters leave out dark frames, even tones, repeats and end credits. Each rule can be turned off.
-- A frame set to Always shows on the poster, and moves no other picture. The film strip says whether a frame is in the poster, gives only its colors, or is not in it.
+- A frame that you ask for yourself shows on the poster, and moves no other picture. The film strip says whether a frame is in the poster, gives only its colors, or is not in it.
 
 ### Artworks and looks
 
 - Six new artworks: Dissolve, Shot list, Film strip, Coil, Slant and Running time. Others were redrawn where two of them said the same.
 - Artworks with one picture choose a better one, and offer six to pick from.
-- Six new looks, 22 in all. Looks can be searched, sorted by kind and starred. Resting on one shows it on the poster, and Before compares.
+- Six new looks, 22 in all. Looks can be searched, sorted by kind and starred. Resting on one shows it on the poster, and Before compares. The one in use is marked, also after it was changed.
 - The layouts Centered, Halves, Column and Label were reworked. Posters of 2.0.0 keep the older ones.
 
 ### Color, type and layers

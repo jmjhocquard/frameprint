@@ -160,6 +160,28 @@ test.describe('the library of looks', () => {
     await expect(compare).toBeEnabled();
   });
 
+  test('marks the look that the poster has, and says once it was changed', async ({ page }) => {
+    await open(page);
+    await panel(page, 'Looks');
+    const current = page.locator('.look[aria-current]');
+    await look(page, 'Midnight Screening').click();
+    await expect(current).toHaveCount(1);
+    await expect(current).toHaveAccessibleName(/^Midnight Screening Every/);
+    // What a look leaves alone does not count as a change.
+    await chooseFormat(page, 'Square');
+    await panel(page, 'Looks');
+    await expect(current).toHaveAccessibleName(/^Midnight Screening Every/);
+    await chooseArtwork(page, 'Single frame');
+    await panel(page, 'Looks');
+    await expect(current).toHaveCount(1);
+    await expect(current).toHaveAccessibleName(/^Midnight Screening changed/);
+    await page.getByRole('button', { name: 'Undo artwork' }).click();
+    await expect(current).toHaveAccessibleName(/^Midnight Screening Every/);
+    await look(page, 'Growth Rings').click();
+    await expect(current).toHaveCount(1);
+    await expect(current).toHaveAccessibleName(/^Growth Rings/);
+  });
+
   test('takes over only the parts of a look that were asked for', async ({ page, problems }) => {
     allow(problems, FOLLOWS_SCROLL);
     await open(page);

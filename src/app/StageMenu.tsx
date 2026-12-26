@@ -6,8 +6,16 @@ import { docOf, selectedElements } from '../state/studio.ts';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { studio, useStudio } from './context.ts';
 import { selectionName } from './names.ts';
-import { add, duplicateSelected, keysOf, MOD, removeSelected, selectAll } from './shortcuts.ts';
-import { askZoom, dialog, editField, editOwnText } from './ui.ts';
+import {
+  add,
+  duplicateSelected,
+  keysOf,
+  MOD,
+  openExport,
+  removeSelected,
+  selectAll,
+} from './shortcuts.ts';
+import { askZoom, editField, editOwnText } from './ui.ts';
 
 /** Puts the cursor where the words of a text are written. */
 export function editWords({ source }: TextElement) {
@@ -112,12 +120,7 @@ export function StageMenu({ children }: { children: ReactNode }) {
               keys="0"
               onClick={() => askZoom('fit')}
             />
-            <Item
-              icon="Export"
-              label="Export…"
-              keys={keysOf(MOD, 'E')}
-              onClick={() => dialog.set('export')}
-            />
+            <Item icon="Export" label="Export…" keys={keysOf(MOD, 'E')} onClick={openExport} />
           </ContextMenu.Popup>
         </ContextMenu.Positioner>
       </ContextMenu.Portal>

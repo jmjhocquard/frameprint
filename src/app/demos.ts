@@ -2,7 +2,7 @@ import { type FilmFacts, isDemo } from '../state/film.ts';
 import { readProject } from '../state/projects.ts';
 import { keeper, studio } from './context.ts';
 import { leaveFor } from './leave.ts';
-import { atom, dialog } from './ui.ts';
+import { atom, dialog, focusFilm } from './ui.ts';
 
 /**
  * A film that anybody may use, as a project that was made with the app. The file holds frames and
@@ -89,6 +89,8 @@ export async function tryFilm({ id, title }: OpenFilm): Promise<void> {
       return leaveFor(async (isForced) => {
         await keeper.take(project, isForced, 'new');
         studio.announce(`${title} is open`);
+        // On a small screen the list has moved below the film, and lost the focus on its way.
+        setTimeout(() => document.activeElement === document.body && focusFilm());
       });
     };
     const isFree = dialog.get() === null || dialog.get() === 'projects';

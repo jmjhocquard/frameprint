@@ -133,6 +133,21 @@ export function applyParts(
   return next;
 }
 
+/** Whether two values say the same. What is `undefined` counts as not there, and order as nothing. */
+function isSame(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const [one, other] = [a, b] as Record<string, unknown>[];
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((key) =>
+    isSame(one?.[key], other?.[key]),
+  );
+}
+
+/** Whether a design is as this preset makes it: taking it over once more would change nothing. */
+export const isInUse = (doc: PosterDoc, preset: PresetParts): boolean =>
+  isSame(applyParts(doc, preset), doc);
+
 /* Files */
 
 export const PRESET_TYPE = 'frameprint-presets';
@@ -377,7 +392,7 @@ export const LOOKS: readonly Look[] = [
   look({
     ...{ id: 'swiss', name: 'Grid System', family: 'Pictures', pairing: 'house' },
     note: 'Pictures and colors on a strict grid',
-    ...{ art: ['modules', { columns: 4, empty: 0.2, layout: 7 }], paper: '#ffffff' },
+    ...{ art: ['modules', { columns: 4, empty: 0, layout: 7 }], paper: '#ffffff' },
     layout: ['side'],
   }),
   look({

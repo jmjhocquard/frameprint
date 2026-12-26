@@ -14,7 +14,7 @@ import { COMPACT, LOW, ROOMY, useMedia } from '../ui/useMedia.ts';
 import { keeper, studio, useDoc, usePoster, useStudio } from './context.ts';
 import { chooseFile, importFilm, openFile, PROJECT_TYPES } from './files.ts';
 import { leaveFor } from './leave.ts';
-import { keysOf, MOD, saveNow } from './shortcuts.ts';
+import { keysOf, MOD, NOT_YET, openExport, saveNow } from './shortcuts.ts';
 import { dialog, isColumnOpen, room, useAtom } from './ui.ts';
 import { PreviewButton, ViewBar } from './ViewBar.tsx';
 import { chooseRoom, resetWorkspace, showColumn } from './workspace.ts';
@@ -128,6 +128,7 @@ function useStripes(): readonly string[] {
 export function Toolbar() {
   const history = useStudio((state) => state.history);
   const isBusy = useStudio((state) => state.job?.kind === 'import');
+  const isReading = useStudio((state) => filmOf(state).expected !== null);
   const hasFilm = useStudio((state) => filmOf(state).name !== null);
   const isCompact = useMedia(COMPACT);
   const isLow = useMedia(LOW);
@@ -175,7 +176,7 @@ export function Toolbar() {
               {hasFilm && (
                 <Item
                   icon="LinkBreak"
-                  label="Go back to the demo film"
+                  label="Go back to Low Light Ferry"
                   onClick={() => void studio.closeFilm()}
                 />
               )}
@@ -240,7 +241,13 @@ export function Toolbar() {
             Import film
           </Button>
         )}
-        <Button className="button primary" onClick={() => dialog.set('export')}>
+        <Button
+          className="button primary"
+          disabled={isReading}
+          focusableWhenDisabled
+          title={isReading ? NOT_YET : undefined}
+          onClick={openExport}
+        >
           Export
         </Button>
       </div>

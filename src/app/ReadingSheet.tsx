@@ -11,6 +11,7 @@ interface Shown {
   frames: readonly Frame[];
   count: number;
   aspect: number;
+  name: string | null;
 }
 
 /**
@@ -26,14 +27,14 @@ export function ReadingSheet({ width, height }: { width: number; height: number 
   useEffect(() => {
     if (isImport && film.expected !== null) {
       const aspect = film.frames[0]?.aspect ?? film.width / film.height;
-      setShown({ frames: film.frames, count: film.expected, aspect });
+      setShown({ frames: film.frames, count: film.expected, aspect, name: film.name });
       return;
     }
     const timer = setTimeout(() => setShown(null), CLEARING);
     return () => clearTimeout(timer);
   }, [isImport, film]);
   if (!shown) return null;
-  const { frames, count, aspect } = shown;
+  const { frames, count, aspect, name } = shown;
   return (
     <div className="reading-sheet" data-done={!isImport || undefined} aria-hidden="true">
       <div
@@ -52,6 +53,13 @@ export function ReadingSheet({ width, height }: { width: number; height: number 
           );
         })}
       </div>
+      {/* The bar of the job says the same out loud. */}
+      {!frames.some(({ picture }) => picture) && (
+        <p className="reading-words">
+          <strong>{name}</strong>
+          <span className="number">Reading the first of {count} frames</span>
+        </p>
+      )}
     </div>
   );
 }

@@ -26,6 +26,25 @@ test('the first visit begins with the film, and with films to try', async ({ pag
   }
 });
 
+test('films to try stand above the film strip on small screens, until one is open', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const top = async (selector: string) =>
+    (await page.locator('.panel:not([hidden])').locator(selector).boundingBox())?.y ?? Number.NaN;
+  expect(await top('.try-films')).toBeLessThan(await top('.strip'));
+  // The first of them can be seen without moving anything.
+  expect(await top('.try-films')).toBeLessThan(700);
+  const sintel = page.getByRole('button', { name: 'Sintel', exact: true });
+  await sintel.focus();
+  await page.keyboard.press('Enter');
+  await expect(projectName(page)).toContainText('Sintel');
+  await expect.poll(async () => (await top('.strip')) < (await top('.try-films'))).toBe(true);
+  // The button is another one now, and the keyboard goes on at the film.
+  await expect(page.locator('.film-input')).toBeFocused();
+});
+
 test('a film to try opens with its credit, and is kept only once it is changed', async ({
   page,
 }) => {
@@ -132,7 +151,7 @@ test('a frame that is asked for shows on the poster, and moves no other picture'
   }).toPass();
   await expect(page.getByText('Only the colors of this frame are used.')).toBeVisible();
   const wanted = await own.getAttribute('src');
-  await use.getByRole('radio', { name: 'Always' }).click();
+  await use.getByRole('radio', { name: 'Use', exact: true }).click();
   await expect(words).toHaveText(/in the poster$/);
   const next = await pictures();
   expect(next).toHaveLength(3);

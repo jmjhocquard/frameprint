@@ -1,6 +1,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { isForTrying, OPEN_FILMS, openFilmOf } from '../../src/app/demos.ts';
+import { isInUse, LOOKS } from '../../src/doc/presets.ts';
 import { DEMO_FACTS } from '../../src/state/film.ts';
 import { readProject } from '../../src/state/projects.ts';
 
@@ -23,6 +24,8 @@ describe('the films to try', () => {
     const credits = doc.elements.find(({ id }) => id === 'credits');
     expect(credits).toMatchObject({ visible: true });
     expect(openFilmOf(scan)?.id).toBe(film.id);
+    // It is made with a look of the library as it is now, which the panel then marks.
+    expect(LOOKS.filter(({ parts }) => isInUse(doc, parts))).toHaveLength(1);
     expect(scan.frames.length).toBeGreaterThanOrEqual(100);
     // The posters that come with them have enough to choose from.
     expect(scan.traits.filter(({ dark, flat }) => !dark && !flat).length).toBeGreaterThan(72);

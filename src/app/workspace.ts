@@ -24,8 +24,10 @@ export const FILM: Reach = {
   ...{ setting: 'film-height', size: filmHeight, least: 64, most: 320, usual: 94, step: 8 },
 };
 export const PANEL: Reach = {
-  ...{ setting: 'panel-width', size: panelWidth, least: 240, most: 460, usual: 296, step: 16 },
+  ...{ setting: 'panel-width', size: panelWidth, least: 240, most: 720, usual: 296, step: 16 },
 };
+/** The same edge on a large screen, where three looks stand side by side to begin with. */
+export const WIDE_PANEL: Reach = { ...PANEL, usual: 416 };
 export const COLUMN: Reach = {
   ...{ setting: 'column-width', size: columnWidth, least: 224, most: 400, usual: 272, step: 16 },
 };

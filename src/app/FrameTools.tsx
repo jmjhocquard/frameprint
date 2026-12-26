@@ -56,8 +56,8 @@ export function UseToggle() {
 type Choice = 'auto' | 'always' | 'never';
 const CHOICES: readonly Option<Choice>[] = [
   { value: 'auto', label: 'Automatic' },
-  { value: 'always', label: 'Always' },
-  { value: 'never', label: 'Never' },
+  { value: 'always', label: 'Use' },
+  { value: 'never', label: 'Leave out' },
 ];
 const BY_HAND: readonly Option<Choice>[] = [
   { value: 'always', label: 'Yes' },

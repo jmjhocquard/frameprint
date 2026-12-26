@@ -30,6 +30,11 @@
     height: 2.75rem;
   }
 
+  /* As large as a finger, though it looks no larger than before. */
+  .look-star::after {
+    inset: -0.75rem -0.625rem;
+  }
+
   .film-bar .button,
   .section-head .button {
     height: 2.75rem;
@@ -92,10 +97,6 @@
   .toolbar {
     gap: 0.25rem;
     padding: 0 0.25rem;
-  }
-
-  .wordmark {
-    display: none;
   }
 
   .project {
@@ -169,7 +170,7 @@
 
   .looks,
   .art-options {
-    grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+    --least: 6.5rem;
   }
 
   .look-note {
@@ -198,6 +199,20 @@
 @media (max-height: 499px) and (min-width: 600px), (max-height: 399px) {
   .workspace {
     grid-template-rows: 2.75rem minmax(0, 1fr) 0;
+  }
+
+  /* The controls of the scenes fill the rows together with those around them. */
+  .panel .scene-steps {
+    display: contents;
+  }
+
+  /* Beside each other in the first row. */
+  .panel .film-bar .moment-words {
+    flex-basis: 6rem;
+  }
+
+  .use-toggle {
+    min-width: 6.25rem;
   }
 
   .rail-tab {
@@ -269,6 +284,13 @@
   }
 }
 
+/* The sign says it as well, and the name of the project needs the room. */
+@media (max-width: 899px) {
+  .wordmark {
+    display: none;
+  }
+}
+
 @media (max-width: 359px) {
   /* A letter or two of it would say nothing. The menu leads to the list of projects. */
   .project {
@@ -304,6 +326,7 @@
 
   .segment[data-checked],
   .art-option[data-checked],
+  .look[aria-current],
   .pairing[data-checked],
   .rail-tab[data-active],
   .layer[data-selected] {

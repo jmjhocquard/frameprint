@@ -169,7 +169,7 @@ test('never drops the keyboard focus with the button that had it', async ({ page
   await slowSeeks(page, 20);
   await open(page);
   await importFilm(page, 'six-colors.webm', 60_000);
-  await menu(page, 'Go back to the demo film');
+  await menu(page, 'Go back to Low Light Ferry');
   await expect(projectName(page)).toContainText('Low Light Ferry');
   await idle(page);
   await expect(page.getByRole('button', { name: 'Frameprint menu' })).toBeFocused();
@@ -241,7 +241,7 @@ test('closing a video that is still opening leaves nothing to undo', async ({ pa
   const before = await outline(page, 'title');
   await importFile(page, 'six-colors.webm');
   await expectReading(page, 'six-colors.webm');
-  await menu(page, 'Go back to the demo film');
+  await menu(page, 'Go back to Low Light Ferry');
   await expect(projectName(page)).toContainText('Low Light Ferry');
   await expect(job(page)).toHaveCount(0);
   await idle(page);
@@ -394,7 +394,7 @@ test('puts a poster back that was reset or closed by mistake', async ({ page }) 
   await panel(page, 'Color');
   await page.getByRole('radio', { name: 'White' }).click();
   const film = await save(page, 'SVG');
-  await menu(page, 'Go back to the demo film');
+  await menu(page, 'Go back to Low Light Ferry');
   await idle(page);
   await expect(layer(page, 'title')).toHaveCount(1);
   await menu(page, 'Reset the design');

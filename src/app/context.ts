@@ -1,5 +1,6 @@
 import { useRef, useSyncExternalStore } from 'react';
 import type { Frame } from '../core/film.ts';
+import { isDark } from '../core/scan.ts';
 import { browserTools, FontLibrary, type FontState } from '../state/fonts.ts';
 import { createComposer, type Poster } from '../state/poster.ts';
 import { Keeper } from '../state/projects.ts';
@@ -114,6 +115,8 @@ export function markedFrame(state: StudioState): Frame | undefined {
   const { frames } = filmOf(state);
   const { marked } = state;
   if (marked === null) {
+    // Films begin with black, which says nothing about how the reading goes.
+    if (filmOf(state).expected !== null) return frames.find((f) => !isDark(f)) ?? frames[0];
     const middle = Math.floor(frames.length / 2);
     const pictures = poster.get()?.pictures;
     const shown = [...frames.keys()].filter((i) => pictures?.has((frames[i] as Frame).time));

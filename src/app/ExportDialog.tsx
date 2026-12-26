@@ -357,7 +357,7 @@ export default function ExportDialog() {
             note={
               format.bleed > 0
                 ? `${format.bleed} mm on every side, to be cut off`
-                : 'Set a bleed in the format first'
+                : 'Set a bleed in the Sheet panel first'
             }
             value={withBleed && format.bleed > 0}
             disabled={isWorking || format.bleed === 0}

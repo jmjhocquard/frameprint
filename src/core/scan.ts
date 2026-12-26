@@ -139,7 +139,7 @@ export function creditsOf(frames: readonly Frame[]): boolean[] {
 }
 
 const isFlat = ({ light }: Frame) => light.high - light.low < FLAT;
-const isDark = ({ light }: Frame) => light.high < DARK;
+export const isDark = ({ light }: Frame) => light.high < DARK;
 
 export function describe(frames: readonly Frame[]): Trait[] {
   const credits = creditsOf(frames);

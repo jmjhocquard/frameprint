@@ -30,6 +30,16 @@
   flex-wrap: wrap;
 }
 
+/* The chip beside it has the color, and the marked frame has it in words. */
+.panel .moment-hex {
+  display: none;
+}
+
+.panel .scene-steps {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+}
+
 .panel .film-bar .moment-words {
   flex: 1 1 8rem;
 }

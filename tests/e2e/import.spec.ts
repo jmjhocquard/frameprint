@@ -182,7 +182,7 @@ for (const delay of [0, 80]) {
     // Five seconds of picture. Chromium has them from 1.5 to 6.5 s but gives a length of 5 s.
     const read = (await readCells(page)).map((cell) => frameNumber(cell.rgb));
     expect(read).toEqual(Array.from({ length: 120 }, (_, i) => i));
-    await expect(page.getByRole('tabpanel', { name: 'Film' })).toContainText(', 0:05.0,');
+    await expect(page.getByRole('tabpanel', { name: 'Film' })).toContainText('0:05.0');
     // The times shown are those of the picture, as in Firefox.
     await marked(page).focus();
     await page.keyboard.press('End');
@@ -258,10 +258,14 @@ test('shows progress and restores the previous poster when canceled', async ({ p
   await importFile(page, 'six-colors.webm');
   await expectReading(page, 'six-colors.webm');
   await expect(page.getByRole('progressbar', { name: 'Importing the film' })).toBeVisible();
-  // A poster of half a film cannot be saved by accident.
-  await page.getByRole('button', { name: 'Export', exact: true }).click();
-  await expect(page.getByRole('button', { name: /^Save (PNG|SVG)$/ })).toBeDisabled();
-  await page.keyboard.press('Escape');
+  // A poster of half a film cannot be saved by accident, and the keyboard says why.
+  const button = page.getByRole('button', { name: 'Export', exact: true });
+  await expect(button).toBeDisabled();
+  await expect(button).toHaveAccessibleDescription(/still being read/);
+  await page.locator('.stage').focus();
+  await page.keyboard.press('ControlOrMeta+e');
+  await expect(page.getByText('The film is still being read.')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await cancel(page).click();
   await expect(page.getByText('Import canceled. Your previous poster is back.')).toBeVisible();
   await expect(page.locator('.stage')).toBeFocused();
