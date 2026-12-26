@@ -66,6 +66,7 @@
   stroke: var(--mark);
   stroke-width: 1.5;
   filter: drop-shadow(0 0 0.75px var(--mark-edge)) drop-shadow(0 0 0.75px var(--mark-edge));
+  transition: opacity 100ms ease;
 }
 
 .outline.quiet {
@@ -101,6 +102,14 @@
 .handles {
   position: absolute;
   pointer-events: none;
+  transition: opacity 100ms ease;
+}
+
+@starting-style {
+  .outline,
+  .handles {
+    opacity: 0;
+  }
 }
 
 .handle {
@@ -231,6 +240,52 @@
   pointer-events: none;
 }
 
+/* While a film is read */
+
+.reading-sheet {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  padding: 4%;
+  background: #101010;
+  pointer-events: none;
+  transition: opacity 320ms ease;
+}
+
+.reading-sheet[data-done] {
+  opacity: 0;
+}
+
+@starting-style {
+  .reading-sheet {
+    opacity: 0;
+  }
+}
+
+.reading-frames {
+  display: grid;
+}
+
+.reading-frames span {
+  display: block;
+  padding: 3%;
+}
+
+.reading-frames img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 240ms ease;
+}
+
+@starting-style {
+  .reading-frames img {
+    opacity: 0;
+  }
+}
+
 .demo-note {
   position: absolute;
   bottom: 0.75rem;
@@ -249,6 +304,8 @@
   bottom: 0.75rem;
   left: 50%;
   display: grid;
+  /* No wider than the place for them, whatever they say. */
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 0.375rem;
   width: max-content;
@@ -271,6 +328,16 @@
   box-shadow:
     0 0 0 1px var(--line),
     0 8px 24px var(--shade);
+  transition:
+    opacity 160ms var(--ease-out),
+    translate 160ms var(--ease-out);
+}
+
+@starting-style {
+  .message {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
 }
 
 .message[data-tone="error"] > svg {

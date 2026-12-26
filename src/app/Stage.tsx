@@ -41,6 +41,7 @@ import { COMPACT, useMedia } from '../ui/useMedia.ts';
 import { studio, useDoc, usePoster, useStudio } from './context.ts';
 import { PosterSvg } from './PosterSvg.tsx';
 import { placeElements } from './places.ts';
+import { ReadingSheet } from './ReadingSheet.tsx';
 import { editWords, StageMenu } from './StageMenu.tsx';
 import { trial } from './trial.ts';
 import {
@@ -502,6 +503,7 @@ export function Stage({ hasBar }: { hasBar: boolean }) {
                 </svg>
               )}
               {!isAlone && !tried && only && canEdit && <Handles layer={only} scale={view.scale} />}
+              <ReadingSheet width={scene.width} height={scene.height} />
             </div>
           )}
           {!poster && <p className="stage-wait">Setting up the studio…</p>}

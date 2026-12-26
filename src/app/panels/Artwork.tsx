@@ -1,7 +1,7 @@
 import { Button } from '@base-ui/react/button';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Method } from '../../core/color.ts';
 import { artElement, type PosterDoc } from '../../doc/document.ts';
 import { patch, resetParams, setIn, setParam } from '../../doc/edit.ts';
@@ -17,6 +17,7 @@ import {
   PICK,
   paramOf,
 } from '../../poster/compositions/kit.ts';
+import { Icon } from '../../ui/Icon.tsx';
 import { studio, useDoc } from '../context.ts';
 import { Choose, Picker, Range, Section, Toggle } from '../fields.tsx';
 import { PicturePicker } from '../PicturePicker.tsx';
@@ -102,6 +103,37 @@ function ParamField({ control, values }: { control: Control; values: ParamValues
   }
 }
 
+/** The way back to the settings, while the list of artworks has pushed them out of view. */
+function BackToSettings({ label }: { label: string }) {
+  const place = useRef<HTMLDivElement>(null);
+  const [isAway, setAway] = useState(false);
+  useEffect(() => {
+    const settings = place.current?.previousElementSibling;
+    if (!settings) return;
+    const observer = new IntersectionObserver(([entry]) => setAway(!entry?.isIntersecting), {
+      root: settings.parentElement,
+    });
+    observer.observe(settings);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={place} className="back-to-settings">
+      {isAway && (
+        <Button
+          className="button"
+          onClick={() => {
+            const settings = place.current?.previousElementSibling;
+            settings?.scrollIntoView({ block: 'nearest' });
+            settings?.querySelector<HTMLElement>('input, button')?.focus({ preventScroll: true });
+          }}
+        >
+          <Icon name="ArrowUp" size={14} /> Settings of {label}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export function ArtworkPanel() {
   const doc = useDoc();
   const { art, palette, paper, selection, type, fields, layout } = doc;
@@ -148,6 +180,7 @@ export function ArtworkPanel() {
           />
         )}
       </Section>
+      <BackToSettings label={chosen.label} />
       <RadioGroup
         className="art-gallery"
         aria-label="Artwork"

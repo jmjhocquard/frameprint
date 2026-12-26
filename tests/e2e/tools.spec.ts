@@ -139,3 +139,30 @@ test('shows a font on the poster before it is chosen', async ({ page, problems }
   await expect.poll(() => outline(page, 'title')).toBe(before);
   await expect(page.locator('.toolbar').getByRole('button', { name: 'Undo' })).toBeDisabled();
 });
+
+test('leads back from a long list to the settings of an artwork', async ({ page, problems }) => {
+  allow(problems, FOLLOWS_SCROLL);
+  await open(page);
+  await panel(page, 'Artwork');
+  const back = page.getByRole('button', { name: 'Settings of Palette' });
+  await expect(back).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Palette', exact: true }).click();
+  await back.click();
+  await expect(page.getByRole('heading', { name: 'Palette', exact: true })).toBeInViewport();
+  await expect(back).toHaveCount(0);
+});
+
+test('keeps the poster in view while a font is chosen @mobile', async ({ page, problems }) => {
+  allow(problems, FOLLOWS_SCROLL);
+  await open(page);
+  await panel(page, 'Type');
+  await page.getByRole('combobox', { name: 'Font', exact: true }).first().click();
+  const list = page.getByRole('listbox', { name: 'Font' });
+  await expect(list).toBeVisible();
+  if (!page.viewportSize() || (page.viewportSize()?.width ?? 0) > 599) return;
+  const [popup, poster] = await Promise.all([
+    page.locator('.font-menu').boundingBox(),
+    page.getByTestId('poster').boundingBox(),
+  ]);
+  expect(popup?.y).toBeGreaterThan((poster?.y ?? 0) + (poster?.height ?? 0) * 0.75);
+});

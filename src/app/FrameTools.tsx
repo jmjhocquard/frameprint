@@ -142,7 +142,7 @@ export function FrameSection() {
       {/* What does not apply is only disabled, or what lies below would jump from frame to frame. */}
       <fieldset className="frame-row" data-off={!isUsed || undefined}>
         <legend className="visually-hidden">Another picture in its place</legend>
-        <span>Swap for the one</span>
+        <span>Swap with a neighbor</span>
         <IconButton
           label="Swap for the frame before"
           disabled={earlier === null}

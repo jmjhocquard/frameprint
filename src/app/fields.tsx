@@ -235,7 +235,7 @@ export function Picker<T extends string>(props: ChoiceProps<T>) {
         <Select.Portal>
           <Select.Positioner className="positioner" sideOffset={4} alignItemWithTrigger={false}>
             <Select.Popup className="menu select-menu">
-              <Select.List>
+              <Select.List aria-labelledby={id}>
                 {options.map((option) => (
                   <Select.Item key={option.value} value={option.value} className="menu-item">
                     <Select.ItemText>{option.label}</Select.ItemText>

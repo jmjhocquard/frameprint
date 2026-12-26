@@ -27,7 +27,9 @@ const connect = () =>
 /** The way to a film of your own, and films to try before that. */
 function Begin() {
   const film = useFilm();
-  if (!isForTrying(film)) return null;
+  const isOwn = useStudio(fileOf) !== null;
+  // Somebody who brought the video along is not trying things any more.
+  if (isOwn || !isForTrying(film)) return null;
   return (
     <>
       <Section title="Your film">
@@ -35,7 +37,7 @@ function Begin() {
           <Icon name="FilmStrip" size={16} /> Import film
         </Button>
         <p className="secondary">
-          MP4, MOV, WebM or MKV, of any length. It is read here, in this browser, and never
+          MP4, MOV, WebM or MKV, up to six hours long. It is read here, in this browser, and never
           uploaded.
         </p>
       </Section>
@@ -103,7 +105,7 @@ function OpenFilm() {
             {known ? 'Choose the video' : 'Choose the video again'}
           </Button>
         )}
-        {!known && (
+        {(!known || file) && (
           <Button className="button" onClick={() => void importFilm()}>
             Import another
           </Button>

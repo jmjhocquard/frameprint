@@ -204,7 +204,8 @@ export function AddByTime() {
           if (text !== '' || !start) return;
           const input = event.target;
           setText(start);
-          requestAnimationFrame(() => input.select());
+          // In Safari, selecting also moves the focus, back to a field that may have been left by now.
+          requestAnimationFrame(() => document.activeElement === input && input.select());
         }}
         onBlur={({ currentTarget, relatedTarget }) => {
           // Left as it was given, it follows the marked frame again.

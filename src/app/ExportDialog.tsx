@@ -313,9 +313,9 @@ export default function ExportDialog() {
             <div>
               <dt>Size</dt>
               <dd>
-                {isRaster || format.unit === 'px'
-                  ? `${width} × ${height} px`
-                  : `${format.width} × ${format.height} ${format.unit}`}
+                {(isRaster || format.unit === 'px') && `${width} × ${height} px`}
+                {isRaster && format.unit !== 'px' && ', for a sheet of '}
+                {format.unit !== 'px' && `${format.width} × ${format.height} ${format.unit}`}
               </dd>
             </div>
           </dl>

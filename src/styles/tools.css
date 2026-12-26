@@ -129,7 +129,7 @@
 
 .section + .section,
 .inspector-head ~ .layers-head,
-.section + .art-gallery {
+.back-to-settings + .art-gallery {
   padding-top: 0.875rem;
   border-top: 1px solid var(--line);
 }

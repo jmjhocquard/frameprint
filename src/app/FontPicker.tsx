@@ -21,12 +21,14 @@ import { docOf } from '../state/studio.ts';
 import type { FontFamily } from '../type/library.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
+import { COMPACT, useMedia } from '../ui/useMedia.ts';
 import { fonts, studio, useDoc, useFonts } from './context.ts';
 import { Picker, Toggle } from './fields.tsx';
 import { chooseFile, FONT_TYPES, openFont } from './files.ts';
 import { kept } from './kept.ts';
 import { endTrial, tryDesign } from './trial.ts';
-import { atom, focusBeside, useAtom } from './ui.ts';
+import { atom, focusBeside, sheetShare, useAtom } from './ui.ts';
+import { SHEET } from './workspace.ts';
 
 const CLASSES: readonly (readonly [id: string, title: string])[] = [
   ['local', 'Your fonts'],
@@ -193,6 +195,8 @@ export function FontPicker(props: {
   const isFavorite = marked.favorites.includes(value);
   // Long titles would only show their beginning anyway.
   const sample = title.trim().replace(/\s+/g, ' ').slice(0, 40);
+  const isCompact = useMedia(COMPACT);
+  const share = useAtom(sheetShare) ?? SHEET.usual;
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const stopTrying = () => {
     clearTimeout(timer.current);
@@ -235,8 +239,18 @@ export function FontPicker(props: {
               </Select.Icon>
             </Select.Trigger>
             <Select.Portal>
-              <Select.Positioner className="positioner" sideOffset={4} collisionPadding={8}>
-                <Select.Popup className="menu font-menu">
+              <Select.Positioner
+                className="positioner"
+                sideOffset={4}
+                collisionPadding={8}
+                // On a phone it takes the place of the panel, so that the poster stays in view.
+                {...(isCompact && { anchor: () => document.querySelector('.rail'), side: 'top' })}
+              >
+                <Select.Popup
+                  className="menu font-menu"
+                  aria-labelledby={id}
+                  {...(isCompact && { style: { height: `${share}dvh`, minHeight: '14rem' } })}
+                >
                   <Select.Input
                     className="text-input"
                     aria-label="Search fonts"
@@ -245,7 +259,7 @@ export function FontPicker(props: {
                   <Select.Empty className="secondary font-empty">
                     No font fits these words and filters.
                   </Select.Empty>
-                  <Select.List className="font-list">
+                  <Select.List className="font-list" aria-labelledby={id}>
                     {groups.map((group) => (
                       <Select.Group key={group.title}>
                         <Select.GroupLabel className="menu-title">{group.title}</Select.GroupLabel>

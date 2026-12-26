@@ -242,11 +242,25 @@
   outline-offset: 2px;
 }
 
+/* It takes no room of its own, so that the list stays where it is when it comes. */
+.back-to-settings {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  height: 0;
+  margin-bottom: -1.125rem;
+}
+
+.back-to-settings .button {
+  width: 100%;
+  box-shadow: 0 2px 8px var(--shade);
+}
+
 /* Films to try */
 
 .try-films {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(4.5rem, 8rem));
+  grid-template-columns: repeat(3, minmax(0, 9rem));
   gap: 0.625rem;
 }
 
