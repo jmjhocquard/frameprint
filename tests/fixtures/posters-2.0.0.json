@@ -1,0 +1,1689 @@
+{
+  "base": {
+    "version": 2,
+    "format": {
+      "width": 500,
+      "height": 700,
+      "unit": "mm",
+      "dpi": 300,
+      "bleed": 0
+    },
+    "paper": "#f4f3ee",
+    "selection": {
+      "mode": "even",
+      "count": 72,
+      "from": null,
+      "to": null,
+      "skipDark": false,
+      "skipFlat": false,
+      "skipRepeats": false,
+      "excluded": [],
+      "included": [],
+      "replaced": [],
+      "order": null
+    },
+    "palette": {
+      "size": 8,
+      "hueWeight": 2.5,
+      "lightWeight": 0,
+      "lightness": 0,
+      "saturation": 1,
+      "contrast": 1,
+      "merge": 0.045,
+      "skipDark": false,
+      "skipLight": false,
+      "order": "light",
+      "fixed": [],
+      "arranged": [],
+      "snap": false,
+      "variant": 0
+    },
+    "art": {
+      "composition": "strata",
+      "method": "vivid",
+      "params": {}
+    },
+    "layout": {
+      "scheme": "foot",
+      "margin": 0.05,
+      "gap": 0.04,
+      "artShare": 0.8,
+      "fullBleed": true,
+      "labels": true
+    },
+    "type": {
+      "display": {
+        "weight": 700,
+        "italic": false,
+        "axes": {},
+        "tracking": -10,
+        "leading": 0.98,
+        "case": "as-typed",
+        "font": "archivo"
+      },
+      "text": {
+        "weight": 400,
+        "italic": false,
+        "axes": {
+          "wdth": 88
+        },
+        "tracking": 0,
+        "leading": 1.28,
+        "case": "as-typed",
+        "font": "archivo"
+      }
+    },
+    "fields": {
+      "title": "Low Light Ferry",
+      "originalTitle": "",
+      "subtitle": "A crossing",
+      "director": "A Director",
+      "cinematographer": "",
+      "year": "1927",
+      "runtime": "",
+      "country": "",
+      "credits": "With one, two and three",
+      "notes": ""
+    },
+    "elements": [
+      {
+        "visible": true,
+        "locked": false,
+        "place": null,
+        "rotation": 0,
+        "opacity": 1,
+        "id": "art",
+        "kind": "art"
+      },
+      {
+        "visible": true,
+        "locked": false,
+        "place": null,
+        "rotation": 0,
+        "opacity": 1,
+        "id": "title",
+        "kind": "text",
+        "source": "title",
+        "text": "",
+        "style": {}
+      },
+      {
+        "visible": true,
+        "locked": false,
+        "place": null,
+        "rotation": 0,
+        "opacity": 1,
+        "id": "originalTitle",
+        "kind": "text",
+        "source": "originalTitle",
+        "text": "",
+        "style": {}
+      },
+      {
+        "visible": true,
+        "locked": false,
+        "place": null,
+        "rotation": 0,
+        "opacity": 1,
+        "id": "subtitle",
+        "kind": "text",
+        "source": "subtitle",
+        "text": "",
+        "style": {}
+      },
+      {
+        "visible": true,
+        "locked": false,
+        "place": null,
+        "rotation": 0,
+        "opacity": 1,
+        "id": "director",
+        "kind": "text",
+        "source": "director",
+        "text": "",
+        "style": {}
+      },
+      {
+        "visible": true,
+        "locked": false,
+        "place": null,
+        "rotation": 0,
+        "opacity": 1,
+        "id": "cinematographer",
+        "kind": "text",
+        "source": "cinematographer",
+        "text": "",
+        "style": {}
+      },
+      {
+        "visible": true,
+        "locked": false,
+        "place": null,
+        "rotation": 0,
+        "opacity": 1,
+        "id": "year",
+        "kind": "text",
+        "source": "year",
+        "text": "",
+        "style": {}
+      },
+      {
+        "visible": true,
+        "locked": false,
+        "place": null,
+        "rotation": 0,
+        "opacity": 1,
+        "id": "runtime",
+        "kind": "text",
+        "source": "runtime",
+        "text": "",
+        "style": {}
+      },
+      {
+        "visible": true,
+        "locked": false,
+        "place": null,
+        "rotation": 0,
+        "opacity": 1,
+        "id": "country",
+        "kind": "text",
+        "source": "country",
+        "text": "",
+        "style": {}
+      },
+      {
+        "visible": true,
+        "locked": false,
+        "place": null,
+        "rotation": 0,
+        "opacity": 1,
+        "id": "credits",
+        "kind": "text",
+        "source": "credits",
+        "text": "",
+        "style": {}
+      },
+      {
+        "visible": true,
+        "locked": false,
+        "place": null,
+        "rotation": 0,
+        "opacity": 1,
+        "id": "notes",
+        "kind": "text",
+        "source": "notes",
+        "text": "",
+        "style": {}
+      },
+      {
+        "visible": true,
+        "locked": false,
+        "place": null,
+        "rotation": 0,
+        "opacity": 1,
+        "id": "facts",
+        "kind": "text",
+        "source": "facts",
+        "text": "",
+        "style": {}
+      }
+    ]
+  },
+  "posters": [
+    {
+      "name": "artwork barcode",
+      "change": {
+        "art": {
+          "composition": "barcode",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "7a3bb1420200ed20"
+    },
+    {
+      "name": "artwork strata",
+      "change": {
+        "art": {
+          "composition": "strata",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "9485e18300573ca3"
+    },
+    {
+      "name": "artwork horizon",
+      "change": {
+        "art": {
+          "composition": "horizon",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "f4eaa9be87120a7d"
+    },
+    {
+      "name": "artwork scenes",
+      "change": {
+        "art": {
+          "composition": "scenes",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "aeb1f81f4233cd2c"
+    },
+    {
+      "name": "artwork skyline",
+      "change": {
+        "art": {
+          "composition": "skyline",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "5587eb966ac1fa8a"
+    },
+    {
+      "name": "artwork grid",
+      "change": {
+        "art": {
+          "composition": "grid",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "fc4a10e0685a3b59"
+    },
+    {
+      "name": "artwork squares",
+      "change": {
+        "art": {
+          "composition": "squares",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "904a152c4ccbeb05"
+    },
+    {
+      "name": "artwork tiles",
+      "change": {
+        "art": {
+          "composition": "tiles",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "394afa881d7b8c04"
+    },
+    {
+      "name": "artwork weave",
+      "change": {
+        "art": {
+          "composition": "weave",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "85cd3495f51d5f4f"
+    },
+    {
+      "name": "artwork contact",
+      "change": {
+        "art": {
+          "composition": "contact",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "de21db06596ef91f"
+    },
+    {
+      "name": "artwork hero",
+      "change": {
+        "art": {
+          "composition": "hero",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "5a293b2a7d5211ce"
+    },
+    {
+      "name": "artwork triptych",
+      "change": {
+        "art": {
+          "composition": "triptych",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "9e5ae8e2799168e5"
+    },
+    {
+      "name": "artwork slivers",
+      "change": {
+        "art": {
+          "composition": "slivers",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "92b966bec360af6f"
+    },
+    {
+      "name": "artwork slit",
+      "change": {
+        "art": {
+          "composition": "slit",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "b254304bc6cb67d8"
+    },
+    {
+      "name": "artwork modules",
+      "change": {
+        "art": {
+          "composition": "modules",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "44419a0278a50881"
+    },
+    {
+      "name": "artwork interleave",
+      "change": {
+        "art": {
+          "composition": "interleave",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "5d5a2722a190893a"
+    },
+    {
+      "name": "artwork portholes",
+      "change": {
+        "art": {
+          "composition": "portholes",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "8fe53dd6f9d5a3ef"
+    },
+    {
+      "name": "artwork mosaic",
+      "change": {
+        "art": {
+          "composition": "mosaic",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "c6c4850125180e2c"
+    },
+    {
+      "name": "artwork rings",
+      "change": {
+        "art": {
+          "composition": "rings",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "5612e2a36779e3e8"
+    },
+    {
+      "name": "artwork dial",
+      "change": {
+        "art": {
+          "composition": "dial",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "613d113ed2b1a31c"
+    },
+    {
+      "name": "artwork orbits",
+      "change": {
+        "art": {
+          "composition": "orbits",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "b4f2cc951178e78d"
+    },
+    {
+      "name": "artwork ridges",
+      "change": {
+        "art": {
+          "composition": "ridges",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "a4ebf1497d96a13e"
+    },
+    {
+      "name": "artwork contours",
+      "change": {
+        "art": {
+          "composition": "contours",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "5b7615d13ab48a7d"
+    },
+    {
+      "name": "artwork planets",
+      "change": {
+        "art": {
+          "composition": "planets",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "5645733b32775722"
+    },
+    {
+      "name": "artwork arches",
+      "change": {
+        "art": {
+          "composition": "arches",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "c630da14d841cd55"
+    },
+    {
+      "name": "artwork pleats",
+      "change": {
+        "art": {
+          "composition": "pleats",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "6e02209dfe9f290e"
+    },
+    {
+      "name": "artwork dots",
+      "change": {
+        "art": {
+          "composition": "dots",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "19d187298e0210b1"
+    },
+    {
+      "name": "artwork lettering",
+      "change": {
+        "art": {
+          "composition": "lettering",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "5a85692ba8225b7e"
+    },
+    {
+      "name": "artwork field",
+      "change": {
+        "art": {
+          "composition": "field",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "21b238c24399b190"
+    },
+    {
+      "name": "artwork timecodes",
+      "change": {
+        "art": {
+          "composition": "timecodes",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "18411f59a2922c5e"
+    },
+    {
+      "name": "artwork palette",
+      "change": {
+        "art": {
+          "composition": "palette",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "fd70b30bff61028c"
+    },
+    {
+      "name": "artwork constellation",
+      "change": {
+        "art": {
+          "composition": "constellation",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "b3eebb6f97bd5ebc"
+    },
+    {
+      "name": "artwork exposure",
+      "change": {
+        "art": {
+          "composition": "exposure",
+          "method": "vivid",
+          "params": {}
+        }
+      },
+      "drawn": "9caf2e7e70f01c9c"
+    },
+    {
+      "name": "layout foot",
+      "change": {
+        "layout": {
+          "scheme": "foot",
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.8,
+          "fullBleed": true,
+          "labels": true
+        }
+      },
+      "drawn": "9485e18300573ca3"
+    },
+    {
+      "name": "layout headline",
+      "change": {
+        "layout": {
+          "scheme": "headline",
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.8,
+          "fullBleed": true,
+          "labels": true
+        }
+      },
+      "drawn": "ccbfffad8766093d"
+    },
+    {
+      "name": "layout side",
+      "change": {
+        "layout": {
+          "scheme": "side",
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.8,
+          "fullBleed": true,
+          "labels": true
+        }
+      },
+      "drawn": "292e18c12c12ccb2"
+    },
+    {
+      "name": "layout plate",
+      "change": {
+        "layout": {
+          "scheme": "plate",
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.8,
+          "fullBleed": true,
+          "labels": true
+        }
+      },
+      "drawn": "701d4ce334144052"
+    },
+    {
+      "name": "layout centered",
+      "change": {
+        "layout": {
+          "scheme": "centered",
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.8,
+          "fullBleed": true,
+          "labels": true
+        }
+      },
+      "drawn": "4bd16ba3f6a92cad"
+    },
+    {
+      "name": "layout spine",
+      "change": {
+        "layout": {
+          "scheme": "spine",
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.8,
+          "fullBleed": true,
+          "labels": true
+        }
+      },
+      "drawn": "b8e9c7e17f946517"
+    },
+    {
+      "name": "layout split",
+      "change": {
+        "layout": {
+          "scheme": "split",
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.8,
+          "fullBleed": true,
+          "labels": true
+        }
+      },
+      "drawn": "1000aad9f3b2af60"
+    },
+    {
+      "name": "layout corner",
+      "change": {
+        "layout": {
+          "scheme": "corner",
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.8,
+          "fullBleed": true,
+          "labels": true
+        }
+      },
+      "drawn": "ea098e2050d8c1c2"
+    },
+    {
+      "name": "layout bare",
+      "change": {
+        "layout": {
+          "scheme": "bare",
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.8,
+          "fullBleed": true,
+          "labels": true
+        }
+      },
+      "drawn": "f91250d4c9df67b4"
+    },
+    {
+      "name": "look sediment",
+      "change": {
+        "art": {
+          "composition": "strata",
+          "method": "vivid",
+          "params": {
+            "strata": {}
+          }
+        },
+        "palette": {
+          "size": 8,
+          "hueWeight": 2.5,
+          "lightWeight": 0,
+          "lightness": 0,
+          "saturation": 1,
+          "contrast": 1,
+          "merge": 0.045,
+          "skipDark": false,
+          "skipLight": false,
+          "order": "light",
+          "fixed": [],
+          "arranged": [],
+          "snap": false,
+          "variant": 0
+        },
+        "paper": "#f4f3ee",
+        "layout": {
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.8,
+          "fullBleed": true,
+          "labels": true,
+          "scheme": "foot"
+        },
+        "type": {
+          "display": {
+            "weight": 700,
+            "italic": false,
+            "axes": {},
+            "tracking": -10,
+            "leading": 0.98,
+            "case": "as-typed",
+            "font": "archivo"
+          },
+          "text": {
+            "weight": 400,
+            "italic": false,
+            "axes": {},
+            "tracking": 0,
+            "leading": 1.28,
+            "case": "as-typed",
+            "font": "archivo"
+          }
+        }
+      },
+      "drawn": "9485e18300573ca3"
+    },
+    {
+      "name": "look midnight-screening",
+      "change": {
+        "art": {
+          "composition": "barcode",
+          "method": "vivid",
+          "params": {
+            "barcode": {
+              "weight": "change"
+            }
+          }
+        },
+        "palette": {
+          "size": 8,
+          "hueWeight": 2.5,
+          "lightWeight": 0,
+          "lightness": 0,
+          "saturation": 1,
+          "contrast": 1,
+          "merge": 0.045,
+          "skipDark": false,
+          "skipLight": false,
+          "order": "light",
+          "fixed": [],
+          "arranged": [],
+          "snap": false,
+          "variant": 0
+        },
+        "paper": "film-dark",
+        "layout": {
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.8,
+          "fullBleed": true,
+          "labels": true,
+          "scheme": "headline"
+        },
+        "type": {
+          "display": {
+            "weight": 800,
+            "italic": false,
+            "axes": {},
+            "tracking": -10,
+            "leading": 0.98,
+            "case": "upper",
+            "font": "archivo"
+          },
+          "text": {
+            "weight": 400,
+            "italic": false,
+            "axes": {},
+            "tracking": 0,
+            "leading": 1.28,
+            "case": "as-typed",
+            "font": "archivo"
+          }
+        }
+      },
+      "drawn": "83c65d0a2572303a"
+    },
+    {
+      "name": "look cutting-room",
+      "change": {
+        "art": {
+          "composition": "contact",
+          "method": "vivid",
+          "params": {
+            "contact": {
+              "times": true
+            }
+          }
+        },
+        "palette": {
+          "size": 8,
+          "hueWeight": 2.5,
+          "lightWeight": 0,
+          "lightness": 0,
+          "saturation": 1,
+          "contrast": 1,
+          "merge": 0.045,
+          "skipDark": false,
+          "skipLight": false,
+          "order": "light",
+          "fixed": [],
+          "arranged": [],
+          "snap": false,
+          "variant": 0
+        },
+        "paper": "#1b1b1c",
+        "layout": {
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.84,
+          "fullBleed": true,
+          "labels": true,
+          "scheme": "foot"
+        },
+        "type": {
+          "display": {
+            "weight": 400,
+            "italic": false,
+            "axes": {},
+            "tracking": -20,
+            "leading": 0.98,
+            "case": "as-typed",
+            "font": "archivo"
+          },
+          "text": {
+            "weight": 400,
+            "italic": false,
+            "axes": {},
+            "tracking": 0,
+            "leading": 1.28,
+            "case": "as-typed",
+            "font": "archivo"
+          }
+        }
+      },
+      "drawn": "6653c728a0389dd8"
+    },
+    {
+      "name": "look front-row",
+      "change": {
+        "art": {
+          "composition": "hero",
+          "method": "vivid",
+          "params": {
+            "hero": {
+              "strip": 0.08
+            }
+          }
+        },
+        "palette": {
+          "size": 8,
+          "hueWeight": 2.5,
+          "lightWeight": 0,
+          "lightness": 0,
+          "saturation": 1,
+          "contrast": 1,
+          "merge": 0.045,
+          "skipDark": false,
+          "skipLight": false,
+          "order": "light",
+          "fixed": [],
+          "arranged": [],
+          "snap": false,
+          "variant": 0
+        },
+        "paper": "#f4f3ee",
+        "layout": {
+          "margin": 0.05,
+          "gap": 0.03,
+          "artShare": 0.8,
+          "fullBleed": true,
+          "labels": true,
+          "scheme": "headline"
+        },
+        "type": {
+          "display": {
+            "weight": 400,
+            "italic": false,
+            "axes": {},
+            "tracking": 10,
+            "leading": 0.98,
+            "case": "upper",
+            "font": "archivo"
+          },
+          "text": {
+            "weight": 500,
+            "italic": false,
+            "axes": {},
+            "tracking": 0,
+            "leading": 1.28,
+            "case": "as-typed",
+            "font": "archivo"
+          }
+        }
+      },
+      "drawn": "f56861f5989e2e9a"
+    },
+    {
+      "name": "look marquee",
+      "change": {
+        "art": {
+          "composition": "lettering",
+          "method": "vivid",
+          "params": {
+            "lettering": {
+              "fill": "colors"
+            }
+          }
+        },
+        "palette": {
+          "size": 8,
+          "hueWeight": 2.5,
+          "lightWeight": 0,
+          "lightness": 0,
+          "saturation": 1,
+          "contrast": 1,
+          "merge": 0.045,
+          "skipDark": false,
+          "skipLight": false,
+          "order": "light",
+          "fixed": [],
+          "arranged": [],
+          "snap": false,
+          "variant": 0
+        },
+        "paper": "film-dark",
+        "layout": {
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.9,
+          "fullBleed": true,
+          "labels": true,
+          "scheme": "foot"
+        },
+        "type": {
+          "display": {
+            "weight": 800,
+            "italic": false,
+            "axes": {},
+            "tracking": 0,
+            "leading": 0.98,
+            "case": "upper",
+            "font": "archivo"
+          },
+          "text": {
+            "weight": 400,
+            "italic": false,
+            "axes": {},
+            "tracking": 0,
+            "leading": 1.28,
+            "case": "as-typed",
+            "font": "archivo"
+          }
+        }
+      },
+      "drawn": "72ab10e3d5061537"
+    },
+    {
+      "name": "look premiere",
+      "change": {
+        "art": {
+          "composition": "field",
+          "method": "vivid",
+          "params": {
+            "field": {
+              "shape": "disc",
+              "size": 0.5
+            }
+          }
+        },
+        "palette": {
+          "size": 8,
+          "hueWeight": 2.5,
+          "lightWeight": 0,
+          "lightness": 0,
+          "saturation": 1,
+          "contrast": 1,
+          "merge": 0.045,
+          "skipDark": false,
+          "skipLight": false,
+          "order": "light",
+          "fixed": [],
+          "arranged": [],
+          "snap": false,
+          "variant": 0
+        },
+        "paper": "film-light",
+        "layout": {
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.8,
+          "fullBleed": true,
+          "labels": true,
+          "scheme": "centered"
+        },
+        "type": {
+          "display": {
+            "weight": 500,
+            "italic": false,
+            "axes": {},
+            "tracking": -20,
+            "leading": 0.98,
+            "case": "as-typed",
+            "font": "archivo"
+          },
+          "text": {
+            "weight": 400,
+            "italic": false,
+            "axes": {},
+            "tracking": 0,
+            "leading": 1.28,
+            "case": "as-typed",
+            "font": "archivo"
+          }
+        }
+      },
+      "drawn": "58f53ec954e3167c"
+    },
+    {
+      "name": "look growth",
+      "change": {
+        "art": {
+          "composition": "rings",
+          "method": "vivid",
+          "params": {
+            "rings": {
+              "core": 0.04
+            }
+          }
+        },
+        "palette": {
+          "size": 8,
+          "hueWeight": 2.5,
+          "lightWeight": 0,
+          "lightness": 0,
+          "saturation": 1,
+          "contrast": 1,
+          "merge": 0.045,
+          "skipDark": false,
+          "skipLight": false,
+          "order": "light",
+          "fixed": [],
+          "arranged": [],
+          "snap": false,
+          "variant": 0
+        },
+        "paper": "#f4f3ee",
+        "layout": {
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.74,
+          "fullBleed": true,
+          "labels": true,
+          "scheme": "centered"
+        },
+        "type": {
+          "display": {
+            "weight": 400,
+            "italic": false,
+            "axes": {},
+            "tracking": -10,
+            "leading": 0.98,
+            "case": "as-typed",
+            "font": "archivo"
+          },
+          "text": {
+            "weight": 400,
+            "italic": false,
+            "axes": {},
+            "tracking": 0,
+            "leading": 1.28,
+            "case": "as-typed",
+            "font": "archivo"
+          }
+        }
+      },
+      "drawn": "ce2bb96c236ee49d"
+    },
+    {
+      "name": "look observatory",
+      "change": {
+        "art": {
+          "composition": "planets",
+          "method": "vivid",
+          "params": {
+            "planets": {
+              "scenes": 14
+            }
+          }
+        },
+        "palette": {
+          "size": 8,
+          "hueWeight": 2.5,
+          "lightWeight": 0,
+          "lightness": 0,
+          "saturation": 1,
+          "contrast": 1,
+          "merge": 0.045,
+          "skipDark": false,
+          "skipLight": false,
+          "order": "light",
+          "fixed": [],
+          "arranged": [],
+          "snap": false,
+          "variant": 0
+        },
+        "paper": "#0f1216",
+        "layout": {
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.82,
+          "fullBleed": true,
+          "labels": true,
+          "scheme": "foot"
+        },
+        "type": {
+          "display": {
+            "weight": 400,
+            "italic": false,
+            "axes": {},
+            "tracking": 120,
+            "leading": 0.98,
+            "case": "upper",
+            "font": "archivo"
+          },
+          "text": {
+            "weight": 90,
+            "italic": false,
+            "axes": {},
+            "tracking": 0,
+            "leading": 1.28,
+            "case": "as-typed",
+            "font": "archivo"
+          }
+        }
+      },
+      "drawn": "b5b48d93766ef3af"
+    },
+    {
+      "name": "look departures",
+      "change": {
+        "art": {
+          "composition": "timecodes",
+          "method": "vivid",
+          "params": {
+            "timecodes": {
+              "scenes": 10
+            }
+          }
+        },
+        "palette": {
+          "size": 8,
+          "hueWeight": 2.5,
+          "lightWeight": 0,
+          "lightness": 0,
+          "saturation": 1,
+          "contrast": 1,
+          "merge": 0.045,
+          "skipDark": false,
+          "skipLight": false,
+          "order": "light",
+          "fixed": [],
+          "arranged": [],
+          "snap": false,
+          "variant": 0
+        },
+        "paper": "#1b1b1c",
+        "layout": {
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.8,
+          "fullBleed": true,
+          "labels": true,
+          "scheme": "side"
+        },
+        "type": {
+          "display": {
+            "weight": 400,
+            "italic": false,
+            "axes": {},
+            "tracking": 30,
+            "leading": 0.98,
+            "case": "upper",
+            "font": "archivo"
+          },
+          "text": {
+            "weight": 400,
+            "italic": false,
+            "axes": {},
+            "tracking": 0,
+            "leading": 1.28,
+            "case": "as-typed",
+            "font": "archivo"
+          }
+        }
+      },
+      "drawn": "2808b42dcc24d5dd"
+    },
+    {
+      "name": "look swiss",
+      "change": {
+        "art": {
+          "composition": "modules",
+          "method": "vivid",
+          "params": {
+            "modules": {
+              "columns": 4,
+              "empty": 0.2,
+              "layout": 7
+            }
+          }
+        },
+        "palette": {
+          "size": 8,
+          "hueWeight": 2.5,
+          "lightWeight": 0,
+          "lightness": 0,
+          "saturation": 1,
+          "contrast": 1,
+          "merge": 0.045,
+          "skipDark": false,
+          "skipLight": false,
+          "order": "light",
+          "fixed": [],
+          "arranged": [],
+          "snap": false,
+          "variant": 0
+        },
+        "paper": "#ffffff",
+        "layout": {
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.8,
+          "fullBleed": true,
+          "labels": true,
+          "scheme": "side"
+        },
+        "type": {
+          "display": {
+            "weight": 700,
+            "italic": false,
+            "axes": {},
+            "tracking": -10,
+            "leading": 0.98,
+            "case": "as-typed",
+            "font": "archivo"
+          },
+          "text": {
+            "weight": 400,
+            "italic": false,
+            "axes": {},
+            "tracking": 0,
+            "leading": 1.28,
+            "case": "as-typed",
+            "font": "archivo"
+          }
+        }
+      },
+      "drawn": "25ccd373caedf79f"
+    },
+    {
+      "name": "look weatherman",
+      "change": {
+        "art": {
+          "composition": "contours",
+          "method": "vivid",
+          "params": {
+            "contours": {
+              "style": "line",
+              "levels": 14
+            }
+          }
+        },
+        "palette": {
+          "size": 8,
+          "hueWeight": 2.5,
+          "lightWeight": 0,
+          "lightness": 0,
+          "saturation": 1,
+          "contrast": 1,
+          "merge": 0.045,
+          "skipDark": false,
+          "skipLight": false,
+          "order": "light",
+          "fixed": [],
+          "arranged": [],
+          "snap": false,
+          "variant": 0
+        },
+        "paper": "#f4f3ee",
+        "layout": {
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.8,
+          "fullBleed": true,
+          "labels": true,
+          "scheme": "corner"
+        },
+        "type": {
+          "display": {
+            "weight": 400,
+            "italic": false,
+            "axes": {},
+            "tracking": 0,
+            "leading": 0.98,
+            "case": "upper",
+            "font": "archivo"
+          },
+          "text": {
+            "weight": 300,
+            "italic": false,
+            "axes": {},
+            "tracking": 0,
+            "leading": 1.28,
+            "case": "as-typed",
+            "font": "archivo"
+          }
+        }
+      },
+      "drawn": "988108676628a52a"
+    },
+    {
+      "name": "look arcade",
+      "change": {
+        "art": {
+          "composition": "arches",
+          "method": "vivid",
+          "params": {
+            "arches": {
+              "rows": 2,
+              "scenes": 7
+            }
+          }
+        },
+        "palette": {
+          "size": 8,
+          "hueWeight": 2.5,
+          "lightWeight": 0,
+          "lightness": 0,
+          "saturation": 1,
+          "contrast": 1,
+          "merge": 0.045,
+          "skipDark": false,
+          "skipLight": false,
+          "order": "light",
+          "fixed": [],
+          "arranged": [],
+          "snap": false,
+          "variant": 0
+        },
+        "paper": "film-light",
+        "layout": {
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.8,
+          "fullBleed": true,
+          "labels": true,
+          "scheme": "foot"
+        },
+        "type": {
+          "display": {
+            "weight": 400,
+            "italic": false,
+            "axes": {},
+            "tracking": 10,
+            "leading": 0.98,
+            "case": "as-typed",
+            "font": "archivo"
+          },
+          "text": {
+            "weight": 400,
+            "italic": false,
+            "axes": {},
+            "tracking": 0,
+            "leading": 1.28,
+            "case": "as-typed",
+            "font": "archivo"
+          }
+        }
+      },
+      "drawn": "fd20abff0e1d56f7"
+    },
+    {
+      "name": "look loom",
+      "change": {
+        "art": {
+          "composition": "weave",
+          "method": "vivid",
+          "params": {
+            "weave": {
+              "threads": 28,
+              "pattern": "twill"
+            }
+          }
+        },
+        "palette": {
+          "size": 8,
+          "hueWeight": 2.5,
+          "lightWeight": 0,
+          "lightness": 0,
+          "saturation": 1,
+          "contrast": 1,
+          "merge": 0.045,
+          "skipDark": false,
+          "skipLight": false,
+          "order": "light",
+          "fixed": [],
+          "arranged": [],
+          "snap": false,
+          "variant": 0
+        },
+        "paper": "#efe9dc",
+        "layout": {
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.8,
+          "fullBleed": true,
+          "labels": true,
+          "scheme": "spine"
+        },
+        "type": {
+          "display": {
+            "weight": 400,
+            "italic": false,
+            "axes": {},
+            "tracking": 0,
+            "leading": 0.98,
+            "case": "as-typed",
+            "font": "archivo"
+          },
+          "text": {
+            "weight": 400,
+            "italic": false,
+            "axes": {},
+            "tracking": 0,
+            "leading": 1.28,
+            "case": "as-typed",
+            "font": "archivo"
+          }
+        }
+      },
+      "drawn": "201d113713c8efaf"
+    },
+    {
+      "name": "look three-acts",
+      "change": {
+        "art": {
+          "composition": "triptych",
+          "method": "vivid",
+          "params": {
+            "triptych": {
+              "count": 3,
+              "gap": 0.01
+            }
+          }
+        },
+        "palette": {
+          "size": 8,
+          "hueWeight": 2.5,
+          "lightWeight": 0,
+          "lightness": 0,
+          "saturation": 1,
+          "contrast": 1,
+          "merge": 0.045,
+          "skipDark": false,
+          "skipLight": false,
+          "order": "light",
+          "fixed": [],
+          "arranged": [],
+          "snap": false,
+          "variant": 0
+        },
+        "paper": "film-dark",
+        "layout": {
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.86,
+          "fullBleed": true,
+          "labels": true,
+          "scheme": "foot"
+        },
+        "type": {
+          "display": {
+            "weight": 600,
+            "italic": false,
+            "axes": {},
+            "tracking": 0,
+            "leading": 0.98,
+            "case": "as-typed",
+            "font": "archivo"
+          },
+          "text": {
+            "weight": 400,
+            "italic": false,
+            "axes": {},
+            "tracking": 0,
+            "leading": 1.28,
+            "case": "as-typed",
+            "font": "archivo"
+          }
+        }
+      },
+      "drawn": "3e2a68d9aaa0b249"
+    },
+    {
+      "name": "look hill-country",
+      "change": {
+        "art": {
+          "composition": "ridges",
+          "method": "vivid",
+          "params": {
+            "ridges": {
+              "lines": 44,
+              "height": 5
+            }
+          }
+        },
+        "palette": {
+          "size": 8,
+          "hueWeight": 2.5,
+          "lightWeight": 0,
+          "lightness": 0,
+          "saturation": 1,
+          "contrast": 1,
+          "merge": 0.045,
+          "skipDark": false,
+          "skipLight": false,
+          "order": "light",
+          "fixed": [],
+          "arranged": [],
+          "snap": false,
+          "variant": 0
+        },
+        "paper": "#1b1b1c",
+        "layout": {
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.8,
+          "fullBleed": true,
+          "labels": true,
+          "scheme": "foot"
+        },
+        "type": {
+          "display": {
+            "weight": 400,
+            "italic": false,
+            "axes": {},
+            "tracking": 20,
+            "leading": 0.98,
+            "case": "upper",
+            "font": "archivo"
+          },
+          "text": {
+            "weight": 400,
+            "italic": false,
+            "axes": {},
+            "tracking": 0,
+            "leading": 1.28,
+            "case": "as-typed",
+            "font": "archivo"
+          }
+        }
+      },
+      "drawn": "58da6e48a5972958"
+    },
+    {
+      "name": "look lab-report",
+      "change": {
+        "art": {
+          "composition": "palette",
+          "method": "vivid",
+          "params": {
+            "palette": {
+              "size": "share"
+            }
+          }
+        },
+        "palette": {
+          "size": 8,
+          "hueWeight": 2.5,
+          "lightWeight": 0,
+          "lightness": 0,
+          "saturation": 1,
+          "contrast": 1,
+          "merge": 0.045,
+          "skipDark": false,
+          "skipLight": false,
+          "order": "light",
+          "fixed": [],
+          "arranged": [],
+          "snap": false,
+          "variant": 0
+        },
+        "paper": "#ffffff",
+        "layout": {
+          "margin": 0.05,
+          "gap": 0.04,
+          "artShare": 0.8,
+          "fullBleed": true,
+          "labels": true,
+          "scheme": "foot"
+        },
+        "type": {
+          "display": {
+            "weight": 400,
+            "italic": false,
+            "axes": {},
+            "tracking": 0,
+            "leading": 0.98,
+            "case": "as-typed",
+            "font": "archivo"
+          },
+          "text": {
+            "weight": 400,
+            "italic": false,
+            "axes": {},
+            "tracking": 0,
+            "leading": 1.28,
+            "case": "as-typed",
+            "font": "archivo"
+          }
+        }
+      },
+      "drawn": "f5cc1de865c676ba"
+    }
+  ]
+}
