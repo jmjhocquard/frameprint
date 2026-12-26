@@ -43,7 +43,7 @@ import { chooseFile, VIDEO_TYPES } from './files.ts';
 import { kept } from './kept.ts';
 import { Modal } from './Modal.tsx';
 import { VideoLink } from './TryFilms.tsx';
-import { drawThumb } from './thumbs.ts';
+import { drawThumb, thumbSize } from './thumbs.ts';
 import { atom, useAtom, useStepFocus } from './ui.ts';
 
 const KINDS: readonly { value: FileKind; label: string }[] = [
@@ -80,20 +80,24 @@ type Work =
 const sizeText = (bytes: number) =>
   bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} kB` : `${(bytes / 1e6).toFixed(1)} MB`;
 
+const previewSide = () => 384 * Math.min(2, devicePixelRatio);
+
 /** The file as it will be, painted by the same code that writes the pictures. */
 function Preview(props: { scene: Scene; isTransparent: boolean; withBleed: boolean }) {
   const { scene, isTransparent, withBleed } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
   const hasDrawn = useRef(false);
   const { width, height, bleed } = scene;
+  // Without a size, the choices below it would move when it is drawn, away from a click. Only the
+  // first one: a canvas that is given another size loses its picture before the next is ready.
+  const [size] = useState(() => thumbSize(scene, previewSide(), withBleed ? bleed : 0));
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
     const controller = new AbortController();
     const { signal } = controller;
-    const side = 384 * Math.min(2, devicePixelRatio);
     const draw = () =>
-      void drawThumb(element, scene, side, {
+      void drawThumb(element, scene, previewSide(), {
         ...{ bleed: withBleed ? bleed : 0, isTransparent, isLarge: true, signal },
       });
     // Not while the dialog comes in, which the work would hold up.
@@ -108,7 +112,7 @@ function Preview(props: { scene: Scene; isTransparent: boolean; withBleed: boole
   return (
     <figure className="export-preview">
       <div className="export-sheet" data-transparent={isTransparent || undefined}>
-        <canvas ref={canvas} role="img" aria-label="How the file will look" />
+        <canvas ref={canvas} {...size} role="img" aria-label="How the file will look" />
         {withBleed && (
           <span
             className="export-cut"

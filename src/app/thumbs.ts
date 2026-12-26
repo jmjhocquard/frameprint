@@ -38,6 +38,13 @@ interface ThumbOptions {
   signal?: AbortSignal;
 }
 
+/** The size of a drawing whose longest side is `side` pixels. */
+export function thumbSize(scene: Scene, side: number, bleed = 0) {
+  const [across, down] = [scene.width + bleed * 2, scene.height + bleed * 2];
+  const scale = side / Math.max(across, down);
+  return { width: Math.round(across * scale), height: Math.round(down * scale) };
+}
+
 /** Paints a scene into a canvas whose longest side becomes `side` pixels. */
 export async function drawThumb(
   canvas: HTMLCanvasElement,
@@ -64,11 +71,11 @@ export async function drawThumb(
     const { width, height } = image;
     pictures.set(href, { image, left: 0, top: 0, width, height });
   });
-  const [across, down] = [scene.width + bleed * 2, scene.height + bleed * 2];
-  const wanted = side / Math.max(across, down);
-  canvas.width = Math.round(across * wanted);
-  canvas.height = Math.round(down * wanted);
-  const scale = [canvas.width / across, canvas.height / down] as const;
+  Object.assign(canvas, thumbSize(scene, side, bleed));
+  const scale = [
+    canvas.width / (scene.width + bleed * 2),
+    canvas.height / (scene.height + bleed * 2),
+  ] as const;
   const context = canvas.getContext('2d');
   if (!context) return release();
   const tile = { left: 0, top: 0, width: canvas.width, height: canvas.height };

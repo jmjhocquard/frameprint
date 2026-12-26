@@ -48,6 +48,35 @@ test('shows a film that was shot upright the right way up', async ({ page }) => 
   expect(seen.bottom[2]).toBeGreaterThan((seen.bottom[0] ?? 0) + 100);
 });
 
+test('keeps the choices for a file in their place while its preview is drawn', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await open(page);
+  // The preview is above the choices. If it changes its height, a click on one of them can miss.
+  await page.evaluate(() => {
+    const places = new Set<number>();
+    Object.assign(window, { places });
+    const look = () => {
+      const choices = document.querySelector<HTMLElement>('.export [role=radiogroup]');
+      if (choices) places.add(choices.offsetTop);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const isDrawn = () =>
+    page.getByRole('img', { name: 'How the file will look' }).evaluate((element) => {
+      const context = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+      context?.drawImage(element as HTMLCanvasElement, 0, 0, 1, 1);
+      return (context?.getImageData(0, 0, 1, 1).data[3] ?? 0) > 0;
+    });
+  await expect.poll(isDrawn).toBe(true);
+  const places = await page.evaluate(async () => {
+    await new Promise((then) => requestAnimationFrame(() => requestAnimationFrame(then)));
+    return [...(window as unknown as { places: Set<number> }).places];
+  });
+  expect(places).toHaveLength(1);
+});
+
 test('needs no further script, on a phone or when the window narrows', async ({
   page,
   baseURL,
