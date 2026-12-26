@@ -7,9 +7,11 @@ import {
   idle,
   layer,
   marked,
+  menu,
   open,
   outline,
   panel,
+  storedSetting,
   test,
   titleField,
 } from './support.ts';
@@ -347,4 +349,110 @@ test('shows the fonts in view in their own letters at once', async ({ page, prob
       }),
     )
     .toBe(true);
+});
+
+test('a finger that scrolls a panel changes nothing on the poster @mobile @chromium', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'Touch flow');
+  await open(page);
+  const client = await page.context().newCDPSession(page);
+  const swipe = async (x: number, y: number, dx: number, dy: number) => {
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', part: number) =>
+      client.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x: x + dx * part, y: y + dy * part, id: 1 }],
+      });
+    await touch('touchStart', 0);
+    for (let i = 1; i <= 8; i++) await touch('touchMove', i / 8);
+    await touch('touchEnd', 1);
+  };
+  const middleOf = async (it: Locator) => {
+    const box = await it.boundingBox();
+    if (!box) throw new Error('Nothing to touch');
+    return [box.x + box.width / 2, box.y + box.height / 2] as const;
+  };
+  const body = page.locator('.panel:not([hidden]) .panel-body');
+  const scrolled = () => body.evaluate((element) => element.scrollTop);
+
+  await panel(page, 'Artwork');
+  const control = body.locator('.slider-control').first();
+  const slider = control.getByRole('slider');
+  await control.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  const [before, value] = [await scrolled(), await slider.inputValue()];
+  const thumb = await middleOf(control.locator('.slider-thumb'));
+  const track = await control.boundingBox();
+  if (!track) throw new Error('No track');
+  // On the track, as far away from the bar as possible.
+  const isLeft = thumb[0] - track.x > track.width / 2;
+  const x = isLeft ? track.x + 12 : track.x + track.width - 12;
+  await swipe(x, thumb[1], 0, -120);
+  await expect.poll(scrolled).toBeGreaterThan(before + 60);
+  expect(await slider.inputValue()).toBe(value);
+  await control.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await swipe(...(await middleOf(control.locator('.slider-thumb'))), isLeft ? -60 : 60, 0);
+  await expect.poll(() => slider.inputValue()).not.toBe(value);
+
+  await panel(page, 'Film');
+  const film = page.locator('.film');
+  await film.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  const [top, time] = [await scrolled(), await marked(page).inputValue()];
+  const [filmX, filmY] = await middleOf(film);
+  await swipe(filmX + 90, filmY, 0, -100);
+  await expect.poll(scrolled).toBeGreaterThan(top + 40);
+  expect(await marked(page).inputValue()).toBe(time);
+  await film.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await swipe(...(await middleOf(film)), 100, 0);
+  await expect.poll(() => marked(page).inputValue()).not.toBe(time);
+});
+
+test('a message stays below the poster', async ({ page }) => {
+  await open(page);
+  for (const [width, height] of [
+    [1024, 768],
+    [1440, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.getByTestId('file-input').setInputFiles({
+      ...{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('No film') },
+    });
+    const message = page.locator('.message');
+    await expect(message).toBeVisible();
+    await expect
+      .poll(async () => {
+        const [a, b] = [
+          await message.boundingBox(),
+          await page.getByTestId('poster').boundingBox(),
+        ];
+        return !!a && !!b && a.y >= b.y + b.height - 1;
+      })
+      .toBe(true);
+    await message.getByRole('button', { name: 'Dismiss' }).click();
+    await expect(message).toHaveCount(0);
+  }
+});
+
+test('the dark room is there from the first paint', async ({ page }) => {
+  await page.addInitScript(() => {
+    // The body is only there once everything in the head has run.
+    new MutationObserver((_, observer) => {
+      if (!document.body) return;
+      Object.assign(window, { firstRoom: document.documentElement.dataset.room ?? 'light' });
+      observer.disconnect();
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await open(page);
+  const first = () =>
+    page.evaluate(() => (window as unknown as { firstRoom?: string }).firstRoom ?? 'unknown');
+  expect(await first()).toBe('light');
+  await menu(page, 'Dark room');
+  await expect(page.locator('html')).toHaveAttribute('data-room', 'dark');
+  await expect
+    .poll(() => storedSetting(page, 'room').catch(() => null), { timeout: 10_000 })
+    .toBe('dark');
+  await page.reload();
+  expect(await first()).toBe('dark');
+  await idle(page);
+  await expect(page.locator('html')).toHaveAttribute('data-room', 'dark');
 });

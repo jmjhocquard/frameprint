@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { type RefObject, useEffect, useRef, useSyncExternalStore } from 'react';
 
 /** A value outside of React that components can follow. It is about the view, never the poster. */
 export interface Atom<T> {
@@ -74,7 +74,10 @@ export const sheetShare = atom<number | null>(null);
 /** Whether the properties have a column of their own, where there is room for one. */
 export const isColumnOpen = atom(true);
 /** Prints are judged in neutral light. The dark room is for working at night. */
-export const room = atom<'light' | 'dark'>('light');
+export const room = atom<'light' | 'dark'>(
+  // What `room.js` has found for the first paint.
+  globalThis.document?.documentElement.dataset.room === 'dark' ? 'dark' : 'light',
+);
 
 /** What the poster is shown at: its scale, and whether all of it is in view. */
 export const viewState = atom<{ scale: number; isFit: boolean } | null>(null);
@@ -123,6 +126,28 @@ export function focusBeside(button: HTMLElement) {
   const next = usable[at + 1] ?? usable[at - 1];
   if (next) next.focus();
   else focusStage();
+}
+
+/**
+ * For a row that turns into a question or a field, and back: the keyboard goes on in the field or at
+ * the safe answer (`data-safe`), and later at the control that began it (`data-step`).
+ */
+export function useStepFocus(place: RefObject<HTMLElement | null>, step: string | null) {
+  const last = useRef(step);
+  useEffect(() => {
+    const before = last.current;
+    last.current = step;
+    if (before === step) return;
+    // After a menu has given the focus back to its button, which the field takes the place of.
+    const timer = setTimeout(() => {
+      const find = (what: string) => place.current?.querySelector<HTMLElement>(what);
+      const input = step === null ? null : find('input');
+      if (input instanceof HTMLInputElement) input.select();
+      // A field takes the focus with its selection, though not everywhere.
+      (input ?? find(step === null ? `[data-step="${before}"]` : '[data-safe]'))?.focus();
+    });
+    return () => clearTimeout(timer);
+  }, [place, step]);
 }
 
 /** The same for controls of the timeline, whose keyboard is the film. */

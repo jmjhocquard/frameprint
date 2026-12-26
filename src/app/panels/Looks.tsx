@@ -33,7 +33,7 @@ import { chooseFile, openFile, storePresets } from '../files.ts';
 import { kept } from '../kept.ts';
 import { Thumb } from '../Thumb.tsx';
 import { designBefore, endTrial, trial, tryDesign } from '../trial.ts';
-import { atom, focusBeside, focusStage, presetsChanged, useAtom } from '../ui.ts';
+import { atom, focusBeside, focusStage, presetsChanged, useAtom, useStepFocus } from '../ui.ts';
 
 /** Which parts of a look are taken over. The choice stays while other panels are open. */
 const chosenParts = atom<readonly Part[]>(PARTS);
@@ -109,48 +109,52 @@ function useBase(): PosterDoc {
 /** Long enough that a pointer on its way to somewhere else tries nothing. */
 const REST = 220;
 
+/** Long enough to rest on the next look, which then takes the place of the one before. */
+const LINGER = REST + 80;
+
+/** What happens next with trials. All looks share it, so that they can follow one another. */
+let next: ReturnType<typeof setTimeout> | undefined;
+/** The look that is tried, or about to be. */
+let trying: object | null = null;
+function stopTrying() {
+  clearTimeout(next);
+  trying = null;
+  endTrial();
+}
+
 /** How a look is tried on the poster, by coming to rest on it. A finger cannot rest, so it applies it. */
 function useTrying(label: string, doc: PosterDoc) {
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const isTrying = useRef(false);
   const isApplied = useRef(false);
-  const end = () => {
-    clearTimeout(timer.current);
-    isTrying.current = false;
-    endTrial();
-  };
   const begin = () => {
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      isTrying.current = true;
+    clearTimeout(next);
+    if (trial.get()?.label === label) return;
+    next = setTimeout(() => {
+      trying = isApplied;
       void tryDesign(label, doc);
     }, REST);
   };
   // A search can take the look away from under the pointer, which then never leaves it.
   useEffect(
     () => () => {
-      clearTimeout(timer.current);
-      if (isTrying.current) endTrial();
+      if (trying === isApplied) stopTrying();
     },
     [],
   );
   return {
     // A pointer that does not move has not come to the look: the look came to it, out of a menu.
     onPointerMove: (event: PointerEvent) =>
-      event.pointerType === 'mouse' &&
-      !isApplied.current &&
-      trial.get()?.label !== label &&
-      begin(),
+      event.pointerType === 'mouse' && !isApplied.current && begin(),
     onPointerLeave: () => {
       isApplied.current = false;
-      end();
+      clearTimeout(next);
+      next = setTimeout(stopTrying, LINGER);
     },
     onFocus: (event: FocusEvent) => event.currentTarget.matches(':focus-visible') && begin(),
-    onBlur: end,
+    onBlur: stopTrying,
     /** What was tried is there to stay now, and is not tried again until the pointer comes back. */
     keep: () => {
       isApplied.current = true;
-      end();
+      stopTrying();
     },
   };
 }
@@ -295,18 +299,7 @@ function OwnPreset({ preset, base, use }: { preset: Own; base: PosterDoc; use: U
   const [name, setName] = useState<string | null>(null);
   const place = useRef<HTMLDivElement>(null);
   const isRenaming = name !== null;
-  const wasRenaming = useRef(isRenaming);
-  useEffect(() => {
-    if (wasRenaming.current === isRenaming) return;
-    wasRenaming.current = isRenaming;
-    // After the menu has given the focus back to its button, which the field takes the place of.
-    const timer = setTimeout(() => {
-      const input = place.current?.querySelector('input');
-      if (input) input.select();
-      else place.current?.querySelector<HTMLElement>('.icon-button')?.focus();
-    });
-    return () => clearTimeout(timer);
-  }, [isRenaming]);
+  useStepFocus(place, isRenaming ? 'rename' : null);
   const change = async (work: Promise<unknown>) => {
     try {
       await work;
@@ -328,7 +321,11 @@ function OwnPreset({ preset, base, use }: { preset: Own; base: PosterDoc; use: U
       <LookButton {...{ preset, base, use }}>
         {name === null && (
           <Menu.Root>
-            <Menu.Trigger className="icon-button" aria-label={`More for ${preset.name}`}>
+            <Menu.Trigger
+              className="icon-button"
+              aria-label={`More for ${preset.name}`}
+              data-step="rename"
+            >
               <Icon name="DotsThree" size={18} />
             </Menu.Trigger>
             <Menu.Portal>
@@ -435,7 +432,7 @@ export function LooksPanel() {
   const kind = useAtom(chosenKind);
   const liked = useAtom(favorites.value);
   useEffect(() => void favorites.load(), []);
-  useEffect(() => endTrial, []);
+  useEffect(() => stopTrying, []);
   const count = useRef(own.length);
   useEffect(() => {
     const isFewer = own.length < count.current;
@@ -491,7 +488,7 @@ export function LooksPanel() {
         </p>
       )}
       {looks.length > 0 && (
-        <div className="looks">
+        <div className="looks" onPointerLeave={stopTrying}>
           {looks.map((preset) => (
             <LookButton key={preset.id} {...{ preset, base, use: uses(preset) }} />
           ))}
@@ -500,7 +497,7 @@ export function LooksPanel() {
       <Section title="Your presets">
         <SavePreset />
         {mine.length > 0 && (
-          <div className="looks">
+          <div className="looks" onPointerLeave={stopTrying}>
             {mine.map((preset) => (
               <OwnPreset key={preset.id} {...{ preset, base, use: uses(preset) }} />
             ))}

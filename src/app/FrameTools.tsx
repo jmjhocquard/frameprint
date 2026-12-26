@@ -134,7 +134,7 @@ export function FrameSection() {
             onClick={() => void copyText(reading)}
           >
             <span className="chip" style={{ background: reading }} />
-            {reading}
+            {reading.toUpperCase()}
           </Button>
         </figcaption>
       </figure>
@@ -147,7 +147,7 @@ export function FrameSection() {
             className="chip"
             style={{ background: hex }}
             aria-label={`Copy ${hex}`}
-            title={hex}
+            title={hex.toUpperCase()}
             onClick={() => void copyText(hex)}
           />
         ))}

@@ -38,7 +38,7 @@ import {
 import { type Box, center, type Layer, type Point, zoneAt } from '../poster/scene.ts';
 import type { Poster } from '../state/poster.ts';
 import { COMPACT, useMedia } from '../ui/useMedia.ts';
-import { studio, useDoc, usePoster, useStudio } from './context.ts';
+import { fonts, studio, useDoc, useFonts, usePoster, useStudio } from './context.ts';
 import { PosterSvg } from './PosterSvg.tsx';
 import { placeElements } from './places.ts';
 import { ReadingSheet } from './ReadingSheet.tsx';
@@ -535,7 +535,7 @@ export function Stage({ hasBar }: { hasBar: boolean }) {
         </p>
       )}
       {!isAlone && hasBar && <ViewBar hasPreview={isCompact} />}
-      {tried && <p className="trial-tag">{tried.label}</p>}
+      {tried ? <p className="trial-tag">{tried.label}</p> : <FontWait />}
       <HoverTag poster={poster} />
     </section>
   );
@@ -545,6 +545,28 @@ const describe = (poster: Poster, title: string) =>
   `Poster ${title ? `“${title}”` : 'without a title'}, made of ${poster.samples.length} ${
     poster.samples.length === 1 ? 'moment' : 'moments'
   }`;
+
+/** The old poster stays until the fonts of the new one are there, which must not look like nothing. */
+function FontWait() {
+  const doc = useDoc();
+  const { loading } = useFonts();
+  const isWaiting = usePoster() !== null && loading.size > 0 && !fonts.isReady(doc);
+  const [isLong, setLong] = useState(false);
+  useEffect(() => {
+    if (!isWaiting) return;
+    const timer = setTimeout(() => setLong(true), 400);
+    return () => {
+      clearTimeout(timer);
+      setLong(false);
+    };
+  }, [isWaiting]);
+  // Always in the page, so that its words are read out when they come.
+  return (
+    <p className="stage-status" role="status">
+      {isLong && <span className="trial-tag">Loading the fonts…</span>}
+    </p>
+  );
+}
 
 function Outline({ layer, scale, isQuiet }: { layer: Layer; scale: number; isQuiet?: boolean }) {
   const { x, y, w, h } = layer.box;

@@ -166,12 +166,12 @@ export function DemoNote() {
   );
 }
 
-export function Notices({ hasDock }: { hasDock: boolean }) {
+export function Notices({ hasFilm }: { hasFilm: boolean }) {
   return (
     <div className="notices">
       <FontBar />
       <NoticeBar />
-      {!hasDock && <JobBar />}
+      {!hasFilm && <JobBar />}
     </div>
   );
 }

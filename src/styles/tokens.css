@@ -128,7 +128,11 @@ a {
 }
 
 button,
-input {
+input,
+label,
+[role="radio"],
+[role="switch"],
+[role^="menuitem"] {
   touch-action: manipulation;
 }
 

@@ -94,6 +94,57 @@ test.describe('the library of looks', () => {
     expect(await art(page)).not.toBe(before);
   });
 
+  test('goes from one look to the next without the own poster in between', async ({ page }) => {
+    await open(page);
+    await panel(page, 'Looks');
+    const tag = page.locator('.trial-tag');
+    const places = [];
+    for (const name of ['Sediment', 'Midnight Screening']) {
+      const box = await look(page, name).boundingBox();
+      if (!box) throw new Error(`No ${name}`);
+      places.push([box.x + box.width / 2, box.y + 40] as const);
+    }
+    const [first, second] = places as [readonly [number, number], readonly [number, number]];
+    await page.mouse.move(...first);
+    await expect(tag).toHaveText('Trying Sediment');
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      Object.assign(window, { seen });
+      new MutationObserver(() =>
+        seen.push(document.querySelector('.trial-tag')?.textContent ?? 'none'),
+      ).observe(document.querySelector('.stage') as Element, {
+        ...{ subtree: true, childList: true, characterData: true },
+      });
+    });
+    await page.mouse.move(...second);
+    await expect(tag).toHaveText('Trying Midnight Screening');
+    const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+    expect(seen).not.toContain('none');
+    await projectName(page).hover();
+    await expect(tag).toHaveCount(0);
+  });
+
+  test('says so when the fonts of a look take long', async ({ page }) => {
+    await open(page);
+    await panel(page, 'Looks');
+    await expect(look(page, 'Lab Report')).toBeVisible();
+    let release = () => {};
+    const isReleased = new Promise<void>((done) => {
+      release = done;
+    });
+    await page.route(/\/fonts\//, async (route) => {
+      await isReleased;
+      await route.continue();
+    });
+    const wait = page.getByText('Loading the fonts…');
+    await expect(wait).toHaveCount(0);
+    await look(page, 'Lab Report').click();
+    await expect(wait).toBeVisible();
+    release();
+    await expect(wait).toHaveCount(0);
+    await idle(page);
+  });
+
   test('ends a trial with its look, and does not try again what was just applied', async ({
     page,
     problems,

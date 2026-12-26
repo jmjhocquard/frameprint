@@ -1,5 +1,5 @@
 import { Button } from '@base-ui/react/button';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { listProjects, type ProjectEntry, UnkeptError } from '../state/projects.ts';
 import { StorageError } from '../state/storage.ts';
 import { Icon } from '../ui/Icon.tsx';
@@ -11,7 +11,7 @@ import { leaveFor } from './leave.ts';
 import { Modal } from './Modal.tsx';
 import { newProject } from './Toolbar.tsx';
 import { TryFilms } from './TryFilms.tsx';
-import { dialog } from './ui.ts';
+import { dialog, useStepFocus } from './ui.ts';
 
 const dateText = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' });
 const nameOf = ({ name, about }: ProjectEntry) => name ?? (about.title.trim() || 'Untitled');
@@ -22,6 +22,8 @@ function Entry(props: { entry: ProjectEntry; onChange: () => Promise<void> }) {
   const [name, setName] = useState<string | null>(null);
   const [isDeleting, setDeleting] = useState(false);
   const label = nameOf(entry);
+  const place = useRef<HTMLLIElement>(null);
+  useStepFocus(place, name !== null ? 'rename' : isDeleting ? 'delete' : null);
 
   const run = async (work: () => Promise<unknown>) => {
     try {
@@ -46,7 +48,7 @@ function Entry(props: { entry: ProjectEntry; onChange: () => Promise<void> }) {
   };
 
   return (
-    <li className="project-entry">
+    <li className="project-entry" ref={place}>
       <Button className="project-open" onClick={() => (isOpen ? dialog.set(null) : void open())}>
         {entry.thumb ? <img src={entry.thumb} alt="" /> : <span className="no-thumb" />}
         <span className="project-words">
@@ -74,19 +76,32 @@ function Entry(props: { entry: ProjectEntry; onChange: () => Promise<void> }) {
       ) : isDeleting ? (
         <div className="row">
           <span>Delete for good?</span>
-          <Button className="button danger" onClick={() => void run(() => keeper.remove(entry.id))}>
+          <Button
+            className="button danger"
+            onClick={() => {
+              // The next project takes the keyboard, or whatever there is after the last one.
+              const all = [...document.querySelectorAll<HTMLElement>('.projects button')];
+              const following = all.findLast((button) => !place.current?.contains(button));
+              const next = place.current?.nextElementSibling?.querySelector('button') ?? following;
+              void run(() => keeper.remove(entry.id)).then(() => next?.focus());
+            }}
+          >
             Delete
           </Button>
-          <Button className="button" onClick={() => setDeleting(false)}>
+          <Button className="button" data-safe onClick={() => setDeleting(false)}>
             Keep
           </Button>
         </div>
       ) : (
         <div className="row">
-          <IconButton label={`Rename ${label}`} onClick={() => setName(label)}>
+          <IconButton label={`Rename ${label}`} data-step="rename" onClick={() => setName(label)}>
             <Icon name="PencilSimple" size={16} />
           </IconButton>
-          <IconButton label={`Delete ${label}`} onClick={() => setDeleting(true)}>
+          <IconButton
+            label={`Delete ${label}`}
+            data-step="delete"
+            onClick={() => setDeleting(true)}
+          >
             <Icon name="Trash" size={16} />
           </IconButton>
         </div>

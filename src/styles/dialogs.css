@@ -32,12 +32,15 @@
     scale 160ms var(--ease-out);
 }
 
-:is(.backdrop, .dialog)[data-starting-style] {
-  opacity: 0;
-}
+@starting-style {
+  .backdrop {
+    opacity: 0;
+  }
 
-.dialog[data-starting-style] {
-  scale: 0.98;
+  .dialog {
+    opacity: 0;
+    scale: 0.98;
+  }
 }
 
 .dialog.projects {

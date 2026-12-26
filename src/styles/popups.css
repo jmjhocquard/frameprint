@@ -23,7 +23,7 @@
   transform: scale(0.97);
 }
 
-.tooltip[data-instant] {
+:is(.tooltip, .menu, .popover)[data-instant] {
   transition-duration: 0ms;
 }
 
@@ -38,6 +38,13 @@
 
 kbd {
   color: var(--muted);
+}
+
+/* No keys on a phone. */
+@media (hover: none) {
+  .menu-item kbd {
+    display: none;
+  }
 }
 
 .tooltip kbd {

@@ -44,7 +44,7 @@ import { kept } from './kept.ts';
 import { Modal } from './Modal.tsx';
 import { VideoLink } from './TryFilms.tsx';
 import { drawThumb } from './thumbs.ts';
-import { atom, useAtom } from './ui.ts';
+import { atom, useAtom, useStepFocus } from './ui.ts';
 
 const KINDS: readonly { value: FileKind; label: string }[] = [
   { value: 'png', label: 'PNG' },
@@ -84,6 +84,7 @@ const sizeText = (bytes: number) =>
 function Preview(props: { scene: Scene; isTransparent: boolean; withBleed: boolean }) {
   const { scene, isTransparent, withBleed } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
+  const hasDrawn = useRef(false);
   const { width, height, bleed } = scene;
   useEffect(() => {
     const element = canvas.current;
@@ -91,10 +92,17 @@ function Preview(props: { scene: Scene; isTransparent: boolean; withBleed: boole
     const controller = new AbortController();
     const { signal } = controller;
     const side = 384 * Math.min(2, devicePixelRatio);
-    void drawThumb(element, scene, side, {
-      ...{ bleed: withBleed ? bleed : 0, isTransparent, isLarge: true, signal },
-    });
-    return () => controller.abort();
+    const draw = () =>
+      void drawThumb(element, scene, side, {
+        ...{ bleed: withBleed ? bleed : 0, isTransparent, isLarge: true, signal },
+      });
+    // Not while the dialog comes in, which the work would hold up.
+    const timer = setTimeout(draw, hasDrawn.current ? 0 : 160);
+    hasDrawn.current = true;
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [scene, bleed, isTransparent, withBleed]);
   const [across, down] = [width, height].map((side) => `${(bleed / (side + bleed * 2)) * 100}%`);
   return (
@@ -124,6 +132,8 @@ function Presets(props: { chosen: ExportSettings; onUse: (preset: ExportPreset) 
   const { format } = useDoc();
   const own = useAtom(ownPresets.value);
   const [name, setName] = useState<string | null>(null);
+  const place = useRef<HTMLElement>(null);
+  useStepFocus(place, name === null ? null : 'keep');
   useEffect(() => void ownPresets.load(), []);
   const all = [...EXPORT_PRESETS, ...own];
   const current = matching(all, chosen, format);
@@ -142,6 +152,9 @@ function Presets(props: { chosen: ExportSettings; onUse: (preset: ExportPreset) 
     return (
       <form
         className="preset-row"
+        ref={(element) => {
+          place.current = element;
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           keep();
@@ -158,7 +171,12 @@ function Presets(props: { chosen: ExportSettings; onUse: (preset: ExportPreset) 
     );
   }
   return (
-    <div className="preset-row">
+    <div
+      className="preset-row"
+      ref={(element) => {
+        place.current = element;
+      }}
+    >
       <Picker
         label="Preset"
         value={current ? String(all.indexOf(current)) : ''}
@@ -183,6 +201,7 @@ function Presets(props: { chosen: ExportSettings; onUse: (preset: ExportPreset) 
       ) : (
         <Button
           className="button quiet"
+          data-step="keep"
           disabled={current !== undefined}
           focusableWhenDisabled
           onClick={() => setName('')}

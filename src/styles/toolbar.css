@@ -20,6 +20,11 @@
   margin-left: auto;
 }
 
+/* The gray of a button is that of the bar here. */
+.toolbar .button:not(.primary) {
+  background: var(--panel);
+}
+
 .brand {
   display: flex;
   align-items: center;

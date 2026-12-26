@@ -5,13 +5,24 @@
     --target: 2.75rem;
   }
 
+  /* A finger that lands on the track wants to scroll the panel. Only the bar moves the value. */
   .slider-control {
     height: 2.75rem;
+    pointer-events: none;
+    touch-action: pan-y;
   }
 
   .slider-thumb {
     width: 0.75rem;
     height: 1.5rem;
+    pointer-events: auto;
+    touch-action: none;
+  }
+
+  .slider-thumb::after {
+    position: absolute;
+    inset: -0.625rem -1rem;
+    content: "";
   }
 
   .segment,
@@ -264,6 +275,38 @@
 
   .demo-extra {
     display: none;
+  }
+}
+
+/* With a mouse, a message is a line in the margin below the poster, and covers nothing of it. */
+@media (pointer: fine) and (min-width: 900px) and (min-height: 500px) {
+  .workspace:not([data-alone]) .notices {
+    bottom: 0;
+    left: 0;
+    justify-items: stretch;
+    gap: 1px;
+    width: 100%;
+    max-width: none;
+    transform: none;
+  }
+
+  .workspace:not([data-alone]) .message {
+    max-width: none;
+    min-height: 1.75rem;
+    padding: 0 0.25rem 0 1rem;
+    border-radius: 0;
+    background: var(--panel);
+    box-shadow: none;
+    translate: none;
+  }
+
+  .workspace:not([data-alone]) .message-text {
+    flex: 1;
+  }
+
+  .workspace:not([data-alone]) .message :is(.button, .icon-button) {
+    min-width: 1.5rem;
+    height: 1.5rem;
   }
 }
 

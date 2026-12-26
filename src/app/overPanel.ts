@@ -46,6 +46,7 @@ export function useOverPanel(trigger: () => HTMLElement | null, key: unknown = n
       align: 'center',
       sideOffset: ({ positioner }: { positioner: { width: number } }) => -positioner.width - 8,
     } as const,
-    popup: {},
+    // It comes out of the color at its left, and not out of its own far edge.
+    popup: { style: { transformOrigin: 'left center' } as CSSProperties },
   };
 }

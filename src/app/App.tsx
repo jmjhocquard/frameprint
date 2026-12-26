@@ -246,6 +246,12 @@ function Workspace() {
   // Menus and dialogs hang outside of the workspace, and stand in the same room.
   useEffect(() => {
     document.documentElement.dataset.room = light;
+    // For `room.js`, which needs it before the first paint of the next visit.
+    try {
+      localStorage.setItem('frameprint-room', light);
+    } catch {
+      // Then the page is light for a moment.
+    }
     const color = getComputedStyle(document.documentElement).getPropertyValue('--rail').trim();
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', color);
   }, [light]);
@@ -258,6 +264,9 @@ function Workspace() {
   }, [isAlone]);
 
   const hasDock = !isAlone && !isCompact && !isLow;
+  const isFilmOpen = useAtom(openPanel) === 'film';
+  /** Whether the film, which says how far it has been read, is in its panel. */
+  const hasFilmPanel = !isAlone && (isCompact || isLow) && isFilmOpen;
   const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files');
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: only for dropping files; the toolbar opens the same ones
@@ -312,7 +321,7 @@ function Workspace() {
       <main className="stage-area">
         <Stage hasBar={isCompact || isLow} />
         <DemoNote />
-        <Notices hasDock={hasDock} />
+        <Notices hasFilm={hasDock || hasFilmPanel} />
       </main>
       {!isAlone && hasColumn && (
         <aside className="column" aria-label="Properties">
@@ -331,7 +340,7 @@ function Workspace() {
             {...{ reach: FILM, label: 'Height of the film', edge: 'top' }}
             measure={(edge) => edge.parentElement?.querySelector('.strip')?.clientHeight}
           />
-          <Timeline isDock />
+          <Timeline />
         </section>
       )}
       {isDropping && (

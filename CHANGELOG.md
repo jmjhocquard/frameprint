@@ -12,6 +12,8 @@ A new workspace, more to make posters from, and three films to try. Projects of 
 - What is selected shows its properties beside the poster; otherwise the marked frame does, with its colors and its place. On phones and small windows, a tap on an element opens its properties, and Done goes back to the panel before.
 - The window for a color lies over the panel, so the poster stays in view.
 - On a phone, the panel can be dragged to any height, and lists leave the poster in view.
+- A finger that scrolls a panel no longer changes a setting or the marked frame on its way: only the bar of a slider moves it.
+- Messages stand below the poster instead of on it.
 - A new sign, new icons and a new typeface for the interface, Special Gothic.
 
 ### Films

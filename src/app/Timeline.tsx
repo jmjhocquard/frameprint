@@ -34,14 +34,14 @@ const PART_WORDS: Record<Part, string> = {
 };
 
 function wordsFor(frame: Frame, part: Part, flags: readonly string[], hex: string) {
-  return [formatTime(frame.time), hex, PART_WORDS[part], ...flags].join(', ');
+  return [formatTime(frame.time), hex.toUpperCase(), PART_WORDS[part], ...flags].join(', ');
 }
 
 /**
  * The film with one row above it: what the marked frame is, whether the poster uses it, and the way
  * to the next scene. Everything else about frames is in the panel and beside the poster.
  */
-export function Timeline({ isDock = false }: { isDock?: boolean }) {
+export function Timeline() {
   const film = useFilm();
   const doc = useDoc();
   const { seen, partOf } = useParts();
@@ -62,7 +62,7 @@ export function Timeline({ isDock = false }: { isDock?: boolean }) {
   return (
     <>
       <div className="film-bar">
-        {isDock && isImporting ? (
+        {isImporting ? (
           <JobBar />
         ) : (
           <>
@@ -70,7 +70,8 @@ export function Timeline({ isDock = false }: { isDock?: boolean }) {
             <span className="number moment-words" title={words}>
               {frame && (
                 <>
-                  {formatTime(frame.time)}, <span className="moment-hex">{hex}, </span>
+                  {formatTime(frame.time)},{' '}
+                  <span className="moment-hex">{hex?.toUpperCase()}, </span>
                   {[PART_WORDS[partOf(frame.time)], ...flags].join(', ')}
                 </>
               )}
@@ -139,6 +140,8 @@ function Strip({ zoom, seen, partOf, index, isReading, frame }: StripProps) {
   const time = frame?.time ?? 0;
   /** Not while the pointer marks it: the film would run away from under it. */
   const isMarking = useRef(false);
+  /** Where a finger came down that may be about to scroll, which the browser decides a little later. */
+  const landed = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => {
     const element = view.current;
     if (!element || zoom === 1 || isMarking.current) return;
@@ -183,23 +186,39 @@ function Strip({ zoom, seen, partOf, index, isReading, frame }: StripProps) {
         style={{ width: `${zoom * 100}%` }}
         onPointerDown={(event) => {
           if (event.button !== 0) return;
+          // A finger marks once it moves along the film, or is lifted again.
+          if (event.pointerType === 'touch') {
+            landed.current = { x: event.clientX, y: event.clientY };
+            return;
+          }
           isMarking.current = true;
           mark(event);
-          // Fingers move the film along once it is longer than the window.
-          if (event.pointerType === 'touch' && zoom > 1) return;
           event.preventDefault();
           event.currentTarget.setPointerCapture(event.pointerId);
           event.currentTarget.querySelector('input')?.focus({ preventScroll: true });
         }}
         onPointerMove={(event) => {
-          if (event.currentTarget.hasPointerCapture(event.pointerId)) mark(event);
+          if (landed.current) {
+            const { x, y } = landed.current;
+            const [along, across] = [Math.abs(event.clientX - x), Math.abs(event.clientY - y)];
+            if (along < 6 || along < across) return;
+            landed.current = null;
+            isMarking.current = true;
+          }
+          if (isMarking.current) mark(event);
           else if (event.pointerType !== 'touch') hoverTime.set(nearest(event) ?? null);
         }}
         onPointerLeave={() => hoverTime.set(null)}
-        onPointerUp={() => {
+        onPointerUp={(event) => {
+          if (landed.current) {
+            mark(event);
+            event.currentTarget.querySelector('input')?.focus({ preventScroll: true });
+          }
+          landed.current = null;
           isMarking.current = false;
         }}
         onPointerCancel={() => {
+          landed.current = null;
           isMarking.current = false;
         }}
       >

@@ -30,6 +30,15 @@
   flex-wrap: wrap;
 }
 
+.panel .film-bar .message {
+  flex: 1 1 100%;
+}
+
+/* Nothing is there yet to look at more closely. */
+.panel .film-bar:has(.message) .push {
+  display: none;
+}
+
 /* The chip beside it has the color, and the marked frame has it in words. */
 .panel .moment-hex {
   display: none;
@@ -100,7 +109,8 @@
   grid-template-rows: minmax(0, 1fr) 0.875rem 0.5rem var(--times);
   height: 100%;
   cursor: ew-resize;
-  touch-action: none;
+  /* A finger that moves up or down scrolls the panel that the film is in. */
+  touch-action: pan-y;
   user-select: none;
 }
 
@@ -109,7 +119,7 @@
 }
 
 .strip[data-zoomed] .film {
-  touch-action: pan-x;
+  touch-action: pan-x pan-y;
 }
 
 .film-pictures {

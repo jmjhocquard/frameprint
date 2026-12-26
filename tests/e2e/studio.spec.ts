@@ -622,10 +622,17 @@ test.describe('working on a poster', () => {
     await expect(other.locator('.project-name')).not.toContainText('Night Ferry');
     await menu(other, 'Projects');
     const list = other.getByRole('dialog', { name: 'Projects' });
+    // The keyboard goes along: into the field, back to the button, and to the safe answer.
     await list.getByRole('button', { name: 'Rename Night Ferry' }).click();
-    await list.getByLabel('New name').fill('The crossing');
-    await list.getByRole('button', { name: 'Rename', exact: true }).click();
+    await expect(list.getByLabel('New name')).toBeFocused();
+    await other.keyboard.type('The crossing');
+    await other.keyboard.press('Enter');
     await expect(list.getByText('The crossing')).toBeVisible();
+    await expect(list.getByRole('button', { name: 'Rename The crossing' })).toBeFocused();
+    await list.getByRole('button', { name: 'Delete The crossing' }).press('Enter');
+    await expect(list.getByRole('button', { name: 'Keep', exact: true })).toBeFocused();
+    await other.keyboard.press('Enter');
+    await expect(list.getByRole('button', { name: 'Delete The crossing' })).toBeFocused();
 
     await title.fill('Night Ferry II');
     await expect(page.locator('.project-name')).toContainText('Night Ferry II (copy)');

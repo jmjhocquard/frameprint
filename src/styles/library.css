@@ -6,7 +6,9 @@
   max-height: 100%;
   margin: auto;
   background: var(--raised);
-  transition: background-color 200ms ease;
+  transition:
+    background-color 200ms ease,
+    transform 140ms var(--ease-out);
 }
 
 .thumb[data-drawn] {
