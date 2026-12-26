@@ -267,6 +267,7 @@ export function select(
     const pairs = selection.replaced.map((pair) => indexesOf(pair));
     // Both sides of a swap belong to it, or one of them would be there twice.
     const paired = new Set(pairs.flat());
+    const broughtIn = new Set(pairs.map(([, shown]) => shown));
     const nearest = (among: readonly number[], to: number) => {
       const apart = (i: number) => Math.abs((frames[i] as Frame).time - (frames[to] as Frame).time);
       return among.reduce<number | null>(
@@ -280,8 +281,9 @@ export function select(
     );
     for (const i of all.filter((own) => excluded.has(own) && !hidden.has(own))) {
       taken.delete(i);
+      // One that was swapped can stand in as well: then the poster shows what it was swapped for.
       const next = nearest(
-        pool.filter((own) => !taken.has(own) && !excluded.has(own) && !paired.has(own)),
+        pool.filter((own) => !taken.has(own) && !excluded.has(own) && !broughtIn.has(own)),
         i,
       );
       if (next !== null) taken.add(next);

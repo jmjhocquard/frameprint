@@ -528,6 +528,7 @@ test.describe('working on a poster', () => {
     await dialog.getByLabel('Name of the preset').fill('Riso');
     await dialog.getByRole('button', { name: 'Keep', exact: true }).click();
     await expect(dialog.getByRole('combobox', { name: 'Preset' })).toHaveText(/Riso/);
+    await expect(dialog.getByRole('combobox', { name: 'Preset' })).toBeFocused();
     await choose('Design app');
     await expect(dialog.getByRole('radio', { name: 'SVG' })).toBeChecked();
 

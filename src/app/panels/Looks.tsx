@@ -114,10 +114,13 @@ const LINGER = REST + 80;
 
 /** What happens next with trials. All looks share it, so that they can follow one another. */
 let next: ReturnType<typeof setTimeout> | undefined;
-/** The look that is tried, or about to be. */
+/** The look that the pointer rests on, which is not tried yet. */
+let waiting: object | null = null;
+/** The look that is tried. */
 let trying: object | null = null;
 function stopTrying() {
   clearTimeout(next);
+  waiting = null;
   // What else is shown, such as the design from before, is none of its business.
   if (trying) endTrial();
   trying = null;
@@ -128,8 +131,12 @@ function useTrying(label: string, doc: PosterDoc) {
   const isApplied = useRef(false);
   const begin = () => {
     clearTimeout(next);
-    if (trial.get()?.label === label) return;
+    waiting = null;
+    // Another look can be on its way while this one is still shown.
+    if (trying === isApplied && trial.get()?.label === label) return;
+    waiting = isApplied;
     next = setTimeout(() => {
+      waiting = null;
       trying = isApplied;
       void tryDesign(label, doc);
     }, REST);
@@ -137,7 +144,11 @@ function useTrying(label: string, doc: PosterDoc) {
   // A search can take the look away from under the pointer, which then never leaves it.
   useEffect(
     () => () => {
-      if (trying === isApplied) stopTrying();
+      if (waiting === isApplied) stopTrying();
+      if (trying !== isApplied) return;
+      // The pointer can rest on the next look already, which goes on.
+      endTrial();
+      trying = null;
     },
     [],
   );
@@ -148,6 +159,7 @@ function useTrying(label: string, doc: PosterDoc) {
     onPointerLeave: () => {
       isApplied.current = false;
       clearTimeout(next);
+      waiting = null;
       next = setTimeout(stopTrying, LINGER);
     },
     onFocus: (event: FocusEvent) => event.currentTarget.matches(':focus-visible') && begin(),

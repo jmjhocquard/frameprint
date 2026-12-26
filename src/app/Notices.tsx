@@ -166,10 +166,14 @@ export function DemoNote() {
   );
 }
 
-/** `film` is where the film stands, which says itself how far it has been read. */
+/**
+ * `film` is where the film stands, which says itself how far it has been read. In a panel it can be
+ * scrolled away when more frames are asked for below it, so there it only does so for an import.
+ */
 export function Notices({ film }: { film: 'dock' | 'panel' | null }) {
   const isFilmOpen = useAtom(openPanel) === 'film';
-  const hasFilm = film === 'dock' || (film === 'panel' && isFilmOpen);
+  const isImport = useStudio((state) => state.job?.kind === 'import');
+  const hasFilm = film === 'dock' || (film === 'panel' && isFilmOpen && isImport);
   return (
     <div className="notices">
       <FontBar />

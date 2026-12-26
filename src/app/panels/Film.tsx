@@ -1,7 +1,7 @@
 import { Button } from '@base-ui/react/button';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { Menu } from '@base-ui/react/menu';
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import type { Frame } from '../../core/film.ts';
 import { formatTime } from '../../core/sampling.ts';
 import type { Trait } from '../../core/scan.ts';
@@ -16,7 +16,7 @@ import { AddByTime, editSelection, ModePicker, Span, useSamples } from '../FilmT
 import { NumberInput, Section, Toggle } from '../fields.tsx';
 import { chooseFile, importFilm, VIDEO_TYPES } from '../files.ts';
 import { TryFilms, VideoLink } from '../TryFilms.tsx';
-import { catchFocus, focusBeside } from '../ui.ts';
+import { catchFocus, focusBeside, focusStage } from '../ui.ts';
 
 const ACCURACY = {
   exact: 'Frames were found by the times that are written in the file.',
@@ -36,15 +36,28 @@ export function Begin({ isAbove }: { isAbove: boolean }) {
   const isOwn = useStudio(fileOf) !== null;
   const [isCompact, isLow] = [useMedia(COMPACT), useMedia(LOW)];
   const isOpening = useStudio((state) => state.job?.kind === 'import');
-  useEffect(() => {
-    // The button for it is gone from where it was pressed.
-    if (isAbove && isOpening) {
-      catchFocus(() => document.querySelector<HTMLElement>('.film-bar .job .button')?.focus());
-    }
-  }, [isAbove, isOpening]);
   if (isAbove !== ((isCompact || isLow) && isDemo(film) && !isOpening)) return null;
   // Somebody who brought the video along is not trying things any more.
   if (isOwn || !isForTrying(film)) return null;
+  return <Beginning current={openFilmOf(film)?.id} />;
+}
+
+function Beginning({ current }: { current: string | undefined }) {
+  // It goes once a film is chosen, and with it the button that was pressed. Only then the keyboard
+  // needs another place: a menu that closes meanwhile finds its own.
+  useLayoutEffect(
+    () => () => {
+      const held = document.activeElement;
+      if (!held?.closest('.panel')) return;
+      catchFocus(() => {
+        if (held.isConnected) return;
+        const cancel = document.querySelector<HTMLElement>('.film-bar .job .button');
+        if (cancel) cancel.focus();
+        else focusStage();
+      });
+    },
+    [],
+  );
   return (
     <>
       <Section title="Your film">
@@ -57,7 +70,7 @@ export function Begin({ isAbove }: { isAbove: boolean }) {
         </p>
       </Section>
       <Section title="Or try one of these">
-        <TryFilms current={openFilmOf(film)?.id} />
+        <TryFilms current={current} />
       </Section>
     </>
   );

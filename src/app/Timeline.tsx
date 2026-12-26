@@ -41,12 +41,13 @@ function wordsFor(frame: Frame, part: Part, flags: readonly string[], hex: strin
  * The film with one row above it: what the marked frame is, whether the poster uses it, and the way
  * to the next scene. Everything else about frames is in the panel and beside the poster.
  */
-export function Timeline() {
+export function Timeline({ isInPanel = false }: { isInPanel?: boolean }) {
   const film = useFilm();
   const doc = useDoc();
   const { seen, partOf } = useParts();
   const frame = useStudio(markedFrame);
-  const isImporting = useStudio((state) => state.job !== null);
+  // `Notices` shows the rest there.
+  const hasJob = useStudio(({ job }) => job !== null && (!isInPanel || job.kind === 'import'));
   const isReading = film.expected !== null;
   const index = frame ? indexAt(film.frames, frame.time) : -1;
   const trait = film.traits[index];
@@ -62,7 +63,7 @@ export function Timeline() {
   return (
     <>
       <div className="film-bar">
-        {isImporting ? (
+        {hasJob ? (
           <JobBar />
         ) : (
           <>
@@ -201,8 +202,11 @@ function Strip({ zoom, seen, partOf, index, isReading, frame }: StripProps) {
           if (landed.current) {
             const { x, y } = landed.current;
             const [along, across] = [Math.abs(event.clientX - x), Math.abs(event.clientY - y)];
-            if (along < 6 || along < across) return;
+            if (Math.max(along, across) < 6) return;
+            // Up and down it scrolls the panel, and along a film that is stretched, the film.
+            if (zoom === 1 && along < across) return;
             landed.current = null;
+            if (zoom > 1) return;
             isMarking.current = true;
           }
           if (isMarking.current) mark(event);

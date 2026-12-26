@@ -439,6 +439,28 @@ test('a finger that scrolls a panel changes nothing on the poster @mobile @chrom
   await film.evaluate((element) => element.scrollIntoView({ block: 'center' }));
   await swipe(...(await middleOf(film)), 100, 0);
   await expect.poll(() => marked(page).inputValue()).not.toBe(time);
+
+  // A film that is stretched scrolls itself, and only a tap marks.
+  const closer = page.getByRole('button', { name: 'Look at the film more closely' });
+  for (let i = 0; i < 3; i++) await closer.tap();
+  const strip = page.locator('.strip');
+  const along = () => strip.evaluate((element) => element.scrollLeft);
+  const [from, still] = [await along(), await marked(page).inputValue()];
+  await swipe(...(await middleOf(strip)), from > 100 ? 100 : -100, 0);
+  await expect.poll(async () => Math.abs((await along()) - from)).toBeGreaterThan(40);
+  expect(await marked(page).inputValue()).toBe(still);
+  const [tapX, tapY] = await middleOf(strip);
+  await page.touchscreen.tap(tapX, tapY);
+  await expect.poll(() => marked(page).inputValue()).not.toBe(still);
+});
+
+test('a button of the toolbar answers to the pointer', async ({ page }) => {
+  await open(page);
+  const button = page.locator('.toolbar').getByRole('button', { name: 'Import film' });
+  const color = () => button.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const before = await color();
+  await button.hover();
+  await expect.poll(color).not.toBe(before);
 });
 
 test('a message stays below the poster', async ({ page }) => {

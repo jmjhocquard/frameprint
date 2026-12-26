@@ -196,6 +196,54 @@ test('never drops the keyboard focus with the button that had it', async ({ page
   await expect(page.locator('.stage')).toBeFocused();
 });
 
+test('an import takes the keyboard along only from the button that began it', async ({ page }) => {
+  await slowSeeks(page, 60);
+  await open(page);
+  await importFile(page, 'six-colors.webm');
+  await expectReading(page, 'six-colors.webm');
+  await expect(page.locator('body')).toBeFocused();
+  await cancel(page).click();
+  await idle(page);
+
+  // On a phone its button gives way to the film, which has the one to cancel.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const begin = page.locator('.panel').getByRole('button', { name: 'Import film' });
+  await begin.focus();
+  const choosing = page.waitForEvent('filechooser');
+  await page.keyboard.press('Enter');
+  await (await choosing).setFiles(fixture('six-colors.webm'));
+  await expect(cancel(page)).toBeFocused();
+});
+
+for (const [width, height] of [
+  [390, 844],
+  [1024, 440],
+] as const) {
+  test(`shows one progress in view for more frames at ${width} px`, async ({ page }) => {
+    test.slow();
+    await slowSeeks(page, 100);
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await importFile(page, 'six-colors.webm');
+    await expectReading(page, 'six-colors.webm');
+    await expect(job(page)).toHaveCount(1);
+    await expect(cancel(page)).toBeInViewport({ ratio: 1 });
+    await expectImported(page, 'six-colors.webm', 60_000);
+    // The first film begins the look at the poster, so its panel can be another one by now.
+    await panel(page, 'Film');
+    await page.getByRole('button', { name: 'Read more frames around it' }).click();
+    await expect(job(page)).toHaveCount(1);
+    await expect(cancel(page)).toBeInViewport({ ratio: 1 });
+    await page
+      .locator('.panel:not([hidden]) .panel-body')
+      .evaluate((element) => element.scrollTo(0, 0));
+    await expect(job(page)).toHaveCount(1);
+    await expect(cancel(page)).toBeInViewport({ ratio: 1 });
+    await cancel(page).click();
+    await expect(page.getByText('Reading canceled.')).toBeVisible();
+  });
+}
+
 test('leaves the poster alone at the first Escape', async ({ page }) => {
   await open(page);
   await page.locator('.stage').focus();

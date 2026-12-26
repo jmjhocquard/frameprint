@@ -437,7 +437,7 @@ function Panels(props: {
           <div className="panel-body">
             <h2 className="panel-title">{label}</h2>
             {id === 'film' && <Begin isAbove />}
-            {id === 'film' && hasFilm && <Timeline />}
+            {id === 'film' && hasFilm && <Timeline isInPanel />}
             {id === 'layers' && showsSelected && <Selected />}
             <Panel />
             {id === 'film' && !hasColumn && <FrameSection />}

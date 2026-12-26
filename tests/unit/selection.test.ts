@@ -225,6 +225,23 @@ describe('select', () => {
     expect(steady({ replaced, excluded: [own, own + 1] })).not.toContain(own + 1);
   });
 
+  it('shows what a moment is swapped for that stands in for one left out', () => {
+    const steady = (over: Partial<Selection>) =>
+      select(film, { ...FIRST_SELECTION, count: 10, ...over }, true);
+    const usual = steady({});
+    for (const own of usual) {
+      const excluded = [own];
+      const without = steady({ excluded });
+      const standIn = without.find((i) => !usual.includes(i)) as number;
+      const target = [...film.frames.keys()].find(
+        (i) => i > standIn && i !== own && !without.includes(i),
+      ) as number;
+      const swapped = steady({ excluded, replaced: [[standIn, target]] });
+      const wanted = without.map((i) => (i === standIn ? target : i));
+      expect([...swapped].sort((a, b) => a - b)).toEqual(wanted.sort((a, b) => a - b));
+    }
+  });
+
   it('puts samples in a custom order, and unknown ones after them', () => {
     const chosen = { mode: 'manual', included: [10, 20, 30, 40] } as const;
     expect(pick({ ...chosen, order: [30, 10, 99] })).toEqual([30, 10, 20, 40]);

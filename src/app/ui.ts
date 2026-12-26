@@ -130,7 +130,8 @@ export function focusBeside(button: HTMLElement) {
 
 /**
  * For a row that turns into a question or a field, and back: the keyboard goes on in the field or at
- * the safe answer (`data-safe`), and later at the control that began it (`data-step`).
+ * the safe answer (`data-safe`), and later at the control that began it (`data-step`), or at the
+ * first one of the row if that is not there any more.
  */
 export function useStepFocus(place: RefObject<HTMLElement | null>, step: string | null) {
   const last = useRef(step);
@@ -144,7 +145,9 @@ export function useStepFocus(place: RefObject<HTMLElement | null>, step: string 
       const input = step === null ? null : find('input');
       if (input instanceof HTMLInputElement) input.select();
       // A field takes the focus with its selection, though not everywhere.
-      (input ?? find(step === null ? `[data-step="${before}"]` : '[data-safe]'))?.focus();
+      const goOn =
+        step === null ? (find(`[data-step="${before}"]`) ?? find('button')) : find('[data-safe]');
+      (input ?? goOn)?.focus();
     });
     return () => clearTimeout(timer);
   }, [place, step]);

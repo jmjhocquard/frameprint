@@ -124,6 +124,43 @@ test.describe('the library of looks', () => {
     await expect(tag).toHaveCount(0);
   });
 
+  test('forgets a look that is on its way when the pointer goes back or the look away', async ({
+    page,
+  }) => {
+    await open(page);
+    await panel(page, 'Looks');
+    const tag = page.locator('.trial-tag');
+    await expect(look(page, 'Lab Report')).toBeVisible();
+    let release = () => {};
+    const isReleased = new Promise<void>((done) => {
+      release = done;
+    });
+    await look(page, 'Growth Rings').hover();
+    await expect(tag).toHaveText('Trying Growth Rings');
+    await page.route(/\/fonts\//, async (route) => {
+      await isReleased;
+      await route.continue();
+    });
+    const asked = page.waitForRequest(/\/fonts\//);
+    await look(page, 'Lab Report').hover();
+    await asked;
+    await look(page, 'Growth Rings').hover();
+    // Longer than a pointer has to rest for a trial.
+    await page.waitForTimeout(400);
+    const arrived = page.waitForResponse(/\/fonts\//);
+    release();
+    await arrived;
+    await page.waitForTimeout(400);
+    await expect(tag).toHaveText('Trying Growth Rings');
+    await projectName(page).hover();
+    await expect(tag).toHaveCount(0);
+
+    await look(page, 'Midnight Screening').hover();
+    await page.getByLabel('Search looks').fill('nothing has this name');
+    await page.waitForTimeout(600);
+    await expect(tag).toHaveCount(0);
+  });
+
   test('says so when the fonts of a look take long', async ({ page }) => {
     await open(page);
     await panel(page, 'Looks');
