@@ -14,6 +14,8 @@ import { filmZoom, hoverTime, useAtom } from './ui.ts';
 const MAX_ZOOM = 16;
 /** On a phone the film runs under a mark, long enough for a finger to stop it at a frame. */
 const RUNNING_ZOOM = 4;
+/** A film that has moved in the last milliseconds is still on its way. */
+const ROLLING = 100;
 
 /** Where a moment is on the film, for CSS. */
 const at = (time: number, duration: number) => `${((time / duration) * 100).toFixed(3)}%`;
@@ -132,6 +134,8 @@ function Strip(props: StripProps) {
   const isMarking = useRef(false);
   /** Where a finger came down that may be about to scroll, which the browser decides a little later. */
   const landed = useRef<{ x: number; y: number } | null>(null);
+  /** When the film last moved. A finger that stops it does not point at a frame. */
+  const moved = useRef(Number.NEGATIVE_INFINITY);
   const length = size.width * zoom;
   /** Where the running film was put from here, which is not a move of the user. */
   const put = useRef(Number.NaN);
@@ -149,6 +153,7 @@ function Strip(props: StripProps) {
     put.current = element.scrollLeft;
   }, [time, duration, length, isRunning]);
   const follow = () => {
+    moved.current = performance.now();
     const element = view.current;
     if (!element || !isRunning || Math.abs(element.scrollLeft - put.current) < 2) return;
     put.current = Number.NaN;
@@ -198,6 +203,7 @@ function Strip(props: StripProps) {
             if (event.button !== 0) return;
             // A finger marks once it moves along the film, or is lifted again.
             if (event.pointerType === 'touch') {
+              if (performance.now() - moved.current < ROLLING) return;
               landed.current = { x: event.clientX, y: event.clientY };
               return;
             }

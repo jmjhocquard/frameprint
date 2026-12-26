@@ -337,6 +337,12 @@
   pointer-events: none;
 }
 
+/* Beside the properties and never below them, or its buttons could not be pressed. */
+.workspace:has(> .column) .notices {
+  left: calc((100% - var(--column-width)) / 2);
+  max-width: calc(100% - var(--column-width) - 1rem);
+}
+
 .message {
   pointer-events: auto;
   display: flex;

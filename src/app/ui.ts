@@ -77,6 +77,8 @@ export const columnWidth = atom<number | null>(null);
 export const sheetShare = atom<number | null>(null);
 /** Whether the properties have a column of their own, where there is room for one. */
 export const isColumnOpen = atom(true);
+/** Whether it shows now. After a click it waits a moment, because a second one may follow. */
+export const isColumnShown = atom(false);
 /** How much of the stage that column lies over, in pixels. */
 export const columnCover = atom(0);
 /**
@@ -190,7 +192,8 @@ export function foldFilmPanel() {
 /** Puts the cursor into the words of the selected free text, wherever its settings are shown. */
 export function editOwnText() {
   const find = () => document.querySelector<HTMLElement>('[data-field="own-text"]');
-  if (!find()) openPanel.set('layers');
+  if (hasColumn.get()) isColumnShown.set(true);
+  else if (!find()) openPanel.set('layers');
   requestAnimationFrame(() => find()?.focus());
 }
 

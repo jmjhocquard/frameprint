@@ -423,6 +423,10 @@
     transform: none;
   }
 
+  .workspace:has(> .column) .notices {
+    width: calc(100% - var(--column-width));
+  }
+
   .workspace:not([data-alone]) .notices .message {
     max-width: none;
     min-height: 1.75rem;

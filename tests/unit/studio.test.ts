@@ -420,6 +420,12 @@ describe('moments', () => {
     await other.addMoment(3.3);
     expect(other.getState().notice?.text).toContain('from the video');
     expect(other.reconnect(file('b.mp4', 'something longer'))).toBe(false);
+    // The app imports it in its own way, which makes room for the new film.
+    const taken: File[] = [];
+    const wrong = file('b.mp4', 'something longer');
+    other.reconnect(wrong, (one) => taken.push(one));
+    other.getState().notice?.action?.run();
+    expect(taken).toEqual([wrong]);
     expect(other.reconnect(film)).toBe(true);
     reader.extra = [frame(1, { time: 3.3 })];
     await other.addMoment(3.3);

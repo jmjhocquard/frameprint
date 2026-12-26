@@ -168,8 +168,11 @@ function useInked(): Inked | undefined {
   const { elements } = useDoc();
   const selected = useStudio((state) => state.selected);
   const only = selected.length === 1 ? elements.find(({ id }) => id === selected[0]) : undefined;
-  const found = isInked(only) ? only : elements.find(isTitle);
-  return isInked(found) && found.visible ? found : undefined;
+  const found =
+    isInked(only) && only.visible
+      ? only
+      : elements.find((element) => isTitle(element) && element.visible);
+  return isInked(found) ? found : undefined;
 }
 
 function addToPalette(hex: string) {
@@ -330,7 +333,7 @@ export function FrameCard({ place }: { place: FilmPlace }) {
   const isOpen = !canFold || (wanted ?? isHigh);
   const isStacked = isOpen && place !== 'dock';
   const more = (
-    <div className="frame-more">
+    <div key="more" className="frame-more">
       <FrameOptions hasScene={!useSceneInBar(place)} />
       {canFold && (
         <IconButton
@@ -345,6 +348,7 @@ export function FrameCard({ place }: { place: FilmPlace }) {
       )}
     </div>
   );
+  const choices = [<FrameSteps key="steps" />, <UseToggle key="use" />];
   return (
     <section className="frame-card" aria-label="Marked frame" data-folded={!isOpen || undefined}>
       {isOpen && (
@@ -352,11 +356,8 @@ export function FrameCard({ place }: { place: FilmPlace }) {
       )}
       <div className="frame-head">
         <MomentWords />
-        {/* In the order in which they are seen. */}
-        {isStacked && more}
-        <FrameSteps />
-        <UseToggle />
-        {!isStacked && more}
+        {/* In the order in which they are seen. With keys, the button that folds keeps the focus. */}
+        {isStacked ? [more, ...choices] : [...choices, more]}
       </div>
       {isOpen && frame && <FrameColors frame={frame} />}
     </section>

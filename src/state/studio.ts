@@ -516,15 +516,15 @@ export class Studio {
 
   /**
    * Gives a film its file back, after a project was opened without it. Another video is not taken,
-   * because its moments would not fit.
+   * because its moments would not fit. It is offered to `importNew` instead.
    */
-  reconnect = (file: File): boolean => {
+  reconnect = (file: File, importNew: (file: File) => unknown = this.importFile): boolean => {
     const film = filmOf(this.state);
     if (file.size !== film.size) {
       this.notify(
         'error',
         `That isn't the file this project was made from: ${film.name}. Import it as a new film instead.`,
-        { label: 'Import as new film', run: () => void this.importFile(file) },
+        { label: 'Import as new film', run: () => void importNew(file) },
       );
       return false;
     }

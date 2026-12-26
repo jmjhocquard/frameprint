@@ -48,6 +48,7 @@ import {
   focusStage,
   foldFilmPanel,
   isColumnOpen,
+  isColumnShown,
   isPreview,
   isStarting,
   leaveSelected,
@@ -357,7 +358,7 @@ function Workspace() {
       </main>
       {!isAlone && hasColumn && <Properties />}
       {hasFilm && (
-        <section className="timeline" aria-label="Film" data-place={place}>
+        <section className="timeline" aria-label="Film">
           {place === 'dock' && (
             <Splitter
               {...{ reach: FILM, label: 'Height of the film', edge: 'top' }}
@@ -376,14 +377,14 @@ function Workspace() {
 function Properties() {
   const isSelecting = useStudio((state) => state.selected.length > 0);
   const width = useAtom(columnWidth) ?? COLUMN.usual;
-  const [isShown, setShown] = useState(false);
+  const isShown = useAtom(isColumnShown);
   useEffect(() => {
     if (!isSelecting) return;
     // The second click of two must not find the poster in another place.
-    const timer = setTimeout(() => setShown(true), DOUBLE);
+    const timer = setTimeout(() => isColumnShown.set(true), DOUBLE);
     return () => {
       clearTimeout(timer);
-      setShown(false);
+      isColumnShown.set(false);
     };
   }, [isSelecting]);
   useEffect(() => {

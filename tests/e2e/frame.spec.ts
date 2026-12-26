@@ -125,6 +125,53 @@ test('says so when a color joins a palette that the artwork does not show', asyn
   await expect(page.getByRole('switch', { name: /^Only colors of the palette/ })).toBeChecked();
 });
 
+test('a message can be answered while something is selected', async ({ page }) => {
+  await open(page);
+  await chooseArtwork(page, 'Barcode');
+  const box = await layer(page, 'facts').boundingBox();
+  if (!box) throw new Error('No facts');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByRole('complementary', { name: 'Properties' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add to the palette' }).click();
+  // A click fails if the column of the properties lies over the button.
+  const message = page.locator('.message').filter({ hasText: 'Added to the palette.' });
+  await message.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(message).toHaveCount(0);
+});
+
+test('a double click on a text of its own leads to its words', async ({ page }) => {
+  await open(page);
+  await panel(page, 'Layers');
+  await page.locator('.panel').getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Text', exact: true }).click();
+  const words = page.locator('[data-field="own-text"]');
+  await expect(words).toHaveValue('New text');
+  await panel(page, 'Artwork');
+  await page.locator('.stage').focus();
+  await page.keyboard.press('Escape');
+  await expect(words).toHaveCount(0);
+  const box = await page.locator('.poster [data-layer]').last().boundingBox();
+  if (!box) throw new Error('No text');
+  await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(words).toBeFocused();
+  // They are in the column, so the open panel stays.
+  await expect(page.getByRole('tab', { name: 'Artwork', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+});
+
+test('a text that is hidden leaves the color to the title', async ({ page }) => {
+  await open(page);
+  const box = await layer(page, 'facts').boundingBox();
+  if (!box) throw new Error('No facts');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByRole('button', { name: 'Color Film facts' })).toBeEnabled();
+  await panel(page, 'Layers');
+  await page.getByRole('button', { name: 'Hide Film facts' }).click();
+  await expect(page.getByRole('button', { name: 'Color the title' })).toBeEnabled();
+});
+
 test('a selected text takes the color instead of the title', async ({ page }) => {
   await open(page);
   const box = await layer(page, 'facts').boundingBox();
@@ -193,6 +240,14 @@ test('folds the picture and its colors away on a phone, and keeps it so', async 
   await closePanel(page);
   const height = async () => (await page.getByTestId('poster').boundingBox())?.height ?? 0;
   const usual = await height();
+  // Whoever works with the keyboard stays on the button, both ways.
+  const fold = page.locator('.frame-fold');
+  await fold.press('Enter');
+  await expect(fold).toHaveAccessibleName('Show the picture and its colors');
+  await expect(fold).toBeFocused();
+  await fold.press('Enter');
+  await expect(page.locator('.marked')).toHaveCount(1);
+  await expect(fold).toBeFocused();
   await page.getByRole('button', { name: 'Hide the picture and its colors' }).click();
   await expect(page.locator('.marked')).toHaveCount(0);
   await expect(page.locator('.marked-time')).toBeInViewport();
@@ -255,4 +310,44 @@ test('a mouse pulls the running film, and a click without a pull marks', async (
   const third = await at();
   await marked(page).press('ArrowRight');
   expect(await at()).toBe(third + 1);
+});
+
+test('a finger that stops the running film marks nothing', async ({ page, problems }) => {
+  allow(problems, FOLLOWS_SCROLL);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await closePanel(page);
+  const at = async () => Number(await marked(page).inputValue());
+  const first = await at();
+  /** A tap beside the mark, while the film moves or after it has come to rest. */
+  const tap = (isMoving: boolean) =>
+    page.locator('.strip').evaluate(async (strip, moving) => {
+      const frame = () => new Promise(requestAnimationFrame);
+      if (moving) {
+        for (let i = 0; i < 5; i++) {
+          strip.scrollLeft += 40;
+          await frame();
+        }
+        await frame();
+      }
+      const input = strip.querySelector('input') as HTMLInputElement;
+      const before = Number(input.value);
+      const { left, width, top } = strip.getBoundingClientRect();
+      const film = strip.querySelector('.film') as HTMLElement;
+      for (const kind of ['pointerdown', 'pointerup']) {
+        film.dispatchEvent(
+          new PointerEvent(kind, {
+            ...{ bubbles: true, cancelable: true, pointerType: 'touch', pointerId: 7, button: 0 },
+            ...{ clientX: left + width / 2 + 120, clientY: top + 20 },
+          }),
+        );
+      }
+      return before;
+    }, isMoving);
+  const stopped = await tap(true);
+  expect(stopped).toBeGreaterThan(first);
+  await page.waitForTimeout(300);
+  expect(await at()).toBe(stopped);
+  await tap(false);
+  await expect.poll(at).toBeGreaterThan(stopped);
 });

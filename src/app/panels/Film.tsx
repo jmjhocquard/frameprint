@@ -14,7 +14,7 @@ import { studio, useDoc, useFilm, useStudio } from '../context.ts';
 import { isForTrying, openFilmOf } from '../demos.ts';
 import { AddByTime, editSelection, ModePicker, Span, useSamples } from '../FilmTools.tsx';
 import { NumberInput, Section, Toggle } from '../fields.tsx';
-import { chooseFile, importFilm, VIDEO_TYPES } from '../files.ts';
+import { chooseFile, importFilm, openFile, VIDEO_TYPES } from '../files.ts';
 import { TryFilms, VideoLink } from '../TryFilms.tsx';
 import { catchFocus, focusBeside, focusJobOrFilm } from '../ui.ts';
 
@@ -25,7 +25,7 @@ const ACCURACY = {
 } as const;
 
 const connect = () =>
-  void chooseFile(VIDEO_TYPES).then((chosen) => chosen && studio.reconnect(chosen));
+  void chooseFile(VIDEO_TYPES).then((chosen) => chosen && studio.reconnect(chosen, openFile));
 
 /**
  * The way to a film of your own, and films to try before that. Where the film is in this panel, they
