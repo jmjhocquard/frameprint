@@ -66,21 +66,36 @@ export const previewOf = ({ id }: OpenFilm) => addressOf(id, 'jpg');
 /** The film that is on its way. */
 export const loadingFilm = atom<string | null>(null);
 
-/** Opens a film of the list. Like the drawn demo, it is kept only once something has changed. */
+/** What is open, and whether a film is being read into it. */
+function workNow() {
+  const state = studio.getState();
+  return [state.project.id, state.history.present.state.filmId, state.job !== null].join();
+}
+
+/**
+ * Opens a film of the list. Like the drawn demo, it is kept only once something has changed. On a
+ * slow connection the user may have gone on with something else, and then it is only offered.
+ */
 export async function tryFilm({ id, title }: OpenFilm): Promise<void> {
   if (loadingFilm.get()) return;
   loadingFilm.set(id);
+  const work = workNow();
   try {
     const response = await fetch(addressOf(id, 'json'));
     if (!response.ok) throw new Error(`Status ${response.status}`);
     const project = readProject(await response.text());
-    // Something else can have been chosen in the meantime.
-    if (loadingFilm.get() !== id) return;
-    dialog.set(null);
-    await leaveFor(async (isForced) => {
-      await keeper.take(project, isForced, 'new');
-      studio.announce(`${title} is open`);
-    });
+    const show = () => {
+      if (dialog.get() === 'projects') dialog.set(null);
+      return leaveFor(async (isForced) => {
+        await keeper.take(project, isForced, 'new');
+        studio.announce(`${title} is open`);
+      });
+    };
+    const isFree = dialog.get() === null || dialog.get() === 'projects';
+    if (isFree && workNow() === work) await show();
+    else {
+      studio.notify('info', `${title} has arrived.`, { label: 'Open it', run: () => void show() });
+    }
   } catch {
     studio.notify('error', `${title} could not be loaded. Check your connection and try again.`, {
       label: 'Try again',

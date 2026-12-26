@@ -1,7 +1,7 @@
 import { compositionOf } from '../poster/compositions/index.ts';
 import { controlsOf, type ParamValues } from '../poster/compositions/kit.ts';
 import pairings from '../type/pairings.json';
-import { releaseOrder } from './colors.ts';
+import { releaseOrder, withoutOwnColors } from './colors.ts';
 import {
   type Art,
   DEFAULT_PALETTE,
@@ -59,9 +59,6 @@ const isField = (element: PosterDoc['elements'][number]): element is TextElement
   // Copies of a text have its source as well, but a style of their own.
   element.kind === 'text' && element.source !== 'free' && element.id === element.source;
 
-/** An order of one's own belongs to the colors of one film. */
-const orderOf = ({ order }: PaletteSettings) => (order === 'custom' ? 'light' : order);
-
 /** The design of a document as a preset, or only some parts of it. */
 export function partsOf(doc: PosterDoc, parts: readonly Part[] = PARTS): PresetParts {
   const { art, palette, paper, type, layout } = doc;
@@ -74,7 +71,7 @@ export function partsOf(doc: PosterDoc, parts: readonly Part[] = PARTS): PresetP
   );
   const all: Omit<Required<PresetParts>, 'edition'> = {
     art: { composition, method, params: art.params[composition] ?? {} },
-    color: { paper, palette: { ...palette, fixed: [], arranged: [], order: orderOf(palette) } },
+    color: { paper, palette: withoutOwnColors(palette) },
     type: { ...type, styles },
     layout,
   };
@@ -122,7 +119,7 @@ export function applyParts(
   if (preset.color && has('color')) {
     const { paper, palette } = preset.color;
     // Colors that were set by hand stay. An order of one's own gives way to the one of the preset.
-    const kept = { ...releaseOrder(doc.palette), order: orderOf(palette) };
+    const kept = { ...releaseOrder(doc.palette), order: withoutOwnColors(palette).order };
     next = patch(next, { paper, palette: { ...palette, ...kept } });
   }
   if (preset.type && has('type')) {

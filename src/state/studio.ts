@@ -2,8 +2,9 @@ import { DEMO_TITLE } from '../core/demo.ts';
 import type { Frame } from '../core/film.ts';
 import { DEFAULT_SELECTION, indexAt } from '../core/selection.ts';
 import { titleFromFile } from '../core/title.ts';
+import { withoutOwnColors } from '../doc/colors.ts';
 import { defaultDoc, type Element, emptyFields, type PosterDoc } from '../doc/document.ts';
-import { patch, setIn } from '../doc/edit.ts';
+import { setIn } from '../doc/edit.ts';
 import { VideoError, videoError } from '../engine/errors.ts';
 import {
   completeFilm,
@@ -106,7 +107,7 @@ export function adoptFilm(doc: PosterDoc, title: string, scale: number): PosterD
       ...{ mode: mode === 'manual' ? 'even' : mode, count, least },
       ...{ skipDark, skipFlat, skipRepeats, skipCredits },
     },
-    palette: patch(doc.palette, { fixed: [] }),
+    palette: withoutOwnColors(doc.palette),
     elements: doc.elements.map((e) => (e.kind === 'picture' ? { ...e, time: e.time * scale } : e)),
   };
 }

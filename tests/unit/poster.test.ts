@@ -413,6 +413,46 @@ describe('the artworks of the second edition', () => {
     }
   });
 
+  it('look the same in a poster of the first edition', () => {
+    const ids = ['dissolve', 'shots', 'strip', 'coil', 'slant', 'numeral'];
+    for (const id of ids) {
+      const choices = compositionOf(id).controls.flatMap((control) =>
+        control.kind === 'choice'
+          ? control.options.map(([value]) => ({ [control.id]: value }))
+          : [],
+      );
+      for (const params of [{}, ...choices, ...(id === 'dissolve' ? [{ other: 4 }] : [])]) {
+        const base = doc({}, id);
+        const own = { ...base, art: { ...base.art, params: { [id]: params } } };
+        // In a place of its own, because the layouts of the editions differ.
+        const place = { x: 0.1, y: 0.1, w: 0.8, h: 0.6 };
+        const elements = own.elements.map((e) => (e.kind === 'art' ? { ...e, place } : e));
+        const [first, second] = ([1, 2] as const).map((edition) =>
+          artOf(compose({ ...own, elements, edition }, film(48), book)),
+        );
+        expect(first, `${id} ${JSON.stringify(params)}`).toEqual(second);
+      }
+    }
+  });
+
+  it.each([0.004, 0.03, 0.08])('shows the running time in a box %s of the sheet high', (h) => {
+    for (const fill of ['pictures', 'colors']) {
+      const base = doc({ format: FORMATS.square }, 'numeral');
+      const elements = base.elements.map((e) =>
+        e.kind === 'art' ? { ...e, place: { x: 0.1, y: 0.5, w: 0.8, h } } : e,
+      );
+      const art = { ...base.art, params: { numeral: { fill } } };
+      const scene = compose({ ...base, art, elements }, film(48), book);
+      expect(sceneToSvg(scene, { title: 'x' })).not.toContain('NaN');
+      const heights = artOf(scene).nodes.flatMap((node) => {
+        if (node.kind !== 'clip') return [];
+        const { top, bottom } = bounds(node.d);
+        return [bottom - top];
+      });
+      expect(Math.max(...heights)).toBeGreaterThan(scene.height * h * 0.4);
+    }
+  });
+
   it('offers other pictures for Dissolve', () => {
     const times = (other: number) => [
       ...new Set(images(artOf(drawn('dissolve', { other })).nodes).map(({ time }) => time)),

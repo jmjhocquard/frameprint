@@ -52,6 +52,7 @@ export function Timeline({ isDock = false }: { isDock?: boolean }) {
     ...(trait?.dark ? ['dark'] : []),
     ...(trait?.fade ? ['fade'] : trait?.flat ? ['one even tone'] : []),
     ...(trait?.repeat ? ['like the one before'] : []),
+    ...(trait?.credits ? ['end credits'] : []),
   ];
   const hex = frame && frameHex(frame, doc.art.method);
   const words = frame ? wordsFor(frame, used.has(frame.time), flags, hex as string) : '';

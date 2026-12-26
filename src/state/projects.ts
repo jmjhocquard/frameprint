@@ -307,12 +307,13 @@ export class Keeper {
 
   /** Opens what was open when the page was last closed, unless something has begun already. */
   async resume(): Promise<boolean> {
+    const { id } = this.studio.getState().project;
     const last = await readSetting(LAST);
     if (typeof last !== 'string') return false;
     // A project that cannot be read any more must not keep the app from starting.
     const found = await this.load(last).catch(() => null);
     const { project, job } = this.studio.getState();
-    if (!found || job || project.status !== 'new') return false;
+    if (!found || job || project.id !== id || project.status !== 'new') return false;
     this.show(found);
     return true;
   }

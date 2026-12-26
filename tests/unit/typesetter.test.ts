@@ -171,7 +171,8 @@ describe('the font library', () => {
         expect(Object.keys(setter.axesOf(file)).sort()).toEqual(axes.map(({ tag }) => tag).sort());
       }
     }
-  });
+    // Hundreds of files, which takes longer on a busy machine.
+  }, 30_000);
 
   it('has the fonts that pairings and fallbacks ask for', () => {
     const slugs = new Set(families.map(({ slug }) => slug));

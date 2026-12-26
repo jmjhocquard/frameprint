@@ -24,7 +24,7 @@ import { chooseFile, openFile, storePresets } from '../files.ts';
 import { kept } from '../kept.ts';
 import { Thumb } from '../Thumb.tsx';
 import { designBefore, endTrial, trial, tryDesign } from '../trial.ts';
-import { atom, focusStage, presetsChanged, useAtom } from '../ui.ts';
+import { atom, focusBeside, focusStage, presetsChanged, useAtom } from '../ui.ts';
 
 /** Which parts of a look are taken over. The choice stays while other panels are open. */
 const chosenParts = atom<readonly Part[]>(PARTS);
@@ -103,31 +103,53 @@ const REST = 220;
 /** How a look is tried on the poster, by coming to rest on it. A finger cannot rest, so it applies it. */
 function useTrying(label: string, doc: PosterDoc) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const isTrying = useRef(false);
+  const isApplied = useRef(false);
   const end = () => {
     clearTimeout(timer.current);
+    isTrying.current = false;
     endTrial();
   };
   const begin = () => {
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => void tryDesign(label, doc), REST);
+    timer.current = setTimeout(() => {
+      isTrying.current = true;
+      void tryDesign(label, doc);
+    }, REST);
   };
-  useEffect(() => () => clearTimeout(timer.current), []);
+  // A search can take the look away from under the pointer, which then never leaves it.
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      if (isTrying.current) endTrial();
+    },
+    [],
+  );
   return {
     // A pointer that does not move has not come to the look: the look came to it, out of a menu.
     onPointerMove: (event: PointerEvent) =>
-      event.pointerType === 'mouse' && trial.get()?.label !== label && begin(),
-    onPointerLeave: end,
+      event.pointerType === 'mouse' &&
+      !isApplied.current &&
+      trial.get()?.label !== label &&
+      begin(),
+    onPointerLeave: () => {
+      isApplied.current = false;
+      end();
+    },
     onFocus: (event: FocusEvent) => event.currentTarget.matches(':focus-visible') && begin(),
     onBlur: end,
-    /** What was tried is there to stay now, or was never shown. */
-    end,
+    /** What was tried is there to stay now, and is not tried again until the pointer comes back. */
+    keep: () => {
+      isApplied.current = true;
+      end();
+    },
   };
 }
 
 function LookButton({ preset, base }: { preset: Preset; base: PosterDoc }) {
   const parts = useAtom(chosenParts);
   const shown = useMemo(() => applyParts(base, preset.parts, parts), [base, preset, parts]);
-  const { end, ...trying } = useTrying(`Trying ${preset.name}`, shown);
+  const { keep, ...trying } = useTrying(`Trying ${preset.name}`, shown);
   const isFavorite = useAtom(favorites.value).includes(preset.id);
   return (
     <div className="look-place">
@@ -135,7 +157,7 @@ function LookButton({ preset, base }: { preset: Preset; base: PosterDoc }) {
         className="look"
         {...trying}
         onClick={() => {
-          end();
+          keep();
           studio.edit(`Look ${preset.name}`, (doc) => applyParts(doc, preset.parts, parts));
         }}
       >
@@ -147,11 +169,13 @@ function LookButton({ preset, base }: { preset: Preset; base: PosterDoc }) {
         className="look-star"
         aria-label={`Mark ${preset.name} as a favorite`}
         aria-pressed={isFavorite}
-        onClick={() =>
+        onClick={(event) => {
+          // Among the favorites the look goes away with its star.
+          if (isFavorite && chosenKind.get() === 'favorites') focusBeside(event.currentTarget);
           void favorites.change((ids) =>
             isFavorite ? ids.filter((id) => id !== preset.id) : [...ids, preset.id],
-          )
-        }
+          );
+        }}
       >
         <Icon name={isFavorite ? 'StarFill' : 'Star'} size={16} />
       </Button>

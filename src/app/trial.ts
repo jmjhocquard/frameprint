@@ -32,7 +32,8 @@ studio.subscribe(() => {
   const [design, film] = [designOf(studio.getState()), filmOf(studio.getState())];
   if (design === shownDesign && film === shownFilm) return;
   [shownDesign, shownFilm] = [design, film];
-  if (trial.get()) endTrial();
+  // Also one that is still waiting for its fonts, which would come from the poster as it was.
+  endTrial();
 });
 
 /** What a look replaces, as it was before the last look, or else before the last change. */

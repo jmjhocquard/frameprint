@@ -100,7 +100,9 @@ export function FrameSection() {
       ? 'This frame is one even tone.'
       : trait?.repeat
         ? 'This frame looks like the one before it.'
-        : null;
+        : trait?.credits
+          ? 'This frame shows the end credits.'
+          : null;
   return (
     <Section title="Marked frame">
       <figure className="marked">

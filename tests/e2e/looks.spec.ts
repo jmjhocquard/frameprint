@@ -78,6 +78,55 @@ test.describe('the library of looks', () => {
     expect(await art(page)).not.toBe(before);
   });
 
+  test('ends a trial with its look, and does not try again what was just applied', async ({
+    page,
+    problems,
+  }) => {
+    allow(problems, FOLLOWS_SCROLL);
+    await open(page);
+    await panel(page, 'Looks');
+    const before = await art(page);
+    const search = page.getByLabel('Search looks');
+    const tag = page.locator('.trial-tag');
+    await search.focus();
+    await look(page, 'Growth Rings').hover();
+    await expect(tag).toHaveText('Trying Growth Rings');
+    // The look goes away under the pointer, which does not move.
+    await page.keyboard.type('midnight');
+    await expect(look(page, 'Growth Rings')).toHaveCount(0);
+    await expect(tag).toHaveCount(0);
+    expect(await art(page)).toBe(before);
+
+    await look(page, 'Midnight Screening').click();
+    await expect.poll(() => art(page)).not.toBe(before);
+    const box = await look(page, 'Midnight Screening').boundingBox();
+    if (!box) throw new Error('The look is not there.');
+    await page.mouse.move(box.x + box.width / 2 + 3, box.y + box.height / 2 + 3);
+    // Longer than a pointer has to rest for a trial.
+    await page.waitForTimeout(600);
+    await expect(tag).toHaveCount(0);
+  });
+
+  test('keeps the keyboard in the panel when a favorite is let go', async ({ page }) => {
+    await open(page);
+    await panel(page, 'Looks');
+    for (const name of ['Marquee', 'Sediment']) {
+      await page.getByRole('button', { name: `Mark ${name} as a favorite` }).press('Enter');
+    }
+    const kind = page.getByRole('combobox', { name: 'Kind of look' });
+    await kind.click();
+    await page.getByRole('option', { name: 'Favorites', exact: true }).click();
+    // With real keys, because the focus only moves for those who use them.
+    await page.locator('.look').first().focus();
+    for (const left of [1, 0]) {
+      await page.keyboard.press('Tab');
+      await expect(page.locator('.look-star').first()).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page.locator('.look-star')).toHaveCount(left);
+      expect(await page.evaluate(() => !!document.activeElement?.closest('.panel'))).toBe(true);
+    }
+  });
+
   test('compares with the design from before the look, and not with other work', async ({
     page,
   }) => {

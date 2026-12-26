@@ -16,7 +16,7 @@ import {
   thin,
 } from './kit.ts';
 
-/* Artworks that came with the second edition. They look the same in documents of both. */
+/* Artworks that came with the second edition. Documents of the first one get them as they are too. */
 
 const seen = ({ isRead }: Studio, zones: readonly Zone[]) =>
   zones.filter(({ index }) => isRead(index));
@@ -505,7 +505,7 @@ const numeral: Composition = {
       return { nodes, zones: seen(studio, zones) };
     }
     const places = placesFor(
-      inset(area, short * 0.05),
+      inset(area, Math.min(short * 0.05, area.w * 0.1, area.h * 0.1)),
       figures.map(({ box }) => box as Box),
       short * 0.03,
       studio.num('size'),
@@ -580,4 +580,6 @@ function placesFor(area: Box, figures: readonly Box[], gap: number, size: number
   });
 }
 
-export const CINEMA = [dissolve, shots, strip, coil, slant, numeral];
+export const CINEMA = [dissolve, shots, strip, coil, slant, numeral].map(
+  (own): Composition => ({ ...own, draw: (studio) => own.draw({ ...studio, edition: 2 }) }),
+);

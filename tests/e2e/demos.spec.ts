@@ -1,4 +1,15 @@
-import { expect, idle, menu, open, panel, projectName, test, titleField } from './support.ts';
+import {
+  expect,
+  expectImported,
+  idle,
+  importFile,
+  menu,
+  open,
+  panel,
+  projectName,
+  test,
+  titleField,
+} from './support.ts';
 
 const FILMS = ['Sintel', 'Big Buck Bunny', 'Tears of Steel'] as const;
 
@@ -61,4 +72,32 @@ test('a film to try that does not arrive leaves the poster alone', async ({ page
   await expect(projectName(page)).toContainText('Sintel');
   // The browser itself remarks on the answer that was made up here.
   problems.splice(0, problems.length, ...problems.filter((text) => !text.includes('404')));
+});
+
+test('a film to try that arrives late is offered, and replaces nothing', async ({ page }) => {
+  await open(page);
+  await panel(page, 'Film');
+  let arrive = () => {};
+  const isLate = new Promise<void>((resolve) => {
+    arrive = resolve;
+  });
+  await page.route('**/demos/sintel.json', async (route) => {
+    await isLate;
+    await route.continue();
+  });
+  await page.getByRole('button', { name: 'Sintel', exact: true }).click();
+  await importFile(page, 'six-colors.webm');
+  await expectImported(page, 'six-colors.webm');
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export' });
+  await expect(dialog).toBeVisible();
+  const answer = page.waitForResponse('**/demos/sintel.json');
+  arrive();
+  await (await answer).finished();
+  await expect(page.getByText('Sintel has arrived.')).toBeAttached();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(projectName(page)).toContainText('Six Colors');
+  await page.getByRole('button', { name: 'Open it' }).click();
+  await expect(projectName(page)).toContainText('Sintel');
 });

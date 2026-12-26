@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Frame } from '../../src/core/film.ts';
 import { DEFAULT_SELECTION } from '../../src/core/selection.ts';
+import { defaultDoc } from '../../src/doc/document.ts';
 import { addElement, elementOf, setField, setIn } from '../../src/doc/edit.ts';
 import { videoError } from '../../src/engine/errors.ts';
 import { DEMO_FACTS, type FilmFacts, MAX_FRAMES, samplesOf } from '../../src/state/film.ts';
 import type { FilmReader, WholeOptions } from '../../src/state/reader.ts';
-import { docOf, filmOf, Studio } from '../../src/state/studio.ts';
+import { adoptFilm, docOf, filmOf, Studio } from '../../src/state/studio.ts';
 import { frame, frames } from './support.ts';
 
 /** A reader that waits for the test to say when a film opens, brings frames, and ends. */
@@ -151,6 +152,15 @@ describe('importing a film', () => {
     expect(filmOf(studio.getState())).toMatchObject({ expected: null });
     expect(filmOf(studio.getState()).frames).toHaveLength(100);
     expect(studio.getState().summary).toContain('100 moments');
+  });
+
+  it('lets go of colors and an order that belonged to the old film', () => {
+    const doc = defaultDoc('Old');
+    const palette = { order: 'custom', fixed: ['#112233', null], arranged: [1, 2] } as const;
+    const next = adoptFilm({ ...doc, palette: { ...doc.palette, ...palette } }, 'New', 1);
+    expect(next.palette).toEqual({ ...doc.palette, order: 'light', fixed: [], arranged: [] });
+    const byHue = { ...doc, palette: { ...doc.palette, order: 'hue' as const } };
+    expect(adoptFilm(byHue, 'New', 1).palette.order).toBe('hue');
   });
 
   it('keeps a title that was typed while the file was opening', async () => {

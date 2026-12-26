@@ -35,6 +35,13 @@ export const arrangeColors = (colors: readonly ShownColor[]): Partial<PaletteSet
   arranged: colors.flatMap(({ isFixed }, i) => (isFixed ? [] : [i])),
 });
 
+/** Without what was set for the colors of one film, for another film or for a preset. */
+export const withoutOwnColors = (palette: PaletteSettings): PaletteSettings => ({
+  ...palette,
+  ...{ fixed: [], arranged: [] },
+  order: palette.order === 'custom' ? 'light' : palette.order,
+});
+
 export function moveColor(colors: readonly ShownColor[], from: number, to: number) {
   const next = [...colors];
   next.splice(to, 0, ...next.splice(from, 1));
