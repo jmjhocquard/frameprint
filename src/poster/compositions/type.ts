@@ -4,7 +4,7 @@ import type { Box, Node, Zone } from '../scene.ts';
 import { circle, even, f, onCircle, rounded } from '../shapes.ts';
 import {
   bands,
-  bestOf,
+  bestIn,
   boxZones,
   type Composition,
   choice,
@@ -15,6 +15,7 @@ import {
   pickSample,
   range,
   setOff,
+  show,
   toggle,
 } from './kit.ts';
 
@@ -72,10 +73,12 @@ const lettering: Composition = {
       return { nodes, zones: seen(zones) };
     }
     if (fill === 'picture') {
-      const index = pickSample(studio);
-      const picture = studio.picture(samples[index] as Frame, area);
+      const aspect = area.w / area.h;
+      const index = pickSample(studio, aspect);
+      const picture = show(studio, samples[index] as Frame, area);
       const d = lines.map((line) => line.d).join('');
       return {
+        chosen: { index, aspect },
         nodes: [{ kind: 'clip', d, nodes: [picture] }],
         zones: seen([{ kind: 'box', index, ...area }]),
       };
@@ -89,8 +92,8 @@ const lettering: Composition = {
         const { nodes, zones } = stripes(box, from, to);
         return { node: { kind: 'clip' as const, d, nodes }, zones };
       }
-      const index = bestOf(samples, from, to);
-      const picture = studio.picture(samples[index] as Frame, box);
+      const index = bestIn(studio, { from, to }, box.w / box.h);
+      const picture = show(studio, samples[index] as Frame, box);
       const zones: Zone[] = [{ kind: 'box', index, ...box }];
       return { node: { kind: 'clip' as const, d, nodes: [picture] }, zones };
     });
@@ -143,10 +146,11 @@ const field: Composition = {
   },
   draw(studio) {
     const { area, samples } = studio;
-    const index = pickSample(studio);
-    const frame = samples[index] as Frame;
     const shape = studio.str('shape');
-    const aspect = { frame: frame.aspect, disc: 1, tall: 0.72 }[shape] as number;
+    const own = { frame: samples[0]?.aspect ?? 16 / 9, disc: 1, tall: 0.72 }[shape] as number;
+    const index = pickSample(studio, own);
+    const frame = samples[index] as Frame;
+    const aspect = shape === 'frame' ? frame.aspect : own;
     const size = studio.num('size');
     const w = Math.min(area.w * size, area.h * size * aspect);
     const h = w / aspect;
@@ -161,9 +165,10 @@ const field: Composition = {
             y: Math.max(area.y, Math.min(area.y + area.h - h, area.y + area.h * down - h / 2)),
             ...{ w, h },
           };
-    const picture = studio.picture(frame, box);
+    const picture = show(studio, frame, box);
     const isDisc = shape === 'disc';
     return {
+      chosen: { index, aspect },
       nodes: [
         isDisc
           ? { kind: 'clip', d: circle(box.x + w / 2, box.y + h / 2, w / 2), nodes: [picture] }

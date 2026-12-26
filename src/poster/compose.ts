@@ -7,6 +7,7 @@ import { sceneSize } from '../doc/format.ts';
 import type { TypeBook } from '../type/library.ts';
 import { compositionOf } from './compositions/index.ts';
 import { clock, controlsOf, type ParamValues, paramOf, type Studio } from './compositions/kit.ts';
+import { reelOf } from './eye.ts';
 import {
   adjust,
   adjustLab,
@@ -36,6 +37,11 @@ export interface Composed extends Scene {
   palette: readonly PaletteColor[];
   ink: string;
   quiet: string;
+  /**
+   * The picture that the artwork is built around, by its place among the samples, and the width of
+   * its box divided by the height. Only set for artworks with such a picture.
+   */
+  chosen?: { index: number; aspect: number };
 }
 
 /** What a sample shows until it has been read. */
@@ -275,6 +281,7 @@ export function compose(doc: PosterDoc, film: Film, book: TypeBook): Composed {
       edition,
       ...{ area, short, samples, duration: film.duration, palette, tone, color, paper, ink, quiet },
       isRead: (index) => film.samples[index] != null,
+      reel: reelOf(samples, film.duration),
       passages: (count) => {
         const shortest = Math.max(
           1,
@@ -317,6 +324,7 @@ export function compose(doc: PosterDoc, film: Film, book: TypeBook): Composed {
       on: (id) => params.get(id) as boolean,
     });
     zones = drawing.zones;
+    chosen = drawing.chosen;
     return { ...frameOf(element, box), nodes: drawing.nodes };
   };
 
@@ -410,6 +418,7 @@ export function compose(doc: PosterDoc, film: Film, book: TypeBook): Composed {
   };
 
   let zones: Scene['zones'] = [];
+  let chosen: Composed['chosen'];
   const layers: Layer[] = [];
   for (const element of doc.elements) {
     if (!element.visible) continue;
@@ -474,7 +483,10 @@ export function compose(doc: PosterDoc, film: Film, book: TypeBook): Composed {
     }
   }
 
-  return { width, height, bleed, paper, layers, zones, palette, ink, quiet };
+  return {
+    ...{ width, height, bleed, paper, layers, zones, palette, ink, quiet },
+    ...(chosen ? { chosen } : {}),
+  };
 }
 
 const cardLayer = (box: Box, paper: string): Layer => ({

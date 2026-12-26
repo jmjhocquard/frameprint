@@ -2,6 +2,7 @@ import type { Rgb } from '../../core/color.ts';
 import { chroma, contrast, fromLab, parseHex, toHex, toLab } from '../../core/color.ts';
 import type { Frame } from '../../core/film.ts';
 import type { Edition, Param } from '../../doc/document.ts';
+import { bestCut, type Focus, pickFrom, type Reel } from '../eye.ts';
 import type { PaletteColor } from '../palette.ts';
 import type { Box, Node, Point, Zone } from '../scene.ts';
 import { divide, onCircle } from '../shapes.ts';
@@ -55,6 +56,8 @@ export interface Studio {
   samples: readonly Frame[];
   isRead(index: number): boolean;
   duration: number;
+  /** What single pictures are compared with, to find the best ones. */
+  reel: Reel;
   /** The colors of the film, after all settings. Never empty. */
   palette: readonly PaletteColor[];
   /** The one color that speaks for a sample. */
@@ -69,7 +72,7 @@ export interface Studio {
   /** The main colors of some samples, lightest first. Colors too small to be seen are left out. */
   colorsOf(frames: readonly Frame[], count: number): { hex: string; share: number }[];
   /** A picture that fills a box. `focus` is the part that stays in view, 0 to 1. */
-  picture(frame: Frame, box: Box, focus?: readonly [number, number], zoom?: number): Node;
+  picture(frame: Frame, box: Box, focus?: Focus, zoom?: number): Node;
   /** The height of capitals in the font of the title, in ems. */
   capital: number;
   write(text: string, x: number, y: number, size: number, options?: TextOptions): Node[];
@@ -86,6 +89,8 @@ export interface Studio {
 export interface Drawing {
   nodes: Node[];
   zones: Zone[];
+  /** The one picture that it is built around, and the shape in which it shows. */
+  chosen?: { index: number; aspect: number };
 }
 
 export type Group = 'Color' | 'Photograph' | 'Abstract' | 'Type' | 'Analysis';
@@ -143,7 +148,7 @@ export function paramOf(control: Control, values: ParamValues | undefined): Para
   }
 }
 
-type Extra = { unit?: '%' | '°'; least?: string };
+type Extra = { unit?: '%' | '°'; least?: string; first?: number };
 export const range = (
   id: string,
   label: string,
@@ -301,13 +306,49 @@ function strength(frame: Frame): number {
   return (range + color * 2.2 + variety * 0.35) * isSeen;
 }
 
-/** The place of the picture that a composition is built around. */
-export function pickSample(studio: Studio): number {
+/** Which part of a picture shows, from its left or upper edge. Below 0 it is the best one. */
+export const focusOn = (label: string, first: number): Control =>
+  range('focus', label, [-0.01, 1, 0.01], -0.01, { unit: '%', least: 'Auto', first });
+export const FOCUS = focusOn('Part in view', 0.5);
+
+/** A picture that fills a box and shows its best part, or in the first edition its middle. */
+export function show(studio: Studio, frame: Frame, box: Box, zoom = 1): Node {
+  if (studio.edition === 1) return studio.picture(frame, box, [0.5, 0.5], zoom);
+  return studio.picture(frame, box, bestCut(frame, box.w / box.h).focus, zoom);
+}
+
+/** The same for artworks with the control `FOCUS`. */
+export function showPart(studio: Studio, frame: Frame, box: Box, zoom = 1): Node {
+  const by = studio.num('focus');
+  const aspect = box.w / box.h;
+  if (by < 0) return studio.picture(frame, box, bestCut(frame, aspect).focus, zoom);
+  // It can only move in the direction in which something is cut off.
+  const isLow = studio.edition > 1 && aspect > frame.aspect;
+  return studio.picture(frame, box, isLow ? [0.5, by] : [by, 0.5], zoom);
+}
+
+/**
+ * The place, from `from` up to `to`, of the picture that is best for a box of this shape, and shows
+ * something else than those that were `taken`.
+ */
+export function bestIn(
+  { edition, samples, reel }: Studio,
+  { from, to }: { from: number; to: number },
+  aspect: number,
+  taken: readonly number[] = [],
+): number {
+  if (edition === 1) return bestOf(samples, from, to);
+  const among = Array.from({ length: to - from }, (_, i) => from + i);
+  return pickFrom(samples, among, aspect, reel, taken);
+}
+
+/** The place of the picture that a composition is built around, in a box of the given shape. */
+export function pickSample(studio: Studio, aspect: number): number {
   const { samples } = studio;
   const pick = studio.str('pick');
   if (pick === 'hand') return Math.round(studio.num('moment') * (samples.length - 1));
+  if (pick === 'strong') return bestIn(studio, { from: 0, to: samples.length }, aspect);
   const score: Record<string, (frame: Frame) => number> = {
-    strong: strength,
     vivid: (frame) => frame.chroma + chroma(toLab(frame.vivid)) * 0.3,
     light: (frame) => frame.light.mean,
     dark: (frame) => (frame.light.high > 0.35 ? -frame.light.mean : -2),
