@@ -1,6 +1,7 @@
 import { Button } from '@base-ui/react/button';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { Menu } from '@base-ui/react/menu';
+import { useEffect } from 'react';
 import type { Frame } from '../../core/film.ts';
 import { formatTime } from '../../core/sampling.ts';
 import type { Trait } from '../../core/scan.ts';
@@ -15,7 +16,7 @@ import { AddByTime, editSelection, ModePicker, Span, useSamples } from '../FilmT
 import { NumberInput, Section, Toggle } from '../fields.tsx';
 import { chooseFile, importFilm, VIDEO_TYPES } from '../files.ts';
 import { TryFilms, VideoLink } from '../TryFilms.tsx';
-import { focusBeside } from '../ui.ts';
+import { catchFocus, focusBeside } from '../ui.ts';
 
 const ACCURACY = {
   exact: 'Frames were found by the times that are written in the file.',
@@ -28,13 +29,20 @@ const connect = () =>
 
 /**
  * The way to a film of your own, and films to try before that. On a small screen they come before
- * the film strip as long as no film has been chosen.
+ * the film strip until a film has been chosen. From then on, the strip says how far it has been read.
  */
 export function Begin({ isAbove }: { isAbove: boolean }) {
   const film = useFilm();
   const isOwn = useStudio(fileOf) !== null;
   const [isCompact, isLow] = [useMedia(COMPACT), useMedia(LOW)];
-  if (isAbove !== ((isCompact || isLow) && isDemo(film))) return null;
+  const isOpening = useStudio((state) => state.job?.kind === 'import');
+  useEffect(() => {
+    // The button for it is gone from where it was pressed.
+    if (isAbove && isOpening) {
+      catchFocus(() => document.querySelector<HTMLElement>('.film-bar .job .button')?.focus());
+    }
+  }, [isAbove, isOpening]);
+  if (isAbove !== ((isCompact || isLow) && isDemo(film) && !isOpening)) return null;
   // Somebody who brought the video along is not trying things any more.
   if (isOwn || !isForTrying(film)) return null;
   return (

@@ -585,24 +585,17 @@ export class Studio {
    * `null` if there is none or another film is being read.
    */
   addMoment = async (time: number): Promise<number | null> => {
-    const include = (at: number) => (doc: PosterDoc) => {
-      const { included, excluded } = doc.selection;
-      return setIn('selection', {
-        included: [...new Set([...included, at])].sort((a, b) => a - b),
-        excluded: excluded.filter((t) => Math.abs(t - at) > 0.002),
-      })(doc);
-    };
     const { frames } = filmOf(this.state);
     const known = indexAt(frames, time);
     if (known >= 0) {
       const { time: at } = frames[known] as Frame;
-      this.edit('Add frame', include(at));
+      this.edit('Add frame', decide(at, 'always'));
       return at;
     }
     const added: number[] = [];
     await this.readMore({ times: [time] }, 'Add frame', (doc, times) => {
       added.push(...times);
-      return times.reduce((next, at) => include(at)(next), doc);
+      return times.reduce((next, at) => decide(at, 'always')(next), doc);
     });
     return added[0] ?? null;
   };

@@ -300,6 +300,24 @@ export function select(
       if (last !== null && taken.size >= selection.count) taken.delete(last);
       taken.add(i);
     }
+    // Both sides of a swap can be chosen by themselves. The poster shows one of them, so another
+    // moment comes in for the second.
+    const shownFor = new Map(pairs.map(([own, shown]) => [own, shown]));
+    const seen = new Set<number>();
+    for (const i of [...taken]) {
+      const shown = shownFor.get(i) ?? i;
+      if (!seen.has(shown)) {
+        seen.add(shown);
+        continue;
+      }
+      taken.delete(i);
+      const isFree = (own: number) =>
+        ![taken, excluded, paired, seen].some((known) => known.has(own));
+      const next = nearest(pool.filter(isFree), i);
+      if (next === null) continue;
+      taken.add(next);
+      seen.add(next);
+    }
     return [...taken];
   }
 

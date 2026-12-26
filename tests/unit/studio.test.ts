@@ -353,6 +353,14 @@ describe('moments', () => {
     await vi.waitFor(() => expect(filmOf(studio.getState()).expected).toBeNull());
   });
 
+  it('come back when one that was swapped for another is asked for by its time', async () => {
+    const own = filmOf(studio.getState()).frames[20]?.time as number;
+    const other = filmOf(studio.getState()).frames[21]?.time as number;
+    studio.edit('Swap frame', setIn('selection', { replaced: [[own, other]] }));
+    expect(await studio.addMoment(own)).toBe(own);
+    expect(selection()).toMatchObject({ included: [own], replaced: [] });
+  });
+
   it('are left out together with the frame that they were swapped for', () => {
     studio.edit(
       'Swap',

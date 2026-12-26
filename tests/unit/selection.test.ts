@@ -203,6 +203,17 @@ describe('select', () => {
     expect(both).not.toContain(own);
   });
 
+  it('gives as many moments as asked for, however many there are and whatever was swapped', () => {
+    const steady = (count: number) =>
+      select(film, { ...FIRST_SELECTION, count, replaced: [[40, 41]] }, true);
+    // There are 100, and one of them gave its place away.
+    for (let count = 2; count < 100; count++) {
+      const taken = steady(count);
+      expect(new Set(taken).size).toBe(taken.length);
+      expect(taken, `${count} moments`).toHaveLength(count);
+    }
+  });
+
   it('keeps the moment that is shown when the one it was swapped for is left out', () => {
     const steady = (over: Partial<Selection>) =>
       select(film, { ...FIRST_SELECTION, count: 10, ...over }, true);

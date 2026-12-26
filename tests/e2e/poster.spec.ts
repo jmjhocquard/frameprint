@@ -357,7 +357,7 @@ test('hover names a frame, a click marks it, and neither is exported', async ({ 
   };
   await page.mouse.click(...(await at(25)));
   // 96 s in 72 parts: the middle of the 26th.
-  await expect(marked(page)).toHaveAttribute('aria-valuetext', /^0:34\.0, #[0-9a-f]{6}/);
+  await expect(marked(page)).toHaveAttribute('aria-valuetext', /^0:34\.0, #[0-9A-F]{6}/);
   const text = await marked(page).getAttribute('aria-valuetext');
   await page.mouse.move(...(await at(53)), { steps: 4 });
   await expect(page.locator('.hover-tag')).toHaveText(/^1:1\d\.\d$/);
@@ -369,7 +369,7 @@ test('hover names a frame, a click marks it, and neither is exported', async ({ 
   await page.keyboard.press('Escape');
   await marked(page).focus();
   await page.keyboard.press('End');
-  await expect(marked(page)).toHaveAttribute('aria-valuetext', /^1:3\d\.\d, #[0-9a-f]{6}/);
+  await expect(marked(page)).toHaveAttribute('aria-valuetext', /^1:3\d\.\d, #[0-9A-F]{6}/);
   expect((await save(page, 'SVG')).bytes.equals(clean.bytes)).toBe(true);
 });
 
