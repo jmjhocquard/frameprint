@@ -4,6 +4,7 @@ import {
   columnWidth,
   filmHeight,
   isColumnOpen,
+  isFrameOpen,
   panelWidth,
   room,
   sheetShare,
@@ -42,14 +43,16 @@ export const within = ({ least, most }: Reach, size: number) =>
 
 /** Puts everything back as it was left. A setting that makes no sense is passed over. */
 export async function restoreWorkspace() {
-  const [keys, column, light, ...sizes] = await Promise.all([
+  const [keys, column, frame, light, ...sizes] = await Promise.all([
     readSetting('single-keys'),
     readSetting('column'),
+    readSetting('frame-open'),
     readSetting('room'),
     ...REACHES.map(({ setting }) => readSetting(setting)),
   ]);
   singleKeys.set(keys !== false);
   isColumnOpen.set(column !== false);
+  isFrameOpen.set(typeof frame === 'boolean' ? frame : null);
   room.set(light === 'dark' ? 'dark' : 'light');
   REACHES.forEach((reach, i) => {
     const size = sizes[i];
@@ -60,6 +63,10 @@ export async function restoreWorkspace() {
 export function showColumn(isOpen: boolean) {
   isColumnOpen.set(isOpen);
   void writeSetting('column', isOpen);
+}
+export function showFrame(isOpen: boolean | null) {
+  isFrameOpen.set(isOpen);
+  void writeSetting('frame-open', isOpen);
 }
 export function chooseRoom(next: 'light' | 'dark') {
   room.set(next);
@@ -73,4 +80,5 @@ export function resetWorkspace() {
     void writeSetting(setting, null);
   }
   showColumn(true);
+  showFrame(null);
 }

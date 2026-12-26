@@ -29,18 +29,6 @@ button.chip {
   gap: 0.25rem;
 }
 
-/* The main colors of a frame, as one strip. */
-.chips.joined {
-  gap: 0;
-}
-
-.chips.joined .chip {
-  flex: 1;
-  width: auto;
-  height: 2rem;
-  border-radius: 0;
-}
-
 .film-colors legend {
   padding-bottom: 0.25rem;
 }

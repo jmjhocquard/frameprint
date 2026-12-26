@@ -26,7 +26,6 @@ import { selectedElements } from '../state/studio.ts';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { markedFrame, studio, useDoc, usePoster, useStudio } from './context.ts';
-import { FrameSection } from './FrameTools.tsx';
 import {
   ColorField,
   NumberInput,
@@ -43,12 +42,7 @@ import { duplicateSelected, removeSelected } from './shortcuts.ts';
 import { TypeControls } from './TypeControls.tsx';
 import { editField, focusStage, goToPanel } from './ui.ts';
 
-/** What is selected on the poster, or else the marked frame of the film. */
-export function Inspector() {
-  const isSelecting = useStudio((state) => state.selected.length > 0);
-  return isSelecting ? <Selected /> : <FrameSection />;
-}
-
+/** What is selected on the poster, and everything that can be set for it. */
 export function Selected() {
   const elements = useStudio(selectedElements);
   if (elements.length === 0) return null;
@@ -150,18 +144,14 @@ function OwnSettings({ element }: { element: Element }) {
   }
 }
 
-/** A click on the artwork marks the moment below the pointer, so what can be done with it is here. */
 function ArtSettings() {
   const { label } = compositionOf(useDoc().art.composition);
   return (
-    <>
-      <Section title={label}>
-        <Button className="button" onClick={() => goToPanel('artwork')}>
-          <Icon name="SlidersHorizontal" size={16} /> Artwork settings
-        </Button>
-      </Section>
-      <FrameSection />
-    </>
+    <Section title={label}>
+      <Button className="button" onClick={() => goToPanel('artwork')}>
+        <Icon name="SlidersHorizontal" size={16} /> Artwork settings
+      </Button>
+    </Section>
   );
 }
 

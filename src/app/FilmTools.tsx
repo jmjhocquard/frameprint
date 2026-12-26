@@ -12,7 +12,7 @@ import { docOf, filmOf } from '../state/studio.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { markedFrame, studio, useDoc, useFilm, usePoster, useStudio } from './context.ts';
-import { focusBeside, focusFilm } from './ui.ts';
+import { focusBeside } from './ui.ts';
 
 export const editSelection = (
   label: string,
@@ -126,24 +126,17 @@ export function ModePicker(props: {
   );
 }
 
-/** Goes from scene to scene, and takes the frames of the poster from a single one. */
+/** Goes from scene to scene. */
 export function SceneSteps({ time, disabled }: { time: number; disabled: boolean }) {
   const { scenes, frames } = useFilm();
-  const { mode, from, to } = useDoc().selection;
   // A film that is still being opened has no scenes, and the controls keep their place for it.
   const here = Math.max(0, sceneAt(scenes, time));
   const scene = scenes[here];
   const [before, after] = scene
     ? [sceneBeside(scenes, frames, time, -1), sceneBeside(scenes, frames, time, 1)]
     : [null, null];
-  const span = {
-    // The film begins and ends by itself, so there is no limit to set.
-    from: !scene || here === 0 ? null : Number(scene.start.toFixed(3)),
-    to: !scene || here === scenes.length - 1 ? null : Number(scene.end.toFixed(3)),
-  };
   // Back goes to the start of this scene first, unless the mark is there already.
   const isInside = before !== null && sceneAt(scenes, before) === here;
-  const isOnly = span.from === from && span.to === to;
   return (
     <div className="scene-steps">
       <IconButton
@@ -165,20 +158,32 @@ export function SceneSteps({ time, disabled }: { time: number; disabled: boolean
       >
         <Icon name="CaretRight" size={14} />
       </IconButton>
-      {mode !== 'manual' && (
-        <Button
-          className="button quiet"
-          disabled={disabled || isOnly}
-          onClick={() => {
-            editSelection('Only this scene', span);
-            // This button is disabled by the change.
-            focusFilm();
-          }}
-        >
-          Only this scene
-        </Button>
-      )}
     </div>
+  );
+}
+
+/** Takes the frames of the poster from the scene of the marked frame alone. */
+export function OnlyThisScene() {
+  const { scenes, expected } = useFilm();
+  const { mode, from, to } = useDoc().selection;
+  const time = useStudio(markedFrame)?.time ?? 0;
+  const here = Math.max(0, sceneAt(scenes, time));
+  const scene = scenes[here];
+  if (mode === 'manual') return null;
+  const span = {
+    // The film begins and ends by itself, so there is no limit to set.
+    from: !scene || here === 0 ? null : Number(scene.start.toFixed(3)),
+    to: !scene || here === scenes.length - 1 ? null : Number(scene.end.toFixed(3)),
+  };
+  return (
+    <Button
+      className="button quiet"
+      disabled={expected !== null || (span.from === from && span.to === to)}
+      focusableWhenDisabled
+      onClick={() => editSelection('Only this scene', span)}
+    >
+      Only this scene
+    </Button>
   );
 }
 

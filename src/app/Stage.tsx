@@ -37,7 +37,7 @@ import {
 } from '../editor/geometry.ts';
 import { type Box, center, type Layer, type Point, zoneAt } from '../poster/scene.ts';
 import type { Poster } from '../state/poster.ts';
-import { COMPACT, useMedia } from '../ui/useMedia.ts';
+import { COMPACT, LOW, useMedia } from '../ui/useMedia.ts';
 import { fonts, studio, useDoc, useFonts, usePoster, useStudio } from './context.ts';
 import { PosterSvg } from './PosterSvg.tsx';
 import { placeElements } from './places.ts';
@@ -45,6 +45,8 @@ import { ReadingSheet } from './ReadingSheet.tsx';
 import { editWords, StageMenu } from './StageMenu.tsx';
 import { trial } from './trial.ts';
 import {
+  columnCover,
+  DOUBLE,
   guides as guidesAtom,
   hoverTime,
   isPreview,
@@ -61,8 +63,6 @@ const PADDING = 28;
 const SLOP = 4;
 /** Lines pull from this far, in pixels. */
 const REACH = 6;
-/** How long a second click of two may take, in milliseconds. */
-const DOUBLE = 350;
 const NO_GUIDES: Snapped['guides'] = { x: [], y: [] };
 
 type Gesture =
@@ -83,12 +83,28 @@ export function Stage({ hasBar }: { hasBar: boolean }) {
   const isAlone = useAtom(isPreview);
   // There the name of the project needs the room at the top.
   const isCompact = useMedia(COMPACT);
+  const isSmall = useMedia(LOW) || isCompact;
   const room = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState<Area | null>(null);
+  const [whole, setSize] = useState<Area | null>(null);
+  const [isDragging, setDragging] = useState(false);
   /** `null` keeps the whole sheet in view, whatever its format and the window are. */
   const [own, setOwn] = useState<View | null>(null);
   const scene = poster?.scene;
-  const padding = isAlone ? 12 : size && size.width < 600 ? 14 : PADDING;
+  const padding = isAlone ? 12 : whole && whole.width < 600 ? 14 : PADDING;
+
+  // The properties lie over the edge of the stage. A poster that would be below them makes room, but
+  // not while something on it is being dragged.
+  const cover = useAtom(columnCover);
+  const [covered, setCovered] = useState(0);
+  useEffect(() => {
+    if (!isDragging) setCovered(cover);
+  }, [cover, isDragging]);
+  const size = useMemo(() => {
+    if (!whole || !scene || covered === 0) return whole;
+    const { x, scale } = fitView(scene, whole, padding);
+    const isFree = x + scene.width * scale <= whole.width - covered;
+    return isFree ? whole : { ...whole, width: whole.width - covered };
+  }, [whole, scene, covered, padding]);
 
   useLayoutEffect(() => {
     const element = room.current;
@@ -205,7 +221,6 @@ export function Stage({ hasBar }: { hasBar: boolean }) {
   const opening = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(opening.current), []);
   const [met, setMet] = useState<Snapped['guides']>(NO_GUIDES);
-  const [isDragging, setDragging] = useState(false);
   const [frame, setFrame] = useState<Box | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [isSpace, setSpace] = useState(false);
@@ -438,7 +453,8 @@ export function Stage({ hasBar }: { hasBar: boolean }) {
       const sample = now.id === 'art' ? sampleAt(point) : null;
       if (sample) studio.mark(sample.time);
       clearTimeout(opening.current);
-      if (now.id !== null && !now.isAdding) {
+      // On a small screen the panel would lie over the frame that has just been marked.
+      if (now.id !== null && !now.isAdding && !(isSmall && now.id === 'art')) {
         // Opening a panel moves the poster, and the second click of two would miss the text.
         if (openPanel.get() !== null) showSelected();
         else {
@@ -664,8 +680,10 @@ function GuideLines(props: { view: View; poster: Poster; margin: number; met: Sn
 /** Which moment of the film is under the pointer. */
 function HoverTag({ poster }: { poster: Poster | null }) {
   const time = useAtom(hoverTime);
+  const marked = useStudio((state) => state.marked);
   const sample = time === null ? null : poster?.samples.find((frame) => frame?.time === time);
-  if (!sample) return null;
+  // The marked one is shown large beside the film.
+  if (!sample || sample.time === marked) return null;
   return (
     <div className="hover-tag" aria-hidden="true">
       {sample.picture && <img src={sample.picture} alt="" />}

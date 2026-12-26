@@ -54,6 +54,9 @@ export const removeColor = (colors: readonly ShownColor[], at: number) => ({
   size: Math.max(2, colors.length - 1),
 });
 
+/** Colors that a palette can have. */
+export const MAX_COLORS = 16;
+
 /** Adds a color by hand at the end, and keeps the others. */
 export function addColor(colors: readonly ShownColor[], hex: string) {
   const own: ShownColor = { at: colors.length, hex, raw: hex, isFixed: true };

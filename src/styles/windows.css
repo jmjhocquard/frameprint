@@ -47,7 +47,9 @@
   }
 
   .film-bar .button,
-  .section-head .button {
+  .frame-card :is(.button, .icon-button),
+  .section-head .button,
+  .frame-colors {
     height: 2.75rem;
   }
 
@@ -72,8 +74,46 @@
   }
 
   .timeline {
-    gap: 0.25rem;
+    --card: max(6.5rem, calc(var(--film-height, 3.5rem) + 2.5rem));
     padding-block: 0.25rem 0.375rem;
+  }
+
+  .film-side {
+    gap: 0.25rem;
+  }
+}
+
+/* The marked frame stands above the film, where there is no room for both side by side */
+
+@media (max-width: 899px) {
+  .timeline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .frame-card {
+    grid-template-columns: auto minmax(0, 1fr);
+    min-height: var(--card);
+  }
+
+  .marked {
+    width: calc(var(--card) * 1.8);
+  }
+
+  .frame-card[data-folded] {
+    grid-template: "head" auto / minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .frame-card[data-folded] .moment-words {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.625rem;
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1099px) {
+  .marked {
+    width: calc(var(--card) * 1.25);
   }
 }
 
@@ -102,6 +142,7 @@
     grid-template:
       "toolbar" 3.25rem
       "stage" minmax(0, 1fr)
+      "timeline" auto
       "panels" auto / minmax(0, 1fr);
   }
 
@@ -169,14 +210,10 @@
     bottom: auto;
   }
 
-  /* Scenes, and the size of the film, in one row. */
-  .film-bar .scene-steps {
-    gap: 0;
-  }
-
-  .film-bar .icon-button {
-    width: 2.25rem;
-    min-width: 0;
+  /* Without a panel, they lie over the row between the marked frame and the film. */
+  .workspace:has(> .timeline) .notices {
+    position: fixed;
+    bottom: calc(9.125rem + env(safe-area-inset-bottom));
   }
 
   .looks,
@@ -196,34 +233,112 @@
     max-height: 26dvh;
   }
 
-  .moment-words {
-    flex: 1 1 0;
+  .strip {
+    height: 5.25rem;
+    max-height: none;
+  }
+}
+
+/* On a phone the picture stands beside the time, and the colors have the whole width. */
+@media (max-width: 599px), (max-height: 499px) {
+  .timeline {
+    gap: 0.25rem;
+    padding: 0.5rem 0.75rem 0.375rem;
   }
 
-  .strip {
-    flex: none;
-    height: 6.375rem;
-    max-height: none;
+  .frame-card:not([data-folded]) {
+    grid-template: "picture head" auto "colors colors" auto "use use" auto / 43% minmax(0, 1fr);
+    gap: 0.375rem 0.625rem;
+    min-height: 0;
+  }
+
+  .marked {
+    width: auto;
+    min-height: 0;
+  }
+
+  .frame-card:not([data-folded]) .frame-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0;
+  }
+
+  .frame-card:not([data-folded]) .moment-words {
+    grid-column: 1 / 3;
+  }
+
+  .frame-card:not([data-folded]) .use-toggle {
+    grid-column: 2 / 4;
+    margin-left: 0.25rem;
+  }
+
+  .use-toggle {
+    min-width: 0;
+    padding-inline: 0.5rem;
+  }
+
+  .film-side {
+    gap: 0.125rem;
+  }
+
+  .film-bar .scene-steps {
+    gap: 0;
+  }
+}
+
+@media (max-height: 499px) {
+  .use-toggle svg {
+    display: none;
+  }
+}
+
+@media (max-width: 599px) {
+  .frame-card[data-folded] .moment-words {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+@media (max-height: 499px) and (max-width: 779px) {
+  .use-color > .secondary {
+    display: none;
+  }
+
+  .film-bar .icon-button {
+    min-width: 2.25rem;
+  }
+}
+
+/* The smallest phones have no room for more than the words of a button. */
+@media (max-width: 379px) {
+  .use-toggle svg,
+  .use-color > .secondary,
+  .frame-card[data-folded] .frame-more > :not(.frame-fold) {
+    display: none;
+  }
+
+  .frame-card:not([data-folded]) {
+    grid-template-columns: 35% minmax(0, 1fr);
+  }
+
+  .frame-card:not([data-folded]) .use-toggle {
+    margin-left: 0;
   }
 }
 
 @media (max-height: 499px) and (min-width: 600px), (max-height: 399px) {
   .workspace {
-    grid-template-rows: 2.75rem minmax(0, 1fr) 0;
+    grid-template:
+      "toolbar toolbar toolbar" 2.75rem
+      "panels stage timeline" minmax(0, 1fr) / auto minmax(0, 1fr) auto;
   }
 
-  /* The controls of the scenes fill the rows together with those around them. */
-  .panel .scene-steps {
-    display: contents;
-  }
-
-  /* Beside each other in the first row. */
-  .panel .film-bar .moment-words {
-    flex-basis: 6rem;
-  }
-
-  .use-toggle {
-    min-width: 6.25rem;
+  /* Beside the poster, as high as the window. */
+  .timeline {
+    align-content: space-between;
+    width: clamp(17.5rem, 38vw, 20rem);
+    overflow-y: auto;
+    scrollbar-width: none;
   }
 
   .rail-tab {
@@ -232,8 +347,7 @@
   }
 
   .strip {
-    flex: none;
-    height: 5rem;
+    height: 4.75rem;
     max-height: none;
   }
 }

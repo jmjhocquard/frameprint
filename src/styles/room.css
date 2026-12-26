@@ -3,9 +3,9 @@
 .workspace {
   display: grid;
   grid-template:
-    "toolbar toolbar toolbar" 2.75rem
-    "panels stage column" minmax(0, 1fr)
-    "timeline timeline timeline" auto / auto minmax(0, 1fr) auto;
+    "toolbar toolbar" 2.75rem
+    "panels stage" minmax(0, 1fr)
+    "timeline timeline" auto / auto minmax(0, 1fr);
   height: 100dvh;
   overflow: hidden;
   background: var(--rail);

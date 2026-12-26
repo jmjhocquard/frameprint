@@ -1,17 +1,60 @@
 import { Button } from '@base-ui/react/button';
-import { frameHex } from '../core/film.ts';
+import { Popover } from '@base-ui/react/popover';
+import { Radio } from '@base-ui/react/radio';
+import { RadioGroup } from '@base-ui/react/radio-group';
+import { type ReactNode, useState } from 'react';
+import { type Frame, frameHex } from '../core/film.ts';
 import { formatTime } from '../core/sampling.ts';
 import { indexAt } from '../core/selection.ts';
+import { addColor, MAX_COLORS } from '../doc/colors.ts';
+import type { Element, FigureElement, TextElement } from '../doc/document.ts';
+import { setElement, setIn, setPaper, setStyle } from '../doc/edit.ts';
 import { freeNeighbor, moveSample, swappedFrom, swapSample } from '../editor/moments.ts';
+import { compositionOf } from '../poster/compositions/index.ts';
+import { colorUse } from '../state/coloruse.ts';
 import { MAX_FRAMES } from '../state/film.ts';
-import { canRead } from '../state/studio.ts';
+import { canRead, docOf, filmOf } from '../state/studio.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
-import { markedFrame, studio, useDoc, useFilm, useStudio } from './context.ts';
-import { editSelection, useParts } from './FilmTools.tsx';
+import { NARROW, useMedia } from '../ui/useMedia.ts';
+import {
+  fonts,
+  markedFrame,
+  poster,
+  studio,
+  useDoc,
+  useFilm,
+  usePoster,
+  useStudio,
+} from './context.ts';
+import { editSelection, OnlyThisScene, type Part, useParts } from './FilmTools.tsx';
 import { copyText, type Option, Section, Segments } from './fields.tsx';
+import { nameOf } from './names.ts';
+import { useInsteadOfPanel } from './overPanel.ts';
 import { putOnPoster } from './PicturePicker.tsx';
 import { METHODS } from './panels/Artwork.tsx';
+import { stepFrame } from './shortcuts.ts';
+import { isFrameOpen, useAtom } from './ui.ts';
+import { showFrame } from './workspace.ts';
+
+/**
+ * Where the film stands: below the stage, on a phone below or beside the poster, or, where there is
+ * no room for either, in its panel.
+ */
+export type FilmPlace = 'dock' | 'phone' | 'side' | 'panel';
+
+/** Whether the row above the film has room for more than the way from scene to scene. */
+export function useSceneInBar(place: FilmPlace) {
+  const [isNarrow, isWide] = [useMedia(NARROW), useMedia('(min-width: 1100px)')];
+  return place === 'dock' && (isNarrow || isWide);
+}
+
+/** What is known about a moment, in words. */
+const PART_WORDS: Record<Part, string> = {
+  ...{ picture: 'in the poster', colors: 'only its colors', none: 'not in the poster' },
+};
+export const wordsFor = (frame: Frame, part: Part, hex: string) =>
+  [formatTime(frame.time), hex.toUpperCase(), PART_WORDS[part]].join(', ');
 
 /** Moments that one press reads around the marked frame. */
 const CLOSER = 24;
@@ -47,7 +90,7 @@ function decideOn(time: number, use: Choice) {
 }
 
 /** The one decision that is made again and again while looking through a film. */
-export function UseToggle() {
+function UseToggle() {
   const { frame, isUsed, isReading } = useMarked();
   return (
     <Button
@@ -57,6 +100,263 @@ export function UseToggle() {
     >
       <Icon name={isUsed ? 'Prohibit' : 'Plus'} size={14} /> {isUsed ? 'Leave out' : 'Use frame'}
     </Button>
+  );
+}
+
+/** To the frame beside the marked one, which a finger could not hit on the film. */
+function FrameSteps() {
+  const { frames } = useFilm();
+  const frame = useStudio(markedFrame);
+  const index = frame ? indexAt(frames, frame.time) : -1;
+  return (
+    <div className="frame-steps">
+      <IconButton
+        label="Frame before"
+        shortcut="←"
+        side="top"
+        disabled={index <= 0}
+        onClick={() => stepFrame(-1)}
+      >
+        <Icon name="CaretLeft" size={16} />
+      </IconButton>
+      <IconButton
+        label="Frame after"
+        shortcut="→"
+        side="top"
+        disabled={index < 0 || index >= frames.length - 1}
+        onClick={() => stepFrame(1)}
+      >
+        <Icon name="CaretRight" size={16} />
+      </IconButton>
+    </div>
+  );
+}
+
+/** When it is, and what the poster makes of it. */
+function MomentWords() {
+  const { frame, part } = useMarked();
+  const film = useFilm();
+  const trait = frame && film.traits[indexAt(film.frames, frame.time)];
+  const words = [
+    PART_WORDS[part],
+    ...(trait?.dark ? ['dark'] : []),
+    ...(trait?.fade ? ['fade'] : trait?.flat ? ['one even tone'] : []),
+    ...(trait?.repeat ? ['like the one before'] : []),
+    ...(trait?.credits ? ['end credits'] : []),
+  ].join(', ');
+  return (
+    <p className="moment-words" title={frame && words}>
+      {frame ? (
+        <>
+          <span className="number marked-time">{formatTime(frame.time)}</span>
+          <span className="visually-hidden">, </span>
+          <span className="moment-part">{words}</span>
+        </>
+      ) : (
+        <span className="moment-part">No frame yet</span>
+      )}
+    </p>
+  );
+}
+
+/** What a color can be given to besides the paper and the palette: what is selected, or the title. */
+type Inked = TextElement | FigureElement;
+const isInked = (element: Element | undefined): element is Inked =>
+  element?.kind === 'text' || element?.kind === 'figure';
+const isTitle = (element: Element) => element.kind === 'text' && element.source === 'title';
+function useInked(): Inked | undefined {
+  const { elements } = useDoc();
+  const selected = useStudio((state) => state.selected);
+  const only = selected.length === 1 ? elements.find(({ id }) => id === selected[0]) : undefined;
+  const found = isInked(only) ? only : elements.find(isTitle);
+  return isInked(found) && found.visible ? found : undefined;
+}
+
+function addToPalette(hex: string) {
+  const shown = poster.get();
+  if (!shown) return;
+  studio.edit('Add color', setIn('palette', addColor(shown.scene.palette, hex)));
+  const doc = docOf(studio.getState());
+  const { duration } = filmOf(studio.getState());
+  const { book } = fonts.getState();
+  const { label, usesMethod } = compositionOf(doc.art.composition);
+  const film = { samples: shown.samples, duration };
+  const isSeen =
+    doc.elements.some(({ kind, visible }) => kind === 'swatches' && visible) ||
+    !book ||
+    colorUse(doc, film, book).palette;
+  if (isSeen) studio.announce(`${hex} is in the palette`);
+  else if (usesMethod && !doc.palette.snap) {
+    studio.notify('info', `Added to the palette. ${label} shows a color of every frame instead.`, {
+      label: 'Use the palette',
+      run: () => studio.edit('Only palette colors', setIn('palette', { snap: true })),
+    });
+  } else studio.notify('info', `Added to the palette, which ${label} does not show.`);
+}
+
+/** Puts a color of the frame on the poster, each in one step for undo. */
+function UseColor({ hex }: { hex: string }) {
+  const doc = useDoc();
+  const palette = usePoster()?.scene.palette ?? [];
+  const { ground, label } = compositionOf(doc.art.composition);
+  const inked = useInked();
+  const own = inked && (inked.kind === 'text' ? inked.style.color : inked.color);
+  const name = !inked || isTitle(inked) ? 'Title' : nameOf(inked);
+  const isIn = palette.some((color) => color.hex === hex);
+  const isFull = palette.length >= MAX_COLORS;
+  const ink = () => {
+    if (!inked) return;
+    const { id, kind } = inked;
+    const change =
+      kind === 'text'
+        ? setStyle(id, { color: hex })
+        : setElement<FigureElement>(id, { color: hex });
+    studio.edit('Color', change);
+    studio.announce(`${name} is ${hex}`);
+  };
+  return (
+    <fieldset className="use-color">
+      <legend className="visually-hidden">Use {hex} on the poster</legend>
+      <span className="secondary" aria-hidden="true">
+        Use on
+      </span>
+      <Button
+        className="button quiet"
+        aria-label="Color the paper"
+        title={ground ? `${label} colors the whole sheet itself` : 'Print on this color'}
+        disabled={ground !== undefined || doc.paper === hex}
+        focusableWhenDisabled
+        onClick={() => {
+          studio.edit('Paper', setPaper(hex));
+          studio.announce(`The paper is ${hex}`);
+        }}
+      >
+        Paper
+      </Button>
+      <Button
+        className="button quiet"
+        aria-label="Add to the palette"
+        title={isIn ? 'In the palette' : isFull ? 'The palette is full' : 'Add it to the palette'}
+        disabled={palette.length === 0 || isIn || isFull}
+        focusableWhenDisabled
+        onClick={() => addToPalette(hex)}
+      >
+        Palette
+      </Button>
+      <Button
+        className="button quiet"
+        aria-label={name === 'Title' ? 'Color the title' : `Color ${name}`}
+        title={inked ? `Set ${name} in this color` : 'The poster shows no title'}
+        disabled={!inked || inked.locked || own === hex}
+        focusableWhenDisabled
+        onClick={ink}
+      >
+        <span className="use-color-name">{name}</span>
+      </Button>
+    </fieldset>
+  );
+}
+
+/** The colors of a frame, of which one is chosen, and what can be done with that one. */
+function FrameColors({ frame }: { frame: Frame }) {
+  const { method } = useDoc().art;
+  const reading = frameHex(frame, method);
+  // Two main colors can round to the same value.
+  const colors = [
+    ...new Set([
+      reading,
+      ...frame.palette.map(({ rgb }) => frameHex({ ...frame, vivid: rgb }, 'vivid')),
+    ]),
+  ];
+  // Another frame begins with the color that the poster takes from it.
+  const [chosen, choose] = useState({ time: frame.time, hex: reading });
+  const isKept = chosen.time === frame.time && colors.includes(chosen.hex);
+  const hex = isKept ? chosen.hex : reading;
+  return (
+    <>
+      <RadioGroup
+        className="frame-colors"
+        aria-label="Colors of this frame"
+        value={hex}
+        onValueChange={(next) => choose({ time: frame.time, hex: next as string })}
+      >
+        {colors.map((color) => (
+          <Radio.Root
+            key={color}
+            value={color}
+            className="frame-color"
+            style={{ background: color }}
+            aria-label={color === reading ? `${color}, the ${method} color` : color}
+            title={
+              color === reading
+                ? `${color.toUpperCase()}, ${METHODS.find(({ value }) => value === method)?.label}`
+                : color.toUpperCase()
+            }
+          />
+        ))}
+      </RadioGroup>
+      <div className="frame-color-row">
+        <Button
+          className="button quiet number copy-color"
+          aria-label={
+            hex === reading ? `Copy ${hex}, the ${method} color` : `Copy ${hex}, a main color`
+          }
+          title="Copy"
+          onClick={() => void copyText(hex)}
+        >
+          <span className="chip" style={{ background: hex }} />
+          {hex.toUpperCase()}
+        </Button>
+        <UseColor hex={hex} />
+      </div>
+    </>
+  );
+}
+
+/**
+ * The marked frame beside the film: its picture, its time and its colors, and what the poster gets of
+ * them. What is needed less often is in a window of its own.
+ */
+export function FrameCard({ place }: { place: FilmPlace }) {
+  const frame = useStudio(markedFrame);
+  const isNarrow = useMedia(NARROW);
+  const isHigh = useMedia(place === 'phone' ? '(min-height: 700px)' : '(min-height: 900px)');
+  const wanted = useAtom(isFrameOpen);
+  // Beside the film it takes no room from the poster.
+  const canFold = place === 'phone' || (place === 'dock' && isNarrow);
+  const isOpen = !canFold || (wanted ?? isHigh);
+  const isStacked = isOpen && place !== 'dock';
+  const more = (
+    <div className="frame-more">
+      <FrameOptions hasScene={!useSceneInBar(place)} />
+      {canFold && (
+        <IconButton
+          className="frame-fold"
+          label={isOpen ? 'Hide the picture and its colors' : 'Show the picture and its colors'}
+          side="top"
+          aria-expanded={isOpen}
+          onClick={() => showFrame(!isOpen)}
+        >
+          <Icon name="CaretDown" size={16} />
+        </IconButton>
+      )}
+    </div>
+  );
+  return (
+    <section className="frame-card" aria-label="Marked frame" data-folded={!isOpen || undefined}>
+      {isOpen && (
+        <div className="marked">{frame?.picture && <img src={frame.picture} alt="" />}</div>
+      )}
+      <div className="frame-head">
+        <MomentWords />
+        {/* In the order in which they are seen. */}
+        {isStacked && more}
+        <FrameSteps />
+        <UseToggle />
+        {!isStacked && more}
+      </div>
+      {isOpen && frame && <FrameColors frame={frame} />}
+    </section>
   );
 }
 
@@ -71,18 +371,44 @@ const BY_HAND: readonly Option<Choice>[] = [
   { value: 'never', label: 'No' },
 ];
 
-/** Everything about the marked frame: what it looks like, its colors and its part in the poster. */
-export function FrameSection() {
+function FrameOptions({ hasScene }: { hasScene: boolean }): ReactNode {
+  const hasFrame = useStudio(markedFrame) !== undefined;
+  const instead = useInsteadOfPanel();
+  return (
+    <Popover.Root>
+      <Popover.Trigger
+        className="icon-button"
+        aria-label="More about this frame"
+        title="More about this frame"
+        disabled={!hasFrame}
+      >
+        <Icon name="DotsThree" size={20} />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner
+          className="positioner"
+          collisionPadding={8}
+          {...(instead?.positioner ?? { side: 'top', align: 'start', sideOffset: 8 })}
+        >
+          <Popover.Popup className="popover frame-options" aria-label="This frame">
+            <FrameSettings />
+            {hasScene && <OnlyThisScene />}
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
+/** Its part in the poster: whether it is there, in whose place, and which one it is. */
+function FrameSettings() {
   const film = useFilm();
   const { frame, samples, selection, place, part, isUsed, ...rest } = useMarked();
   const { hasFew, isByHand, choice, isReading } = rest;
-  const { method } = useDoc().art;
   const isBusy = useStudio((state) => state.job !== null) || isReading;
   const canReadMore = useStudio(canRead);
   if (!frame) return null;
   const { time } = frame;
-  const reading = frameHex(frame, method);
-  const colors = frame.palette.map(({ rgb }) => frameHex({ ...frame, vivid: rgb }, 'vivid'));
   const times = samples.map((s) => s.time);
   const [earlier, later] = [-1, 1].map((step) =>
     isUsed ? freeNeighbor(film.frames, times, time, step as -1 | 1) : null,
@@ -122,36 +448,7 @@ export function FrameSection() {
               ? 'This frame shows the end credits.'
               : null;
   return (
-    <Section title="Marked frame">
-      <figure className="marked">
-        {frame.picture && <img src={frame.picture} alt="" />}
-        <figcaption>
-          <span className="number marked-time">{formatTime(time)}</span>
-          <Button
-            className="button quiet number"
-            aria-label={`Copy ${reading}, the ${method} color`}
-            title={METHODS.find(({ value }) => value === method)?.label}
-            onClick={() => void copyText(reading)}
-          >
-            <span className="chip" style={{ background: reading }} />
-            {reading.toUpperCase()}
-          </Button>
-        </figcaption>
-      </figure>
-      <div className="chips joined">
-        {colors.map((hex, i) => (
-          <Button
-            // Two main colors can round to the same value.
-            // biome-ignore lint/suspicious/noArrayIndexKey: see above
-            key={i}
-            className="chip"
-            style={{ background: hex }}
-            aria-label={`Copy ${hex}`}
-            title={hex.toUpperCase()}
-            onClick={() => void copyText(hex)}
-          />
-        ))}
-      </div>
+    <Section title="This frame">
       <Segments
         label="On the poster"
         value={isByHand ? (isUsed ? 'always' : 'never') : choice}

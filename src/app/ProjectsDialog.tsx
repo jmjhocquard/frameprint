@@ -11,7 +11,7 @@ import { leaveFor } from './leave.ts';
 import { Modal } from './Modal.tsx';
 import { newProject } from './Toolbar.tsx';
 import { TryFilms } from './TryFilms.tsx';
-import { dialog, useStepFocus } from './ui.ts';
+import { dialog, foldFilmPanel, useStepFocus } from './ui.ts';
 
 const dateText = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' });
 const nameOf = ({ name, about }: ProjectEntry) => name ?? (about.title.trim() || 'Untitled');
@@ -42,8 +42,10 @@ function Entry(props: { entry: ProjectEntry; onChange: () => Promise<void> }) {
         if (error instanceof UnkeptError) throw error;
         return false;
       });
-      if (isThere) dialog.set(null);
-      else studio.notify('error', `${label} is damaged and could not be opened.`);
+      if (isThere) {
+        dialog.set(null);
+        foldFilmPanel();
+      } else studio.notify('error', `${label} is damaged and could not be opened.`);
     });
   };
 

@@ -6,7 +6,7 @@ import { docOf } from '../state/studio.ts';
 import { FontError } from '../type/woff2.ts';
 import { fonts, keeper, studio } from './context.ts';
 import { leaveFor } from './leave.ts';
-import { presetsChanged } from './ui.ts';
+import { foldFilmPanel, presetsChanged } from './ui.ts';
 
 export const VIDEO_TYPES = 'video/*,.mp4,.m4v,.mov,.webm,.mkv';
 export const PROJECT_TYPES = '.frameprint,.json,application/json';
@@ -89,6 +89,7 @@ async function openJson(file: File): Promise<void> {
     const project = readProject(source);
     await leaveFor(async (isForced) => {
       await keeper.take(project, isForced);
+      foldFilmPanel();
       const missing = fonts.missingFamilies(docOf(studio.getState()));
       studio.notify(
         'info',
@@ -109,7 +110,9 @@ export function openFile(file: File): Promise<unknown> {
   if (/\.(json|frameprint)$/i.test(file.name) || file.type === 'application/json') {
     return openJson(file);
   }
-  return studio.importFile(file);
+  const reading = studio.importFile(file);
+  foldFilmPanel();
+  return reading;
 }
 
 export async function importFilm() {

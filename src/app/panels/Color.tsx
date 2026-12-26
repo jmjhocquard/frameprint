@@ -8,6 +8,7 @@ import { formatTime } from '../../core/sampling.ts';
 import {
   addColor,
   arrangeColors,
+  MAX_COLORS,
   moveColor,
   releaseOrder,
   removeColor,
@@ -55,9 +56,6 @@ const ORDERS: readonly { value: PaletteSettings['order']; label: string }[] = [
   { value: 'time', label: 'As they appear in the film' },
   { value: 'custom', label: 'My own order' },
 ];
-
-/** Colors that a palette can have. */
-const MOST = 16;
 
 const edit = (label: string, change: Partial<PaletteSettings>, key?: string) =>
   studio.edit(label, setIn('palette', change), key ?? null);
@@ -352,7 +350,7 @@ export function ColorPanel() {
           <Button
             className="button quiet"
             title={marked && `Adds ${frameHex(marked, art.method)}, the color of the marked frame`}
-            disabled={!marked || colors.length === 0 || colors.length >= MOST}
+            disabled={!marked || colors.length === 0 || colors.length >= MAX_COLORS}
             focusableWhenDisabled
             onClick={() =>
               marked && edit('Add color', addColor(colors, frameHex(marked, art.method)))
@@ -368,7 +366,7 @@ export function ColorPanel() {
           label="Number of colors"
           value={palette.size}
           isWhole
-          {...{ min: 2, max: MOST, step: 1, usual: DEFAULT_PALETTE.size }}
+          {...{ min: 2, max: MAX_COLORS, step: 1, usual: DEFAULT_PALETTE.size }}
           onChange={(size) => edit('Number of colors', { size }, 'size')}
         />
         <Picker

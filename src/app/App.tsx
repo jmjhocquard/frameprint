@@ -14,12 +14,12 @@ import {
 import { filmOf } from '../state/studio.ts';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
-import { COMPACT, LOW, ROOMY, useMedia, VAST } from '../ui/useMedia.ts';
+import { COMPACT, LOW, ROOMY, TINY, useMedia, VAST } from '../ui/useMedia.ts';
 import { fonts, keeper, studio, useDoc, useFonts, usePoster, useStudio } from './context.ts';
 import ExportDialog from './ExportDialog.tsx';
-import { FrameSection } from './FrameTools.tsx';
+import type { FilmPlace } from './FrameTools.tsx';
 import { openFile, VIDEO_TYPES } from './files.ts';
-import { Inspector, Selected } from './Inspector.tsx';
+import { Selected } from './Inspector.tsx';
 import { LeaveDialog } from './LeaveDialog.tsx';
 import { DemoNote, Notices } from './Notices.tsx';
 import ProjectsDialog from './ProjectsDialog.tsx';
@@ -38,10 +38,15 @@ import { Timeline } from './Timeline.tsx';
 import { saveProjectFile, Toolbar } from './Toolbar.tsx';
 import {
   catchFocus,
+  columnCover,
   hasColumn as columnShown,
   columnWidth,
+  DOUBLE,
   dialog,
+  filmHeight,
+  focusFilm,
   focusStage,
+  foldFilmPanel,
   isColumnOpen,
   isPreview,
   isStarting,
@@ -142,8 +147,8 @@ async function begin() {
     await restoreWorkspace();
     // The project opens without its imported fonts too, and says which ones are missing.
     await fonts.restoreLocal().catch(() => undefined);
-    // The film is there already, so the work goes on with what is made of it.
-    if ((await keeper.resume()) && openPanel.get() === 'film') openPanel.set('looks');
+    // The film is there already, so the work goes on at the poster and at its frames.
+    if (await keeper.resume()) foldFilmPanel();
   } catch {
     // Without a store the app starts as on a first visit.
   }
@@ -182,10 +187,13 @@ const pixels = (size: number) => `${size}px`;
  */
 function Shell(props: { isAlone: boolean; panel: Reach; children: ReactNode }) {
   const { isAlone, panel, children } = props;
+  const film = useAtom(filmHeight);
   const sizes = {
     '--panel-width': pixels(useAtom(panelWidth) ?? panel.usual),
     '--column-width': pixels(useAtom(columnWidth) ?? COLUMN.usual),
     '--sheet-share': `${useAtom(sheetShare) ?? SHEET.usual}dvh`,
+    // Without one, the usual height goes by that of the window.
+    ...(film !== null && { '--film-height': pixels(film) }),
   } as CSSProperties;
   const [isDropping, setDropping] = useState(false);
   const activity = useActivity();
@@ -304,7 +312,11 @@ function Workspace() {
     wasAlone.current = isAlone;
   }, [isAlone]);
 
-  const hasDock = !isAlone && !isCompact && !isLow;
+  const isTiny = useMedia(TINY);
+  const place: FilmPlace = isTiny ? 'panel' : isCompact ? 'phone' : isLow ? 'side' : 'dock';
+  // On a phone an open panel lies where the film is, so that the poster keeps its size.
+  const isCovered = useAtom(openPanel) !== null && place !== 'dock';
+  const hasFilm = !isAlone && place !== 'panel' && !isCovered;
   return (
     <Shell isAlone={isAlone} panel={panel}>
       <p className="visually-hidden" role="status">
@@ -332,30 +344,22 @@ function Workspace() {
       ) : (
         <Toolbar />
       )}
-      <Panels {...{ isCompact, hasColumn, isLow, isHidden: isAlone, panel }} />
+      <Panels {...{ isCompact, hasColumn, place, isHidden: isAlone, panel }} />
       <main className="stage-area">
         <Stage hasBar={isCompact || isLow} />
         <DemoNote />
-        <Notices film={isAlone ? null : hasDock ? 'dock' : 'panel'} />
+        <Notices film={hasFilm ? 'dock' : isTiny && !isAlone ? 'panel' : null} />
       </main>
-      {!isAlone && hasColumn && (
-        <aside className="column" aria-label="Properties">
-          <Splitter
-            {...{ reach: COLUMN, label: 'Width of the properties', edge: 'left' }}
-            measure={(edge) => edge.parentElement?.clientWidth}
-          />
-          <div className="inspector">
-            <Inspector />
-          </div>
-        </aside>
-      )}
-      {hasDock && (
-        <section className="timeline" aria-label="Film">
-          <Splitter
-            {...{ reach: FILM, label: 'Height of the film', edge: 'top' }}
-            measure={(edge) => edge.parentElement?.querySelector('.strip')?.clientHeight}
-          />
-          <Timeline />
+      {!isAlone && hasColumn && <Properties />}
+      {hasFilm && (
+        <section className="timeline" aria-label="Film" data-place={place}>
+          {place === 'dock' && (
+            <Splitter
+              {...{ reach: FILM, label: 'Height of the film', edge: 'top' }}
+              measure={(edge) => edge.parentElement?.querySelector('.strip')?.clientHeight}
+            />
+          )}
+          <Timeline place={place} />
         </section>
       )}
       <Dialogs />
@@ -363,14 +367,46 @@ function Workspace() {
   );
 }
 
+/** What is selected, in a column over the edge of the stage for as long as something is. */
+function Properties() {
+  const isSelecting = useStudio((state) => state.selected.length > 0);
+  const width = useAtom(columnWidth) ?? COLUMN.usual;
+  const [isShown, setShown] = useState(false);
+  useEffect(() => {
+    if (!isSelecting) return;
+    // The second click of two must not find the poster in another place.
+    const timer = setTimeout(() => setShown(true), DOUBLE);
+    return () => {
+      clearTimeout(timer);
+      setShown(false);
+    };
+  }, [isSelecting]);
+  useEffect(() => {
+    columnCover.set(isShown ? width : 0);
+    return () => columnCover.set(0);
+  }, [isShown, width]);
+  if (!isShown || !isSelecting) return null;
+  return (
+    <aside className="column" aria-label="Properties">
+      <Splitter
+        {...{ reach: COLUMN, label: 'Width of the properties', edge: 'left' }}
+        measure={(edge) => edge.parentElement?.clientWidth}
+      />
+      <div className="inspector">
+        <Selected />
+      </div>
+    </aside>
+  );
+}
+
 function Panels(props: {
   isCompact: boolean;
   hasColumn: boolean;
-  isLow: boolean;
+  place: FilmPlace;
   isHidden: boolean;
   panel: Reach;
 }) {
-  const { isCompact, hasColumn, isLow, isHidden, panel } = props;
+  const { isCompact, hasColumn, place, isHidden, panel } = props;
   const open = useAtom(openPanel);
   const isSelecting = useStudio((state) => state.selected.length > 0);
   /** What was open before a click or a key press, to tell the second one on a tab from the first. */
@@ -386,7 +422,7 @@ function Panels(props: {
     wasSelecting.current = isSelecting;
   }, [isSelecting]);
   if (isHidden) return null;
-  const hasFilm = isCompact || isLow;
+  const isOverFilm = place === 'phone' || place === 'side';
   return (
     <Tabs.Root
       className="panels"
@@ -435,12 +471,24 @@ function Panels(props: {
             scale={() => (isCompact ? 100 / innerHeight : 1)}
           />
           <div className="panel-body">
-            <h2 className="panel-title">{label}</h2>
+            <div className="panel-head">
+              <h2 className="panel-title">{label}</h2>
+              {isOverFilm && (
+                <IconButton
+                  label="Back to the film"
+                  onClick={() => {
+                    openPanel.set(null);
+                    catchFocus(focusFilm);
+                  }}
+                >
+                  <Icon name="X" size={18} />
+                </IconButton>
+              )}
+            </div>
             {id === 'film' && <Begin isAbove />}
-            {id === 'film' && hasFilm && <Timeline isInPanel />}
+            {id === 'film' && place === 'panel' && <Timeline place="panel" />}
             {id === 'layers' && showsSelected && <Selected />}
             <Panel />
-            {id === 'film' && !hasColumn && <FrameSection />}
           </div>
         </Tabs.Panel>
       ))}

@@ -9,14 +9,14 @@ import { modeChange, ORDERS, type Order, orderSamples } from '../../editor/momen
 import { isDemo } from '../../state/film.ts';
 import { canRead, fileOf } from '../../state/studio.ts';
 import { Icon } from '../../ui/Icon.tsx';
-import { COMPACT, LOW, useMedia } from '../../ui/useMedia.ts';
+import { TINY, useMedia } from '../../ui/useMedia.ts';
 import { studio, useDoc, useFilm, useStudio } from '../context.ts';
 import { isForTrying, openFilmOf } from '../demos.ts';
 import { AddByTime, editSelection, ModePicker, Span, useSamples } from '../FilmTools.tsx';
 import { NumberInput, Section, Toggle } from '../fields.tsx';
 import { chooseFile, importFilm, VIDEO_TYPES } from '../files.ts';
 import { TryFilms, VideoLink } from '../TryFilms.tsx';
-import { catchFocus, focusBeside, focusFilm, focusStage } from '../ui.ts';
+import { catchFocus, focusBeside, focusJobOrFilm } from '../ui.ts';
 
 const ACCURACY = {
   exact: 'Frames were found by the times that are written in the file.',
@@ -28,15 +28,15 @@ const connect = () =>
   void chooseFile(VIDEO_TYPES).then((chosen) => chosen && studio.reconnect(chosen));
 
 /**
- * The way to a film of your own, and films to try before that. On a small screen they come before
- * the film strip until a film has been chosen. From then on, the strip says how far it has been read.
+ * The way to a film of your own, and films to try before that. Where the film is in this panel, they
+ * come before it until a film has been chosen. From then on, the strip says how far it has been read.
  */
 export function Begin({ isAbove }: { isAbove: boolean }) {
   const film = useFilm();
   const isOwn = useStudio(fileOf) !== null;
-  const [isCompact, isLow] = [useMedia(COMPACT), useMedia(LOW)];
+  const isTiny = useMedia(TINY);
   const isOpening = useStudio((state) => state.job?.kind === 'import');
-  if (isAbove !== ((isCompact || isLow) && isDemo(film) && !isOpening)) return null;
+  if (isAbove !== (isTiny && isDemo(film) && !isOpening)) return null;
   // Somebody who brought the video along is not trying things any more.
   if (isOwn || !isForTrying(film)) return null;
   return <Beginning current={openFilmOf(film)?.id} />;
@@ -51,12 +51,7 @@ function Beginning({ current }: { current: string | undefined }) {
       if (!held?.closest('.panel')) return;
       catchFocus(() => {
         if (held.isConnected) return;
-        const cancel = document.querySelector<HTMLElement>('.film-bar .job .button');
-        if (cancel) cancel.focus();
-        // A film to try is there at once, and the list has moved below it.
-        else focusFilm();
-        // Another panel can be open by now, and the film hidden with this one.
-        catchFocus(focusStage);
+        focusJobOrFilm();
       });
     },
     [],

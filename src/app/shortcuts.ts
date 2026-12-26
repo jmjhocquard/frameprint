@@ -1,10 +1,10 @@
 import { frameHex } from '../core/film.ts';
 import { formatTime } from '../core/sampling.ts';
-import { nearestIndex } from '../core/selection.ts';
+import { indexAt } from '../core/selection.ts';
 import { addElement, duplicate, hasRoom, removeElements, reorder } from '../doc/edit.ts';
 import { LIMITS } from '../doc/validate.ts';
 import { docOf, filmOf, selectedElements } from '../state/studio.ts';
-import { keeper, studio } from './context.ts';
+import { keeper, markedFrame, studio } from './context.ts';
 import { chooseFile, openFile, VIDEO_TYPES } from './files.ts';
 import { nudge, placesNow } from './places.ts';
 import { askZoom, dialog, isPreview, singleKeys } from './ui.ts';
@@ -109,17 +109,13 @@ export function add(what: Parameters<typeof addElement>[1], label: string) {
   });
   studio.select([id]);
 }
-export const markedTime = () => {
-  const { marked } = studio.getState();
-  const { frames } = filmOf(studio.getState());
-  return marked ?? frames[Math.floor(frames.length / 2)]?.time ?? 0;
-};
+export const markedTime = () => markedFrame(studio.getState())?.time ?? 0;
 
 /** Marks another frame of the film. The film says so by itself only while it has the focus. */
-function stepFrame(by: number) {
+export function stepFrame(by: number) {
   const { frames } = filmOf(studio.getState());
-  const next =
-    frames[Math.min(frames.length - 1, Math.max(0, nearestIndex(frames, markedTime()) + by))];
+  const at = Math.max(0, indexAt(frames, markedTime()));
+  const next = frames[Math.min(frames.length - 1, Math.max(0, at + by))];
   if (!next) return;
   studio.mark(next.time);
   const hex = frameHex(next, docOf(studio.getState()).art.method);
