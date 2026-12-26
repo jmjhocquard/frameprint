@@ -16,7 +16,7 @@ import { AddByTime, editSelection, ModePicker, Span, useSamples } from '../FilmT
 import { NumberInput, Section, Toggle } from '../fields.tsx';
 import { chooseFile, importFilm, VIDEO_TYPES } from '../files.ts';
 import { TryFilms, VideoLink } from '../TryFilms.tsx';
-import { catchFocus, focusBeside, focusStage } from '../ui.ts';
+import { catchFocus, focusBeside, focusFilm, focusStage } from '../ui.ts';
 
 const ACCURACY = {
   exact: 'Frames were found by the times that are written in the file.',
@@ -53,7 +53,10 @@ function Beginning({ current }: { current: string | undefined }) {
         if (held.isConnected) return;
         const cancel = document.querySelector<HTMLElement>('.film-bar .job .button');
         if (cancel) cancel.focus();
-        else focusStage();
+        // A film to try is there at once, and the list has moved below it.
+        else focusFilm();
+        // Another panel can be open by now, and the film hidden with this one.
+        catchFocus(focusStage);
       });
     },
     [],

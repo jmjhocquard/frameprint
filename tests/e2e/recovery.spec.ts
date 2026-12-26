@@ -207,6 +207,7 @@ test('an import takes the keyboard along only from the button that began it', as
 
   // On a phone its button gives way to the film, which has the one to cancel.
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('.panel .film-bar')).toBeVisible();
   const begin = page.locator('.panel').getByRole('button', { name: 'Import film' });
   await begin.focus();
   const choosing = page.waitForEvent('filechooser');
