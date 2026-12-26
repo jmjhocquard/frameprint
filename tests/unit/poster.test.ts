@@ -241,9 +241,15 @@ describe('what the artwork says about the film', () => {
   });
 
   it('describes the colors truthfully, and only the demo as synthetic', () => {
-    const facts = (over: { composition?: string; method?: Method; film?: Partial<Film> }) => {
+    const facts = (over: {
+      composition?: string;
+      method?: Method;
+      film?: Partial<Film>;
+      facts?: 'short' | 'full';
+    }) => {
       const base = doc({}, over.composition ?? 'barcode');
-      const own = { ...base, art: { ...base.art, method: over.method ?? 'average' } };
+      const layout = { ...base.layout, facts: over.facts ?? 'full' };
+      const own = { ...base, layout, art: { ...base.art, method: over.method ?? 'average' } };
       const element = own.elements.find(({ id }) => id === 'facts') as TextElement;
       return textOf(element, own, film(12, over.film));
     };
@@ -257,6 +263,9 @@ describe('what the artwork says about the film', () => {
     expect(facts({})).toMatch(/12 samples, evenly spaced/);
     expect(facts({ film: { isSynthetic: true } })).toMatch(/Synthetic demo/);
     expect(facts({})).not.toMatch(/Synthetic/);
+    // The short form leaves out how it was made, but never that the demo is no film.
+    expect(facts({ facts: 'short' })).toBe('Running time 0:24');
+    expect(facts({ facts: 'short', film: { isSynthetic: true } })).toMatch(/Synthetic demo/);
   });
 
   it.each(['#f4f3ee', '#ffffff', '#b4b5b2', '#242628', '#808080', '#c81e1e', '#000000'])(
@@ -304,7 +313,7 @@ describe('artwork that can be read', () => {
       const scene = compose({ ...base, art }, dark, book);
       const facts = textOf(
         base.elements.find((e) => e.id === 'facts') as TextElement,
-        { ...base, art },
+        { ...base, art, layout: { ...base.layout, facts: 'full' } },
         dark,
       );
       const fills = flat(artOf(scene).nodes).flatMap((n) =>
@@ -444,16 +453,19 @@ describe('layout schemes', () => {
     word: 'Donaudampfschifffahrtsgesellschaft',
     lines: 'Low\nLight\nFerry',
   };
-  for (const { id } of SCHEMES) {
-    it(`${id} keeps text on the sheet, off the picture and off other text`, () => {
+  const editions = SCHEMES.flatMap(({ id, before }) =>
+    before ? [[id, 1] as const, [id, 2] as const] : [[id, 2] as const],
+  );
+  for (const [id, edition] of editions) {
+    it(`${id} of edition ${edition} keeps text on the sheet, off the picture and off other text`, () => {
       for (const [shape, format] of Object.entries(FORMATS)) {
         for (const [length, title] of Object.entries(titles)) {
           for (const all of [true, false]) {
-            const base = doc({ format }, 'contact');
+            const base = doc({ format, edition }, 'contact');
             const scene = compose(
               {
                 ...base,
-                layout: { ...base.layout, scheme: id },
+                layout: { ...base.layout, scheme: id, facts: all ? 'full' : 'short' },
                 fields: all ? { ...fields, title } : { ...defaultDoc().fields, title },
               },
               film(24),
@@ -525,6 +537,37 @@ describe('layout schemes', () => {
       expect(after.layers.find((l) => l.id === 'title')?.nodes).toHaveLength(layer.nodes.length);
     });
   }
+
+  it('sets nothing smaller than 6.5 points on paper, however much there is to say', () => {
+    for (const [width, height] of [
+      [210, 297],
+      [148, 210],
+      [420, 148],
+    ] as const) {
+      const format = { width, height, unit: 'mm', dpi: 300, bleed: 0 } as const;
+      for (const { id } of SCHEMES) {
+        const base = doc({ format, fields });
+        const layout = { ...base.layout, scheme: id, facts: 'full' as const };
+        const scene = compose({ ...base, layout }, film(24), book);
+        for (const layer of scene.layers) {
+          if (layer.size === undefined || layer.id === 'title') continue;
+          const points = (layer.size * Math.min(width, height) * 72) / 25.4;
+          expect(points, `${id} ${layer.id}`).toBeGreaterThan(6.49);
+        }
+      }
+    }
+  });
+
+  it('sets people larger than what was measured, which is quiet', () => {
+    const base = doc({ fields });
+    const scene = compose(base, film(24), book);
+    const [facts, director] = ['facts', 'director'].map((id) =>
+      scene.layers.find((layer) => layer.id === id),
+    );
+    expect((director?.size ?? 0) / (facts?.size ?? 1)).toBeGreaterThan(1.7);
+    const fills = (facts?.nodes ?? []).map((node) => ('fill' in node ? node.fill : ''));
+    expect(new Set(fills)).toEqual(new Set([scene.quiet]));
+  });
 
   it('does not give a title more room that was made larger after it was moved', () => {
     const at = (size: number) => {

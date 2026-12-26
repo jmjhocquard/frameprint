@@ -274,7 +274,7 @@ interface LookSource {
 }
 
 const PLAIN_LAYOUT: Omit<Layout, 'scheme'> = {
-  ...{ margin: 0.05, gap: 0.04, artShare: 0.8, fullBleed: true, labels: true },
+  ...{ margin: 0.05, gap: 0.04, artShare: 0.8, fullBleed: true, labels: true, facts: 'short' },
 };
 
 const look = ({ id, name, note, layout: [scheme, change], ...source }: LookSource): Preset => {

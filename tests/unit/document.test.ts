@@ -129,6 +129,13 @@ describe('readDoc', () => {
     expect(() => readDoc(withValue('selection.skipCredits', 1))).toThrow(DocError);
   });
 
+  it('keeps the small print of posters from before there was a choice', () => {
+    const { facts: _, ...layout } = copy().layout;
+    expect(readDoc({ ...copy(), layout }).layout.facts).toBe('full');
+    expect(readDoc(copy()).layout.facts).toBe('short');
+    expect(() => readDoc(withValue('layout.facts', 'long'))).toThrow(DocError);
+  });
+
   it('says so when a file is newer than the app', () => {
     expect(() => readDoc({ version: 99 })).toThrow(/newer version/);
   });

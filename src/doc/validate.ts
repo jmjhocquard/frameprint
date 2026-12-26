@@ -208,6 +208,7 @@ export const readLayout = shape<PosterDoc['layout']>({
   artShare: num(0.1, 1),
   fullBleed: bool,
   labels: bool,
+  facts: orUsual(oneOf('short', 'full'), FIRST_DESIGN.layout.facts),
 });
 export const readType = shape<PosterDoc['type']>({ display: voice, text: voice });
 export const readStyle = partial<TextStyle>(styleFields);

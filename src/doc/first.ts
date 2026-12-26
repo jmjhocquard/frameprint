@@ -24,6 +24,7 @@ export const FIRST_DESIGN: Pick<PosterDoc, 'edition' | 'palette' | 'layout' | 't
   },
   layout: {
     ...{ scheme: 'foot', margin: 0.05, gap: 0.04, artShare: 0.8, fullBleed: true, labels: true },
+    facts: 'full',
   },
   type: {
     display: { ...voice, font: 'archivo', weight: 700, tracking: -10, leading: 0.98 },
