@@ -14,7 +14,7 @@ How Frameprint is put together, and why. Related pages: [color](COLOR.md), [the 
 | `src/engine` | Opens, decodes and measures a film, in a worker or with a `<video>` element                      |
 | `src/doc`    | The poster document: its form, edits, formats, looks, and the reading of files                   |
 | `src/type`   | The font library, and the typesetter on top of HarfBuzz                                          |
-| `src/poster` | The 33 artworks and nine layouts, composed into a scene, and the SVG writer                      |
+| `src/poster` | The 39 artworks and nine layouts, composed into a scene, and the SVG writer                      |
 | `src/export` | PNG, JPEG, WebP, PDF and palette files                                                           |
 | `src/state`  | The studio store with undo, projects in the browser's storage, fonts, exports                    |
 | `src/editor` | Geometry of selecting, moving, turning and snapping; the ruler and the moments of the film strip |
@@ -43,7 +43,8 @@ How Frameprint is put together, and why. Related pages: [color](COLOR.md), [the 
 `PosterDoc` is plain, versioned JSON: composition and its parameters, format, layout scheme, palette, paper, and a list of elements with stable ids.
 
 - Places and sizes are stored relative to the sheet, so a change of format keeps them. An element is placed by the layout scheme until it is moved by hand; from then on its own box counts. The scheme keeps its room free, so nothing else moves. Either can be reset.
-- The scan is not part of the document and not of the undo history. Editor state (selection, zoom, panels) is in neither.
+- A document names its edition. A new one gets the defaults of the current version, and one from version 2.0.0, which names none, keeps those it was made with. 58 posters of that version are held to what it drew by `tests/unit/kept-posters.test.ts`.
+- The scan is not part of the document and not of the undo history. Editor state (selection, zoom, panels) is in neither. A look or a font that is only being tried is drawn from a second document on the stage, so trying leaves no trace.
 - Files that are opened are validated field by field, with limits on sizes and counts, and older versions are migrated.
 
 ## Scene

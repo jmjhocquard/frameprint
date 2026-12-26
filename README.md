@@ -6,7 +6,7 @@
 
 ![The Frameprint studio with the film Tears of Steel: looks on the left, a poster of colored ridges in the middle, the marked frame with its colors on the right, and the film strip along the bottom](docs/screenshots/desktop.png)
 
-The app opens on a built-in demo, a color sequence drawn by the code. Its posters say that it is not a film.
+The app opens on a short sequence drawn by the code. No film at hand? Open _Sintel_, _Big Buck Bunny_ or _Tears of Steel_ from the Film panel; their frames come with the app.
 
 ## Gallery
 
@@ -22,22 +22,25 @@ Drop a video on the page. Frameprint reads up to 240 moments of it, each at full
 
 - **Choose the frames:** evenly in time, by scene, where the picture changes, by the most different colors, or by hand. Changing your mind needs no second reading.
 - **Work on the film strip:** set in and out points, go from scene to scene, leave frames out, swap one for its neighbor, or change their order.
+- **Leave out what says little:** dark frames, even tones, repeats and end credits are skipped on a new poster, and can be brought back.
 - **Look closer:** read more moments around a place, up to 600 for a film.
 - **Know what you see:** the app says whether each frame was found by the times in the file, checked against them, or could not be checked.
 
 ### Choose an artwork
 
-![All 33 artworks, drawn from the same film](docs/artwork/artworks.jpg)
+![All 39 artworks, drawn from the same film](docs/artwork/artworks.jpg)
 
-There are 33, each with settings of its own: color fields, photographs, abstract forms, lettering and analysis. Sixteen **looks** combine an artwork with type, paper and layout. Save your own looks, and share them as files.
+There are 39, each with settings of its own: color fields, photographs, abstract forms, lettering and analysis. For artworks with one large picture, Frameprint suggests six frames that carry it.
+
+22 **looks** combine an artwork with type, paper and layout. Rest the pointer on one to see it on your poster, and click to keep it; decide whether it may change the artwork, the colors, the type or the layout. Search them, star the ones you like, save your own, and share those as files.
 
 ### Work with color
 
-Every frame has seven colors to choose from, among them its average, its largest group and the one that stands out. The film as a whole gets a palette of 2 to 16 colors. Lock some, merge others, sort them, shift their lightness, saturation and contrast, or replace one with your own. Export the palette as CSS, JSON, GPL or ASE. [How colors are measured](docs/COLOR.md)
+Every frame has seven colors to choose from, among them its average, its largest group and the one that stands out. The film as a whole gets a palette of 2 to 16 colors. Lock some, merge others, sort them, shift their lightness, saturation and contrast, or replace one with your own. Each color shows where in the film it is, with the frames that have most of it. Export the palette as CSS, JSON, GPL or ASE. [How colors are measured](docs/COLOR.md)
 
 ### Set the type
 
-The library has 89 open font families from 34 foundries and designers, with 18 ready pairings. 33 of the families have a variable weight. Search by name, foundry, designer or kind, mark favorites, or bring your own TTF, OTF or WOFF2 file. Fields for title, director, year, credits and more place themselves, and any text can be set by hand: size, spacing, alignment, case, direction and color. [The fonts and their makers](docs/FONTS.md)
+The library has 89 open font families from 34 foundries and designers, with 19 ready pairings. 33 of the families have a variable weight. Search by name, foundry, designer or kind, and see a font on the poster before you choose it. Mark favorites, or bring your own TTF, OTF or WOFF2 file. Fields for title, director, year, credits and more place themselves, and any text can be set by hand: size, spacing, alignment, case, direction and color. [The fonts and their makers](docs/FONTS.md)
 
 ### Move everything
 
@@ -138,7 +141,7 @@ To test in WebKit too, install it with `pnpm exec playwright install --with-deps
 
 ### Tests
 
-About 600 unit tests cover color, selection, the poster document, all artworks in several formats, type and the file writers. The browser tests run the production build in Chromium, Firefox and WebKit: they import numbered clips and check that every sample is the right frame (in WebKit, H.264 may be up to two frames off), compare exported PNG and SVG files, open damaged files, and look for accessibility faults. Each of them also fails on any console error or request to another site. `tests/accuracy` compares frames and colors with FFmpeg.
+About 800 unit tests cover color, selection, the poster document, all artworks in several formats, type and the file writers. The browser tests run the production build in Chromium, Firefox and WebKit: they import numbered clips and check that every sample is the right frame (in WebKit, H.264 may be up to two frames off), compare exported PNG and SVG files, open damaged files, and look for accessibility faults. Each of them also fails on any console error or request to another site. `tests/accuracy` compares frames and colors with FFmpeg.
 
 Every pull request runs the unit and browser tests; the comparison with FFmpeg is run by hand. Only a push to `main` that passes is deployed.
 

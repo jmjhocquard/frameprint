@@ -55,7 +55,7 @@ await writeFile(
 
 Frameprint comes with ${fonts.length} font families from ${foundries.size} foundries and designers, ${(total / 1e6).toFixed(1)} MB in all. A font is loaded from the same site when a poster or the font list first shows it.
 
-Every family is licensed under the SIL Open Font License 1.1. Its full license and copyright notice lie beside its files, in \`public/fonts/<family>/LICENSE.txt\`. The app only packs the original files as WOFF2: names, outlines and tables stay as they were. Thank you to everyone who drew these typefaces and gave them away.
+Every family is licensed under the SIL Open Font License 1.1. Its full license and copyright notice lie beside its files, in \`public/fonts/<family>/LICENSE.txt\`. The app only packs the original files as WOFF2, without metadata of its own. Names, outlines and all other tables stay as they were, except for what the format itself asks for: the checksum of the file and the flag that marks it as packed, both in the table \`head\`, and a digital signature, which cannot be kept. The build compares every table. By [the FAQ of the license](https://openfontlicense.org/ofl-faq/) (2.2.1), such a file is not a modified version, so fonts with a reserved name keep it. Thank you to everyone who drew these typefaces and gave them away.
 
 This page is written by \`scripts/font-credits.mjs\` from \`src/type/fonts.json\`, which also holds the checksum of every file, the copyright line and the reserved names. \`scripts/build-fonts.py\` holds where each file came from.
 
