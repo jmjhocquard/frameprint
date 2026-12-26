@@ -1,7 +1,7 @@
 import { type CSSProperties, type PointerEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { type Frame, frameHex } from '../core/film.ts';
 import { formatTime } from '../core/sampling.ts';
-import { indexAt, nearestIndex } from '../core/selection.ts';
+import { indexAt, nearestIndex, standFor } from '../core/selection.ts';
 import { timeMarks } from '../editor/ruler.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
@@ -118,7 +118,7 @@ function Strip({ zoom, seen, partOf, index, isReading, frame }: StripProps) {
   const { selection, art } = useDoc();
   const hovered = useAtom(hoverTime);
   const height = useAtom(filmHeight);
-  const { frames, scenes, duration } = film;
+  const { frames, traits, scenes, duration } = film;
   const view = useRef<HTMLDivElement>(null);
   /** The width of the strip, and the height of the pictures in it. */
   const [size, setSize] = useState({ width: 800, height: 40 });
@@ -206,7 +206,8 @@ function Strip({ zoom, seen, partOf, index, isReading, frame }: StripProps) {
         <div className="film-pictures">
           {Array.from({ length: slots }, (_, slot) => {
             const wanted = ((slot + 0.5) / slots) * duration;
-            const found = frames[nearestIndex(frames, wanted)];
+            const half = duration / slots / 2;
+            const found = frames[standFor(frames, traits, wanted - half, wanted + half)];
             // While it is read, the film ends where reading has come to.
             const isThere = found && (!isReading || Math.abs(found.time - wanted) < duration / 20);
             return (

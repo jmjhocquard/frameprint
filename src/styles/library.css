@@ -43,13 +43,20 @@
   cursor: pointer;
 }
 
-/* Upright and wide sheets get the same room, and stand on the same line. */
-.look .thumb {
-  width: min(100%, 12rem * var(--ratio));
-  margin: auto 0 0;
+/*
+ * Upright and wide sheets get the same room, and stand on the same line. The picture is no item of the
+ * grid itself: in a subgrid, Firefox gives a canvas the height of its pixels, not the one it is shown at.
+ */
+.look-picture {
+  align-self: end;
 }
 
-:is(.look .thumb, .look-note) {
+.look .thumb {
+  width: min(100%, 12rem * var(--ratio));
+  margin: 0;
+}
+
+:is(.look-picture, .look-note) {
   grid-column: 1 / -1;
 }
 

@@ -32,8 +32,10 @@ export type PanelId = 'film' | 'looks' | 'artwork' | 'color' | 'text' | 'sheet' 
 export const openPanel = atom<PanelId | null>('film');
 /** Goes on in another panel, with the keyboard at its tab if it was in the one before. */
 export function goToPanel(id: PanelId) {
+  // Asked before the change: when the old panel lets go of the focus is up to the browser.
+  const isInside = document.activeElement?.closest('.panel');
   openPanel.set(id);
-  catchFocus(() => document.querySelector<HTMLElement>('.rail-tab[aria-selected=true]')?.focus());
+  if (isInside) document.querySelector<HTMLElement>(`.rail-tab[data-tab=${id}]`)?.focus();
 }
 /** Whether the properties are in a column of their own now, and not in the panel for layers. */
 export const hasColumn = atom(false);

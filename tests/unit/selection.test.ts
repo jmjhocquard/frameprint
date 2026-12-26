@@ -11,6 +11,7 @@ import {
   nearestIndex,
   type Selection,
   select,
+  standFor,
 } from '../../src/core/selection.ts';
 import { FIRST_SELECTION } from '../../src/doc/first.ts';
 import { frame } from './support.ts';
@@ -41,6 +42,30 @@ const film = scanOf(
 );
 const pick = (over: Partial<Selection>, scan = film) =>
   select(scan, { ...FIRST_SELECTION, count: 10, ...over });
+
+describe('the frame that stands for a part of the film', () => {
+  const frames = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((time) => plain(time, RED));
+  const traits = (dark: number[], flat: number[] = []) =>
+    traitsOf(frames).map((trait, i) => ({
+      ...trait,
+      dark: dark.includes(i),
+      flat: flat.includes(i),
+    }));
+  it('is the one in the middle, if something can be seen on it', () => {
+    expect(standFor(frames, traits([3]), 2, 6)).toBe(4);
+  });
+  it('is the closest clear one where the middle is dark or empty', () => {
+    expect(standFor(frames, traits([4], [5]), 2, 6)).toBe(3);
+    expect(standFor(frames, traits([3, 4, 5]), 2, 6)).toBe(2);
+  });
+  it('stays in its part, and is dark where all of it is', () => {
+    expect(standFor(frames, traits([2, 3, 4, 5, 6]), 2, 6)).toBe(4);
+  });
+  it('does without knowing anything about the frames, and without frames', () => {
+    expect(standFor(frames, [], 2, 6)).toBe(4);
+    expect(standFor([], [], 0, 1)).toBe(-1);
+  });
+});
 
 describe('select', () => {
   it('spreads even samples over the film', () => {

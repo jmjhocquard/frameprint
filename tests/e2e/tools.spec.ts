@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import {
   allow,
   chooseArtwork,
@@ -198,6 +199,34 @@ test('the window for a color leaves the poster in view', async ({ page }) => {
   }
 });
 
+test('the window for a color goes along when the color is moved', async ({ page }) => {
+  await open(page);
+  await panel(page, 'Color');
+  await page.getByRole('button', { name: /^Color 2, / }).click();
+  const own = page.locator('.popover');
+  const middle = async (it: Locator) => {
+    const box = await it.boundingBox();
+    if (!box) throw new Error('Nothing to measure');
+    return box.y + box.height / 2;
+  };
+  const before = await middle(own);
+  const step = async (name: 'Move up' | 'Move down', to: number) => {
+    await own.getByRole('button', { name }).click();
+    await expect(page.getByRole('dialog', { name: `Color ${to}`, exact: true })).toBeVisible();
+  };
+  for (const to of [3, 4, 5, 6, 7]) await step('Move down', to);
+  const color = page.getByRole('button', { name: /^Color 7, / });
+  // Beside its color, or as close to it as the window allows.
+  await expect.poll(() => middle(own)).toBeGreaterThan(before);
+  const isBeside = async () => {
+    const [a, y] = [await own.boundingBox(), await middle(color)];
+    return !!a && a.y <= y && a.y + a.height >= y;
+  };
+  await expect.poll(isBeside).toBe(true);
+  for (const to of [6, 5, 4, 3, 2]) await step('Move up', to);
+  await expect.poll(async () => Math.abs((await middle(own)) - before)).toBeLessThanOrEqual(1);
+});
+
 test('what is selected shows its properties, and leaves the panel as it was', async ({ page }) => {
   await open(page);
   for (const [width, height] of SIZES) {
@@ -254,6 +283,18 @@ test('goes on with the keyboard where the properties led', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.getByRole('tab', { name: 'Artwork', exact: true })).toBeFocused();
   await panel(page, 'Layers');
+  await settings.focus();
+  await page.keyboard.press('Escape');
+  await expect(settings).toHaveCount(0);
+  await expect(page.locator('.stage')).toBeFocused();
+});
+
+test('goes on at the poster when the properties in their own column go away', async ({ page }) => {
+  await open(page);
+  const box = await layer(page, 'art').boundingBox();
+  if (!box) throw new Error('No artwork');
+  await page.mouse.click(box.x + box.width / 3, box.y + box.height / 3);
+  const settings = page.locator('.inspector').getByRole('button', { name: 'Artwork settings' });
   await settings.focus();
   await page.keyboard.press('Escape');
   await expect(settings).toHaveCount(0);

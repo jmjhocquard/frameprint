@@ -202,7 +202,9 @@ function LookButton({ preset, base, use, children }: LookProps) {
           studio.edit(`Look ${preset.name}`, (doc) => applyParts(doc, preset.parts, parts));
         }}
       >
-        <Thumb doc={shown} side={180} />
+        <span className="look-picture">
+          <Thumb doc={shown} side={180} />
+        </span>
         <span className="look-name">
           {preset.name}
           {use === 'changed' && <span className="secondary"> changed</span>}

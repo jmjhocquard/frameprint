@@ -55,6 +55,22 @@ test.describe('the library of looks', () => {
     await expect(look(page, 'Sediment')).toHaveCount(0);
   });
 
+  test.describe('on a sharp screen', () => {
+    test.use({ deviceScaleFactor: 2 });
+    test('begins with its picture, however many pixels that has', async ({ page }) => {
+      await open(page);
+      await panel(page, 'Looks');
+      const first = page.locator('.look').first();
+      await expect(first.locator('.thumb[data-drawn]')).toBeVisible();
+      const [all, picture, name] = await Promise.all(
+        [first, first.locator('.thumb'), first.locator('.look-name')].map((e) => e.boundingBox()),
+      );
+      if (!all || !picture || !name) throw new Error('No look');
+      expect(Math.abs(picture.y - all.y)).toBeLessThanOrEqual(2);
+      expect(name.y - picture.y - picture.height).toBeLessThanOrEqual(8);
+    });
+  });
+
   test('tries a look on the poster, and keeps it only after a click', async ({ page }) => {
     await open(page);
     await panel(page, 'Looks');

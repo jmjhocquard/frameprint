@@ -382,6 +382,7 @@ function Panels(props: {
             key={id}
             value={id}
             className="rail-tab"
+            data-tab={id}
             onPointerDown={() => {
               before.current = openPanel.get();
             }}

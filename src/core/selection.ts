@@ -70,6 +70,30 @@ export function nearestIndex(frames: readonly Frame[], time: number): number {
   return before && after && time - before.time <= after.time - time ? low - 1 : after ? low : -1;
 }
 
+/**
+ * Index of the frame that stands for the part of the film between two times: the closest one to its
+ * middle on which something can be seen, or the closest of all if there is none. -1 without frames.
+ */
+export function standFor(
+  frames: readonly Frame[],
+  traits: readonly Trait[],
+  from: number,
+  to: number,
+): number {
+  const middle = (from + to) / 2;
+  const nearest = nearestIndex(frames, middle);
+  const distance = (i: number) => Math.abs((frames[i] as Frame).time - middle);
+  const isClear = (i: number) => !(traits[i]?.dark || traits[i]?.flat);
+  if (nearest < 0 || isClear(nearest)) return nearest;
+  let best = -1;
+  for (let i = nearestIndex(frames, from); i < frames.length; i++) {
+    const { time } = frames[i] as Frame;
+    if (time > to) break;
+    if (time >= from && isClear(i) && (best < 0 || distance(i) < distance(best))) best = i;
+  }
+  return best < 0 ? nearest : best;
+}
+
 /** `count` items of `pool`, spread evenly by the weight that `weigh` gives each of them. */
 function spread(pool: readonly number[], count: number, weigh: (i: number) => number): number[] {
   if (pool.length <= count) return [...pool];
