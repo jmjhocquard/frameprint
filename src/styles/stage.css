@@ -336,6 +336,10 @@
 @starting-style {
   .message {
     opacity: 0;
+  }
+
+  /* The bar of a job stays put, because its button is there to be pressed at once. */
+  .message:not(.job) {
     translate: 0 0.5rem;
   }
 }
