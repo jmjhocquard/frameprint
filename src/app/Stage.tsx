@@ -42,6 +42,7 @@ import { studio, useDoc, usePoster, useStudio } from './context.ts';
 import { PosterSvg } from './PosterSvg.tsx';
 import { placeElements } from './places.ts';
 import { editWords, StageMenu } from './StageMenu.tsx';
+import { trial } from './trial.ts';
 import {
   guides as guidesAtom,
   hoverTime,
@@ -71,6 +72,7 @@ type Gesture =
 
 export function Stage({ hasBar }: { hasBar: boolean }) {
   const poster = usePoster();
+  const tried = useAtom(trial);
   const doc = useDoc();
   const selected = useStudio((state) => state.selected);
   const isAlone = useAtom(isPreview);
@@ -478,8 +480,11 @@ export function Stage({ hasBar }: { hasBar: boolean }) {
                 transform: `translate(${view.x}px, ${view.y}px)`,
               }}
             >
-              <PosterSvg scene={scene} label={describe(poster, doc.fields.title)} />
-              {!isAlone && (
+              <PosterSvg
+                scene={tried?.poster.scene ?? scene}
+                label={describe(poster, doc.fields.title)}
+              />
+              {!isAlone && !tried && (
                 <svg className="overlay" aria-hidden="true">
                   <title>Editing marks</title>
                   <GuideLines view={view} poster={poster} margin={doc.layout.margin} met={met} />
@@ -496,7 +501,7 @@ export function Stage({ hasBar }: { hasBar: boolean }) {
                   )}
                 </svg>
               )}
-              {!isAlone && only && canEdit && <Handles layer={only} scale={view.scale} />}
+              {!isAlone && !tried && only && canEdit && <Handles layer={only} scale={view.scale} />}
             </div>
           )}
           {!poster && <p className="stage-wait">Setting up the studio…</p>}
@@ -509,6 +514,7 @@ export function Stage({ hasBar }: { hasBar: boolean }) {
         </p>
       )}
       {!isAlone && hasBar && <ViewBar hasPreview={isCompact} />}
+      {tried && <p className="trial-tag">{tried.label}</p>}
       <HoverTag poster={poster} />
     </section>
   );

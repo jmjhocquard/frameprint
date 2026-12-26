@@ -2,6 +2,7 @@ import { crc32 } from 'node:zlib';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import {
+  allow,
   CELLS,
   cancel,
   chooseArtwork,
@@ -11,6 +12,7 @@ import {
   expect,
   expectNear,
   expectReading,
+  FOLLOWS_SCROLL,
   framesField,
   idle,
   importFile,
@@ -472,7 +474,12 @@ test('moves nothing when reduced motion is requested @mobile', async ({ page }) 
   expect(await moving()).toEqual([]);
 });
 
-test('scrolls every focused setting fully into view on a short screen', async ({ page }) => {
+test('scrolls every focused setting fully into view on a short screen', async ({
+  page,
+  problems,
+}) => {
+  // The tooltip of a focused button follows it while the panel scrolls.
+  allow(problems, FOLLOWS_SCROLL);
   await page.setViewportSize({ width: 1366, height: 600 });
   await open(page);
   await panel(page, 'Artwork');

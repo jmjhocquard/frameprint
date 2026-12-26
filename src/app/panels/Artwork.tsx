@@ -19,6 +19,7 @@ import {
 } from '../../poster/compositions/kit.ts';
 import { studio, useDoc } from '../context.ts';
 import { Choose, Picker, Range, Section, Toggle } from '../fields.tsx';
+import { PicturePicker } from '../PicturePicker.tsx';
 import { Thumb } from '../Thumb.tsx';
 import { focusBeside } from '../ui.ts';
 
@@ -134,6 +135,7 @@ export function ArtworkPanel() {
         }
       >
         <p className="secondary">{chosen.note}</p>
+        <PicturePicker />
         {controls.map((control) => (
           <ParamField key={`${chosen.id}-${control.id}`} {...{ control, values }} />
         ))}

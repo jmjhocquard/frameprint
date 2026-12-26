@@ -20,8 +20,7 @@
   .select,
   .text-input,
   .number-box,
-  .section-trigger,
-  .part {
+  .section-trigger {
     min-height: 2.75rem;
   }
 

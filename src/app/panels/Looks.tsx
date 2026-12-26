@@ -1,9 +1,11 @@
 import { Button } from '@base-ui/react/button';
 import { Menu } from '@base-ui/react/menu';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type FocusEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from 'react';
 import type { PosterDoc } from '../../doc/document.ts';
 import {
   applyParts,
+  FAMILIES,
+  type Family,
   LOOKS,
   PART_LABELS,
   PARTS,
@@ -16,14 +18,31 @@ import {
 import { download, fileName } from '../../state/exports.ts';
 import { erase, readAll, write } from '../../state/storage.ts';
 import { Icon } from '../../ui/Icon.tsx';
-import { studio, useDoc } from '../context.ts';
-import { Section, TextInput } from '../fields.tsx';
+import { studio, useDoc, useStudio } from '../context.ts';
+import { type Option, Picker, Section, TextInput } from '../fields.tsx';
 import { chooseFile, openFile, storePresets } from '../files.ts';
+import { kept } from '../kept.ts';
 import { Thumb } from '../Thumb.tsx';
+import { designBefore, endTrial, trial, tryDesign } from '../trial.ts';
 import { atom, focusStage, presetsChanged, useAtom } from '../ui.ts';
 
 /** Which parts of a look are taken over. The choice stays while other panels are open. */
 const chosenParts = atom<readonly Part[]>(PARTS);
+
+const BEFORE = 'Before';
+
+type Kind = 'all' | 'favorites' | Family | 'own';
+const KINDS: readonly Option<Kind>[] = [
+  { value: 'all', label: 'All looks' },
+  { value: 'favorites', label: 'Favorites' },
+  ...FAMILIES.map((family) => ({ value: family, label: family })),
+  { value: 'own', label: 'Your own' },
+];
+const chosenKind = atom<Kind>('all');
+/** Looks marked with a star, by their id, kept in this browser. */
+const favorites = kept<readonly string[]>('favorite-looks', [], (stored) =>
+  Array.isArray(stored) ? stored.filter((id) => typeof id === 'string').slice(0, 500) : [],
+);
 
 type Own = Preset & { createdAt: number };
 /** Writes a preset of the user back to its place in the list. */
@@ -78,47 +97,124 @@ function useBase(): PosterDoc {
   );
 }
 
+/** Long enough that a pointer on its way to somewhere else tries nothing. */
+const REST = 220;
+
+/** How a look is tried on the poster, by resting on it. A finger cannot rest, so it applies it. */
+function useTrying(label: string, doc: PosterDoc) {
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const end = () => {
+    clearTimeout(timer.current);
+    endTrial();
+  };
+  const begin = () => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => void tryDesign(label, doc), REST);
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return {
+    onPointerEnter: (event: PointerEvent) => event.pointerType === 'mouse' && begin(),
+    onPointerLeave: end,
+    onFocus: (event: FocusEvent) => event.currentTarget.matches(':focus-visible') && begin(),
+    onBlur: end,
+    /** What was tried is there to stay now, or was never shown. */
+    end,
+  };
+}
+
 function LookButton({ preset, base }: { preset: Preset; base: PosterDoc }) {
   const parts = useAtom(chosenParts);
   const shown = useMemo(() => applyParts(base, preset.parts, parts), [base, preset, parts]);
+  const { end, ...trying } = useTrying(`Trying ${preset.name}`, shown);
+  const isFavorite = useAtom(favorites.value).includes(preset.id);
   return (
-    <Button
-      className="look"
-      onClick={() =>
-        studio.edit(`Look ${preset.name}`, (doc) => applyParts(doc, preset.parts, parts))
-      }
-    >
-      <Thumb doc={shown} />
-      <span className="look-name">{preset.name}</span>
-      {preset.note && <span className="look-note secondary">{preset.note}</span>}
-    </Button>
+    <div className="look-place">
+      <Button
+        className="look"
+        {...trying}
+        onClick={() => {
+          end();
+          studio.edit(`Look ${preset.name}`, (doc) => applyParts(doc, preset.parts, parts));
+        }}
+      >
+        <Thumb doc={shown} side={150} />
+        <span className="look-name">{preset.name}</span>
+        {preset.note && <span className="look-note secondary">{preset.note}</span>}
+      </Button>
+      <Button
+        className="look-star"
+        aria-label={`Mark ${preset.name} as a favorite`}
+        aria-pressed={isFavorite}
+        onClick={() =>
+          void favorites.change((ids) =>
+            isFavorite ? ids.filter((id) => id !== preset.id) : [...ids, preset.id],
+          )
+        }
+      >
+        <Icon name={isFavorite ? 'StarFill' : 'Star'} size={16} />
+      </Button>
+    </div>
   );
 }
 
-function PartSwitches() {
+/** Which parts a look brings along. The rest of the poster stays as it is. */
+function PartsMenu() {
   const parts = useAtom(chosenParts);
+  const names = parts.map((part) => PART_LABELS[part].toLowerCase());
+  const isAll = parts.length === PARTS.length;
   return (
-    <fieldset className="parts">
-      <legend className="field-name">A look changes</legend>
-      {PARTS.map((part) => {
-        const isOn = parts.includes(part);
-        return (
-          <Button
-            key={part}
-            className="part"
-            aria-pressed={isOn}
-            onClick={() => {
-              const next = PARTS.filter((p) => (p === part ? !isOn : parts.includes(p)));
-              // With nothing chosen, a look would do nothing at all.
-              if (next.length > 0) chosenParts.set(next);
-            }}
-          >
-            {isOn && <Icon name="Check" size={12} />}
-            {PART_LABELS[part]}
-          </Button>
-        );
-      })}
-    </fieldset>
+    <Menu.Root>
+      <Menu.Trigger className="button quiet parts-menu">
+        <span>{isAll ? 'Whole design' : `Only ${names.join(', ')}`}</span>
+        <Icon name="CaretDown" size={12} />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner className="positioner" align="start" sideOffset={4}>
+          <Menu.Popup className="menu">
+            {PARTS.map((part) => {
+              const isOn = parts.includes(part);
+              return (
+                <Menu.CheckboxItem
+                  key={part}
+                  className="menu-item"
+                  checked={isOn}
+                  // With nothing chosen, a look would do nothing at all.
+                  disabled={isOn && parts.length === 1}
+                  onCheckedChange={(on) =>
+                    chosenParts.set(PARTS.filter((p) => (p === part ? on : parts.includes(p))))
+                  }
+                >
+                  <span className="menu-check">
+                    <Menu.CheckboxItemIndicator>
+                      <Icon name="Check" size={12} />
+                    </Menu.CheckboxItemIndicator>
+                  </span>
+                  {PART_LABELS[part]}
+                </Menu.CheckboxItem>
+              );
+            })}
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
+
+/** Shows the design from before on the stage, until it is pressed again or anything changes. */
+function Compare() {
+  const isShown = useAtom(trial)?.label === BEFORE;
+  // Read anew after every change, which is when the answer can be another one.
+  const before = useStudio(({ history }) => history) && designBefore();
+  return (
+    <Button
+      className="button quiet"
+      aria-pressed={isShown}
+      disabled={!before}
+      onClick={() => (isShown || !before ? endTrial() : void tryDesign(BEFORE, before))}
+    >
+      <Icon name="SquareSplitHorizontal" size={16} />
+      Before
+    </Button>
   );
 }
 
@@ -260,6 +356,11 @@ function SavePreset() {
 export function LooksPanel() {
   const own = useOwnPresets();
   const base = useBase();
+  const [query, setQuery] = useState('');
+  const kind = useAtom(chosenKind);
+  const liked = useAtom(favorites.value);
+  useEffect(() => void favorites.load(), []);
+  useEffect(() => endTrial, []);
   const count = useRef(own.length);
   useEffect(() => {
     const isFewer = own.length < count.current;
@@ -271,19 +372,60 @@ export function LooksPanel() {
     }, 100);
     return () => clearTimeout(timer);
   }, [own]);
+
+  const words = query.trim().toLowerCase().split(/\s+/);
+  const fits = (preset: Preset, family: string) => {
+    if (kind === 'favorites' ? !liked.includes(preset.id) : kind !== 'all' && kind !== family) {
+      return false;
+    }
+    const text = `${preset.name} ${preset.note ?? ''} ${family}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  };
+  const looks = LOOKS.filter((look) => fits(look, look.family));
+  const mine = own.filter((preset) => fits(preset, 'own'));
+  const isEmpty = looks.length === 0 && mine.length === 0;
   return (
     <>
-      <PartSwitches />
-      <div className="looks">
-        {LOOKS.map((preset) => (
-          <LookButton key={preset.id} {...{ preset, base }} />
-        ))}
+      <div className="look-tools">
+        <div className="search">
+          <Icon name="MagnifyingGlass" size={16} />
+          <TextInput
+            isBare
+            label="Search looks"
+            placeholder="Search"
+            {...{ value: query }}
+            onChange={setQuery}
+          />
+        </div>
+        <Picker
+          isBare
+          label="Kind of look"
+          value={kind}
+          options={KINDS}
+          onChange={chosenKind.set}
+        />
+        <PartsMenu />
+        <Compare />
       </div>
+      {isEmpty && (
+        <p className="secondary">
+          {kind === 'favorites' && liked.length === 0
+            ? 'Mark a look with its star, and it is kept here.'
+            : 'No look fits. Try another word, or all kinds.'}
+        </p>
+      )}
+      {looks.length > 0 && (
+        <div className="looks">
+          {looks.map((preset) => (
+            <LookButton key={preset.id} {...{ preset, base }} />
+          ))}
+        </div>
+      )}
       <Section title="Your presets">
         <SavePreset />
-        {own.length > 0 && (
+        {mine.length > 0 && (
           <div className="looks">
-            {own.map((preset) => (
+            {mine.map((preset) => (
               <OwnPreset key={preset.id} {...{ preset, base }} />
             ))}
           </div>

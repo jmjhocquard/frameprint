@@ -21,7 +21,6 @@
 
 .look {
   display: grid;
-  grid-template-rows: 9.5rem auto auto;
   align-content: start;
   gap: 0.25rem;
   width: 100%;
@@ -32,10 +31,81 @@
   cursor: pointer;
 }
 
+/* Upright and wide sheets get the same room, and stand on the same line. */
 .look .thumb {
   width: auto;
-  height: 100%;
-  margin: 0;
+  max-height: 12rem;
+  margin: auto 0 0;
+}
+
+.look-place {
+  position: relative;
+}
+
+.look-star {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--round);
+  background: var(--field);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.look-star[aria-pressed="true"] {
+  color: var(--pencil);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .look-star[aria-pressed="false"]:not(:focus-visible) {
+    opacity: 0;
+  }
+
+  .look-place:hover .look-star {
+    opacity: 1;
+  }
+}
+
+.look-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7.5rem;
+  gap: 0.375rem;
+}
+
+.look-tools .button {
+  justify-self: stretch;
+}
+
+.look-tools .parts-menu {
+  justify-content: space-between;
+  justify-self: stretch;
+  min-width: 0;
+}
+
+.parts-menu > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.search {
+  position: relative;
+}
+
+.search > svg {
+  position: absolute;
+  top: calc(50% - 8px);
+  left: 0.5rem;
+  pointer-events: none;
+}
+
+.search .text-input {
+  padding-left: 1.875rem;
 }
 
 .look-name {
@@ -74,35 +144,6 @@
 
 .save-look .text-field {
   flex: 1;
-}
-
-.parts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-}
-
-.parts legend {
-  padding-bottom: 0.25rem;
-}
-
-.part {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-height: 1.75rem;
-  padding: 0 0.5rem;
-  border: 1px solid var(--edge);
-  border-radius: var(--round);
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.part[aria-pressed="true"] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--on-ink);
 }
 
 .art-gallery,
@@ -157,4 +198,46 @@
 
 :is(.look, .art-option):active .thumb {
   transform: scale(0.98);
+}
+
+/* The best pictures of a film, in the order of the film */
+.pictures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.375rem;
+}
+
+.pictures legend {
+  padding-bottom: 0.25rem;
+}
+
+.pictures .button {
+  grid-column: 1 / -1;
+}
+
+.picture-option {
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: var(--raised);
+  cursor: pointer;
+}
+
+.picture-option img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.picture-option[aria-pressed="true"] {
+  outline: 3px solid var(--pencil);
+  outline-offset: 1px;
+}
+
+.picture-option:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
 }
