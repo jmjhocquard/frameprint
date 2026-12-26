@@ -81,7 +81,7 @@ async function openJson(file: File): Promise<void> {
         const text = count === 1 ? `Added the preset ${only?.name}.` : `Added ${count} presets.`;
         studio.notify('info', text, {
           label: 'Use it',
-          run: () => only && studio.edit('Apply preset', (doc) => applyParts(doc, only.parts)),
+          run: () => only && studio.edit(`Look ${only.name}`, (doc) => applyParts(doc, only.parts)),
         });
       }
       return;
@@ -110,4 +110,9 @@ export function openFile(file: File): Promise<unknown> {
     return openJson(file);
   }
   return studio.importFile(file);
+}
+
+export async function importFilm() {
+  const file = await chooseFile(VIDEO_TYPES);
+  if (file) await openFile(file);
 }

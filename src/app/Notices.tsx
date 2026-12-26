@@ -5,12 +5,13 @@ import { filmOf, type Job } from '../state/studio.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { fonts, studio, useDoc, useFonts, useStudio } from './context.ts';
-import { focusStage } from './ui.ts';
+import { focusStage, openPanel, useAtom } from './ui.ts';
 
 /** News that need no answer leave by themselves, errors stay until they are closed. */
 const STAY = 9000;
 
-function JobBar() {
+/** What is being read, and the way to stop it. The film carries it where it has its own place. */
+export function JobBar() {
   const job = useStudio((state) => state.job);
   return job && <RunningJob job={job} />;
 }
@@ -165,12 +166,19 @@ export function DemoNote() {
   );
 }
 
-export function Notices() {
+/**
+ * `film` is where the film stands, which says itself how far it has been read. In a panel it can be
+ * scrolled away when more frames are asked for below it, so there it only does so for an import.
+ */
+export function Notices({ film }: { film: 'dock' | 'panel' | null }) {
+  const isFilmOpen = useAtom(openPanel) === 'film';
+  const isImport = useStudio((state) => state.job?.kind === 'import');
+  const hasFilm = film === 'dock' || (film === 'panel' && isFilmOpen && isImport);
   return (
     <div className="notices">
       <FontBar />
       <NoticeBar />
-      <JobBar />
+      {!hasFilm && <JobBar />}
     </div>
   );
 }

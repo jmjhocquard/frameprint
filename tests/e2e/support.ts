@@ -92,15 +92,28 @@ export async function menu(page: Page, item: string) {
   await page.getByRole('menuitem', { name: item }).click();
 }
 
-type Panel =
-  | ('Looks' | 'Artwork' | 'Color' | 'Type' | 'Layout' | 'Words' | 'Layers')
-  /** Only where the window has no room for them beside the poster. */
-  | ('Film' | 'Format' | 'Selected');
+export const PANELS = ['Film', 'Looks', 'Artwork', 'Color', 'Text', 'Sheet', 'Layers'] as const;
+/** The panel for text has two parts, which go by their own names here. */
+type Panel = (typeof PANELS)[number] | 'Words' | 'Type';
 /** Opens a panel, and leaves it open if it is already. */
-export async function panel(page: Page, name: Panel) {
+export async function panel(page: Page, part: Panel) {
+  const name = part === 'Words' || part === 'Type' ? 'Text' : part;
   const tab = page.getByRole('tab', { name, exact: true });
   if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
-  await expect(page.getByRole('tabpanel', { name, exact: true })).toBeVisible();
+  const open = page.getByRole('tabpanel', { name, exact: true });
+  await expect(open).toBeVisible();
+  if (part !== name) await open.getByRole('radio', { name: part, exact: true }).click();
+}
+
+/** Uses every moment of a film: the test films are full of what posters usually leave out. */
+export async function keepAllMoments(page: Page) {
+  await panel(page, 'Film');
+  const rules = ['Dark frames', 'Even tones', 'Frames like the one before', 'End credits'];
+  for (const name of rules) {
+    const rule = page.getByRole('switch', { name: new RegExp(`^${name}`) });
+    await rule.click();
+    await expect(rule).not.toBeChecked();
+  }
 }
 
 export async function chooseArtwork(page: Page, name: string) {
@@ -114,8 +127,7 @@ export async function chooseArtwork(page: Page, name: string) {
 
 /** One of the sizes on offer, upright or on its side. */
 export async function chooseFormat(page: Page, name: string, isWide = false) {
-  const tab = page.getByRole('tab', { name: 'Format', exact: true });
-  if ((await tab.count()) > 0) await panel(page, 'Format');
+  await panel(page, 'Sheet');
   const format = page.getByRole('combobox', { name: 'Format', exact: true });
   if ((await format.textContent())?.trim() !== name) {
     await format.click();
@@ -128,8 +140,9 @@ export async function chooseFormat(page: Page, name: string, isWide = false) {
   await idle(page);
 }
 
-/** Which color of a frame is printed. The artwork panel has to be open. */
+/** Which color of a frame is printed. */
 export async function chooseColor(page: Page, name: 'Average' | 'Dominant' | 'Vivid') {
+  await panel(page, 'Artwork');
   await page.getByRole('combobox', { name: 'Color of a frame' }).click();
   await page.getByRole('option', { name: new RegExp(`^${name}`) }).click();
   await expect(page.getByRole('combobox', { name: 'Color of a frame' })).toHaveText(
@@ -140,6 +153,7 @@ export async function chooseColor(page: Page, name: 'Average' | 'Dominant' | 'Vi
 /** One flat cell per sample in a known reading, so that every sample can be checked. */
 export async function openBarcode(page: Page) {
   await open(page);
+  await keepAllMoments(page);
   await chooseArtwork(page, 'Barcode');
   await chooseColor(page, 'Average');
 }
@@ -147,13 +161,34 @@ export async function openBarcode(page: Page) {
 /** The artwork of the preview, one element per sample in flat compositions. */
 export const CELLS = '.poster [data-layer="art"] rect';
 
+/** In the film panel. */
 export const framesField = (page: Page) => page.getByLabel('Frames', { exact: true });
 /** How many moments the poster shows. The film itself is not read again for it. */
 export async function setFrames(page: Page, count: number) {
+  await panel(page, 'Film');
   await framesField(page).fill(String(count));
   await framesField(page).press('Tab');
   await expect(framesField(page)).toHaveValue(String(count));
 }
+
+/** What the browser keeps for a setting. A change shows at once, and is stored a moment later. */
+export const storedSetting = (page: Page, id: string): Promise<unknown> =>
+  page.evaluate(
+    (key) =>
+      new Promise((resolve, reject) => {
+        const opening = indexedDB.open('frameprint');
+        opening.onerror = () => reject(opening.error);
+        opening.onsuccess = () => {
+          const request = opening.result.transaction('settings').objectStore('settings').get(key);
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            opening.result.close();
+            resolve(request.result?.value);
+          };
+        };
+      }),
+    id,
+  );
 
 export const marked = (page: Page) => page.getByRole('slider', { name: 'Marked frame' });
 export const projectName = (page: Page) => page.locator('.project-name');

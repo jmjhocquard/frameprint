@@ -221,6 +221,19 @@ describe('the keeper', () => {
     expect(filmOf(studio.getState()).name).toBe('ferry.mp4');
   });
 
+  it('does not open the last project over one that was chosen meanwhile', async () => {
+    const { studio: before, keeper } = await openPage();
+    rename(before, 'Yesterday');
+    await keeper.save();
+    const studio = new Studio(reader);
+    const found = new Keeper(studio, async () => '').resume();
+    const doc = defaultDoc('To try');
+    const film = completeFilm('try', { ...DEMO_FACTS, name: 'try.mp4' }, shown(12));
+    studio.open({ id: 'try', name: null, createdAt: 1, status: 'new' }, doc, film);
+    expect(await found).toBe(false);
+    expect(title(studio)).toBe('To try');
+  });
+
   it('keeps a name that was given while the project was being written', async () => {
     const { studio, keeper } = await openPage();
     rename(studio, 'Poster');

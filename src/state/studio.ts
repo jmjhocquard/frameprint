@@ -2,8 +2,10 @@ import { DEMO_TITLE } from '../core/demo.ts';
 import type { Frame } from '../core/film.ts';
 import { DEFAULT_SELECTION, indexAt } from '../core/selection.ts';
 import { titleFromFile } from '../core/title.ts';
+import { withoutOwnColors } from '../doc/colors.ts';
 import { defaultDoc, type Element, emptyFields, type PosterDoc } from '../doc/document.ts';
-import { patch, setIn } from '../doc/edit.ts';
+import { setIn } from '../doc/edit.ts';
+import { decide } from '../editor/moments.ts';
 import { VideoError, videoError } from '../engine/errors.ts';
 import {
   completeFilm,
@@ -95,16 +97,18 @@ const SHOW_EVERY = 120;
 
 /** What a new film changes in a poster: everything that spoke of the old one. */
 export function adoptFilm(doc: PosterDoc, title: string, scale: number): PosterDoc {
-  const { mode, count, skipDark, skipFlat, skipRepeats } = doc.selection;
+  const { mode, count, least } = doc.selection;
+  const { skipDark, skipFlat, skipRepeats, skipCredits } = doc.selection;
   return {
     ...doc,
     fields: { ...emptyFields(), title },
     selection: {
       ...DEFAULT_SELECTION,
       // Moments picked by hand were those of the old film.
-      ...{ mode: mode === 'manual' ? 'even' : mode, count, skipDark, skipFlat, skipRepeats },
+      ...{ mode: mode === 'manual' ? 'even' : mode, count, least },
+      ...{ skipDark, skipFlat, skipRepeats, skipCredits },
     },
-    palette: patch(doc.palette, { fixed: [] }),
+    palette: withoutOwnColors(doc.palette),
     elements: doc.elements.map((e) => (e.kind === 'picture' ? { ...e, time: e.time * scale } : e)),
   };
 }
@@ -446,7 +450,7 @@ export class Studio {
     const file = fileOf(this.state);
     if (this.state.job || film.expected !== null) return;
     if (!canRead(this.state)) {
-      this.notify('info', 'Choose the video again to read more of it.');
+      this.notify('info', 'More can only be read from the video. Choose it in the film panel.');
       return;
     }
     const controller = new AbortController();
@@ -563,22 +567,7 @@ export class Studio {
   /** Shows a moment for sure, or never, or leaves it to the mode again. */
   setMoment = (time: number, use: 'always' | 'never' | 'auto') => {
     const label = { always: 'Include frame', never: 'Exclude frame', auto: 'Release frame' }[use];
-    this.edit(label, (doc) => {
-      const { included, excluded, replaced } = doc.selection;
-      const isSame = (a: number, b: number) => Math.abs(a - b) <= 0.002;
-      // A frame that came by a swap goes together with the one it stands for, or that one would
-      // bring it back.
-      const swaps = use === 'never' ? replaced.filter(([, shown]) => isSame(shown, time)) : [];
-      const times = [time, ...swaps.map(([chosen]) => chosen)];
-      const without = (all: readonly number[]) =>
-        all.filter((t) => !times.some((own) => isSame(own, t)));
-      const joined = (all: readonly number[]) => [...without(all), ...times].sort((a, b) => a - b);
-      return setIn('selection', {
-        included: use === 'always' ? joined(included) : without(included),
-        excluded: use === 'never' ? joined(excluded) : without(excluded),
-        ...(swaps.length > 0 && { replaced: replaced.filter((pair) => !swaps.includes(pair)) }),
-      })(doc);
-    });
+    this.edit(label, decide(time, use));
   };
 
   /** Takes over the moments in use now, so that each of them can be changed by hand. */
@@ -596,24 +585,17 @@ export class Studio {
    * `null` if there is none or another film is being read.
    */
   addMoment = async (time: number): Promise<number | null> => {
-    const include = (at: number) => (doc: PosterDoc) => {
-      const { included, excluded } = doc.selection;
-      return setIn('selection', {
-        included: [...new Set([...included, at])].sort((a, b) => a - b),
-        excluded: excluded.filter((t) => Math.abs(t - at) > 0.002),
-      })(doc);
-    };
     const { frames } = filmOf(this.state);
     const known = indexAt(frames, time);
     if (known >= 0) {
       const { time: at } = frames[known] as Frame;
-      this.edit('Add frame', include(at));
+      this.edit('Add frame', decide(at, 'always'));
       return at;
     }
     const added: number[] = [];
     await this.readMore({ times: [time] }, 'Add frame', (doc, times) => {
       added.push(...times);
-      return times.reduce((next, at) => include(at)(next), doc);
+      return times.reduce((next, at) => decide(at, 'always')(next), doc);
     });
     return added[0] ?? null;
   };

@@ -1,0 +1,210 @@
+/* Prints are judged in neutral light, so every surface of the light room is a gray without any color
+   of its own. Two things stand out from it: the film, which is black, and the marks made on a
+   poster, in the blue pencil that a print camera does not see. */
+:root {
+  --stage: #a6a6a6;
+  --rail: #cecece;
+  --panel: #e6e6e6;
+  --field: #fbfbfb;
+  --raised: #d5d5d5;
+  --hover: #c7c7c7;
+  --line: #c4c4c4;
+  --edge: #717171;
+  --text: #141414;
+  --muted: #4c4c4c;
+  --ink: #141414;
+  --on-ink: #fff;
+  --pencil: #09679a;
+  --alert: #a4220b;
+  --shade: rgb(0 0 0 / 0.22);
+
+  /* The pencil on a poster, where it needs a light and a dark line to be seen. */
+  --mark: #a4dded;
+  --mark-edge: #053a57;
+  --target: 2.25rem;
+  --round: 2px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  color-scheme: light;
+}
+
+:root[data-room="dark"] {
+  --stage: #464646;
+  --rail: #131313;
+  --panel: #202020;
+  --field: #0c0c0c;
+  --raised: #333;
+  --hover: #424242;
+  --line: #3c3c3c;
+  --edge: #8c8c8c;
+  --text: #f0f0f0;
+  --muted: #b6b6b6;
+  --ink: #f0f0f0;
+  --on-ink: #111;
+  --pencil: #a4dded;
+  --alert: #ffb3a4;
+  --shade: rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+
+/* The film is black in any room. */
+.timeline,
+.strip {
+  --panel: #101010;
+  --field: #000;
+  --raised: #2b2b2b;
+  --hover: #3b3b3b;
+  --line: #3a3a3a;
+  --edge: #8c8c8c;
+  --text: #f0f0f0;
+  --muted: #b6b6b6;
+  --pencil: #a4dded;
+  --alert: #ffb3a4;
+
+  /* What the maker of a film exposes along its edge. */
+  --edge-print: #e3bd5f;
+  background: var(--panel);
+  color: var(--text);
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+fieldset,
+legend {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+fieldset {
+  min-width: 0;
+  border: 0;
+}
+
+html {
+  overscroll-behavior: none;
+}
+
+body {
+  background: var(--rail);
+  color: var(--text);
+  font:
+    450 0.8125rem / 1.4 "Special Gothic Variable",
+    system-ui,
+    sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+input,
+textarea,
+kbd {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.15em;
+}
+
+button,
+input,
+label,
+[role="radio"],
+[role="switch"],
+[role^="menuitem"] {
+  touch-action: manipulation;
+}
+
+h2,
+h3 {
+  font-size: inherit;
+  font-weight: 650;
+}
+
+svg {
+  flex: none;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+:focus-visible,
+.slider-thumb:has(:focus-visible),
+.film:has(.film-input:focus-visible) {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.secondary,
+.note,
+.unit {
+  color: var(--muted);
+}
+
+.note {
+  display: block;
+  font-weight: 450;
+}
+
+.number {
+  font-stretch: 84%;
+  font-variant-numeric: tabular-nums;
+}
+
+.problem {
+  color: var(--alert);
+}
+
+.row,
+.button-row,
+.with-button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.with-button {
+  flex-wrap: nowrap;
+}
+
+.with-button > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.push {
+  margin-left: auto;
+}

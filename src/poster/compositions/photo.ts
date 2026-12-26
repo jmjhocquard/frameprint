@@ -1,29 +1,37 @@
 import { type Rgb, toLab } from '../../core/color.ts';
 import type { Frame } from '../../core/film.ts';
-import { type Box, inset, type Node } from '../scene.ts';
-import { circle, even, rounded } from '../shapes.ts';
+import { bestCut, worth } from '../eye.ts';
+import { type Box, inset, type Node, type Zone } from '../scene.ts';
+import { boxPath, circle, even, rounded } from '../shapes.ts';
 import {
   AXIS,
+  acts,
   bands,
-  bestOf,
+  bestIn,
+  bestOfEach,
   boxZones,
   type Composition,
   cells,
   chance,
   choice,
   clock,
+  FOCUS,
+  focusOn,
+  keptIn,
   MOMENT,
   PICK,
   packDiscs,
   pickSample,
   range,
   type Studio,
+  show,
+  showPart,
   thin,
+  thinned,
   toggle,
 } from './kit.ts';
 
 const aspectOf = ({ samples }: Studio) => samples[0]?.aspect ?? 16 / 9;
-const FOCUS = range('focus', 'Part in view', [0, 1, 0.01], 0.5, { unit: '%' });
 const GAP = range('gap', 'Space between', [0, 0.05, 0.001], 0.006, { unit: '%' });
 
 /** How each picture is cut and edged, for compositions that show pictures side by side. */
@@ -124,12 +132,12 @@ const contact: Composition = {
         );
     const nodes = boxes.flatMap((box, i): Node[] => {
       const frame = samples[i] as Frame;
-      const show = (place: Box) => mounted(studio, place, (inner) => studio.picture(frame, inner));
-      if (!label) return show(box);
+      const put = (place: Box) => mounted(studio, place, (inner) => show(studio, frame, inner));
+      if (!label) return put(box);
       const picture = { ...box, h: box.h - label * 1.5 };
       const y = box.y + box.h - label * 0.3;
       return [
-        ...show(picture),
+        ...put(picture),
         ...studio.write(clock(frame.time), box.x, y, label, { color: studio.quiet }),
       ];
     });
@@ -151,16 +159,18 @@ const slit: Composition = {
       ['move', 'Move through the picture'],
       ['stay', 'Stay in one place'],
     ]),
-    FOCUS,
+    range('slices', 'Number of slices', [0, 96, 1], 40, { least: 'Every moment', first: 0 }),
+    range('focus', 'Part in view', [0, 1, 0.01], 0.5, { unit: '%' }),
   ],
   draw(studio) {
     const { area, samples } = studio;
     const axis = studio.str('axis');
-    const boxes = bands(area, axis, even(samples.length));
+    const chosen = thinned(studio, studio.num('slices') || samples.length);
+    const boxes = bands(area, axis, even(chosen.length));
     const moves = studio.str('follow') === 'move';
     const nodes = boxes.map((box, i): Node => {
-      const frame = samples[i] as Frame;
-      const place = samples.length > 1 ? i / (samples.length - 1) : 0.5;
+      const frame = samples[chosen[i] as number] as Frame;
+      const place = chosen.length > 1 ? i / (chosen.length - 1) : 0.5;
       const along = moves ? place : studio.num('focus');
       const isAcross = axis === 'x';
       // Shown at the scale at which the whole picture would cover the artwork.
@@ -171,7 +181,10 @@ const slit: Composition = {
       const focus = isAcross ? ([along, 0.5] as const) : ([0.5, along] as const);
       return studio.picture(frame, box, focus, Math.max(1, zoom));
     });
-    return { nodes, zones: boxZones(boxes, studio) };
+    const zones = boxes.map(
+      (box, i): Zone => ({ kind: 'box', index: chosen[i] as number, ...box }),
+    );
+    return { nodes, zones: zones.filter(({ index }) => studio.isRead(index)) };
   },
 };
 
@@ -214,14 +227,15 @@ const hero: Composition = {
       w: isLevel ? area.w : w,
       h: isLevel ? h : area.h,
     };
-    const chosen = pickSample(studio);
+    const aspect = picture.w / picture.h;
+    const chosen = pickSample(studio, aspect);
     const frame = samples[chosen] as Frame;
-    const focus = [studio.num('focus'), 0.5] as const;
     const boxes = part > 0 ? bands(strip, isLevel ? 'x' : 'y', even(samples.length)) : [];
     return {
+      chosen: { index: chosen, aspect },
       zones: [...zonesFor([picture], [chosen], studio), ...boxZones(boxes, studio)],
       nodes: [
-        studio.picture(frame, picture, focus, studio.num('zoom')),
+        showPart(studio, frame, picture, studio.num('zoom')),
         ...boxes.map(
           (box, i): Node => ({ kind: 'rect', ...box, fill: studio.tone(samples[i] as Frame) }),
         ),
@@ -255,20 +269,27 @@ const triptych: Composition = {
   ],
   draw(studio) {
     const { area, samples, short } = studio;
-    const parts = studio.passages(studio.num('count'));
+    const isTimed = studio.str('size') === 'time';
+    // Scenes would often give a whole part to a title or a logo, so equal parts are cut by time.
+    const parts =
+      studio.edition === 1 || isTimed
+        ? studio.passages(studio.num('count'))
+        : acts(samples.length, studio.num('count'));
     const count = parts.length;
     // Whichever way leaves the pictures closest to their own shape.
     const off = (w: number, h: number) => Math.abs(Math.log(w / h / aspectOf(studio)));
     const best = off(area.w, area.h / count) <= off(area.w / count, area.h) ? 'y' : 'x';
     const axis = studio.str('axis') === 'auto' ? best : studio.str('axis');
-    const sizes = parts.map(({ part }) => (studio.str('size') === 'time' ? 0.12 + part : 1));
+    const sizes = parts.map(({ part }) => (isTimed ? 0.12 + part : 1));
     const boxes = bands(area, axis, sizes, studio.num('gap') * short);
-    const chosen = parts.map(({ from, to }) => bestOf(samples, from, to));
-    const focus = [studio.num('focus'), 0.5] as const;
+    const chosen = bestOfEach(studio, parts, (i) => {
+      const { w, h } = boxes[i] as Box;
+      return w / h;
+    });
     return {
       nodes: boxes.flatMap((box, i) => {
         const frame = samples[chosen[i] as number] as Frame;
-        return mounted(studio, box, (inner) => studio.picture(frame, inner, focus));
+        return mounted(studio, box, (inner) => showPart(studio, frame, inner));
       }),
       zones: zonesFor(boxes, chosen, studio),
     };
@@ -283,24 +304,23 @@ const slivers: Composition = {
   bleeds: true,
   usesMethod: false,
   usesPictures: true,
-  controls: [
-    range('rows', 'Slivers', [4, 40, 1], 14),
-    range('focus', 'Height in the picture', [0, 1, 0.01], 0.45, { unit: '%' }),
-    GAP,
-  ],
+  controls: [range('rows', 'Slivers', [4, 40, 1], 14), focusOn('Height in the picture', 0.45), GAP],
   draw(studio) {
     const { area, samples, short } = studio;
     const parts = studio.passages(studio.num('rows'));
-    // Passages first, then the longest of them again, until there are enough.
-    const chosen =
-      parts.length >= studio.num('rows')
-        ? parts.map(({ from, to }) => bestOf(samples, from, to))
-        : thin(samples.length, studio.num('rows'));
-    const boxes = bands(area, 'y', even(chosen.length), studio.num('gap') * short);
+    const isEnough = parts.length >= studio.num('rows');
+    const count = isEnough ? parts.length : Math.min(samples.length, studio.num('rows'));
+    const boxes = bands(area, 'y', even(count), studio.num('gap') * short);
+    const aspect = area.w / (area.h / count);
+    const chosen = isEnough
+      ? bestOfEach(studio, parts, () => aspect, { recent: 2 })
+      : thinned(studio, count);
     return {
-      nodes: boxes.map((box, i) =>
-        studio.picture(samples[chosen[i] as number] as Frame, box, [0.5, studio.num('focus')]),
-      ),
+      nodes: boxes.map((box, i) => {
+        const frame = samples[chosen[i] as number] as Frame;
+        const by = studio.num('focus');
+        return by < 0 ? showPart(studio, frame, box) : studio.picture(frame, box, [0.5, by]);
+      }),
       zones: zonesFor(boxes, chosen, studio),
     };
   },
@@ -374,6 +394,9 @@ const modules: Composition = {
     const chosen = thin(samples.length, fields.length);
     const boxes: Box[] = [];
     const shown: number[] = [];
+    /** What the fields would show if nothing had been chosen by hand, which changes no others. */
+    const before: number[] = [];
+    const free: Studio = { ...studio, isKept: () => false };
     const nodes: Node[] = [];
     fields.forEach((field, i) => {
       const isBig = field === hero;
@@ -384,23 +407,28 @@ const modules: Composition = {
         h: field.h * high - gap,
       };
       const luck = chance(seed, i + 400);
-      if (!isBig && field.w * field.h === 1 && luck < studio.num('empty')) return;
+      const cut = (k: number) => Math.floor((k * samples.length) / fields.length);
+      const kept = keptIn(studio, { from: cut(i), to: cut(i + 1) });
+      const isSmall = !isBig && field.w * field.h === 1;
+      if (isSmall && kept === null && luck < studio.num('empty')) return;
       // There can be more fields than samples, and then some moments are seen twice.
       const at = chosen[Math.floor((i * chosen.length) / fields.length)] as number;
       const span = Math.max(1, Math.floor(samples.length / fields.length));
-      const index = bestOf(
-        samples,
-        Math.max(0, at - (span >> 1)),
-        Math.min(samples.length, at + (span >> 1) + 1),
-      );
+      const near = {
+        from: Math.max(0, at - (span >> 1)),
+        to: Math.min(samples.length, at + (span >> 1) + 1),
+      };
+      const usual = bestIn(free, near, box.w / box.h, before.slice(-3));
+      before.push(usual);
+      const index = kept ?? usual;
       const frame = samples[index] as Frame;
-      const isPhoto = isBig || chance(seed, i + 900) < studio.num('photos');
+      const isPhoto = isBig || kept !== null || chance(seed, i + 900) < studio.num('photos');
       boxes.push(box);
       shown.push(index);
       nodes.push(
         ...mounted(studio, box, (inner) =>
           isPhoto
-            ? studio.picture(frame, inner)
+            ? show(studio, frame, inner)
             : { kind: 'rect', ...inner, fill: studio.tone(frame) },
         ),
       );
@@ -435,7 +463,7 @@ const interleave: Composition = {
     const isRows = pattern === 'rows';
     const [columns, lines] = isRows ? [pairs, rows * 2] : [pairs * 2, rows];
     const boxes = cells(area, columns * lines, studio.num('gap') * short, 1, columns);
-    const chosen = thin(samples.length, pairs * rows);
+    const chosen = thinned(studio, pairs * rows);
     const shown: number[] = [];
     const nodes = boxes.flatMap((box, i): Node[] => {
       const [column, row] = [i % columns, Math.floor(i / columns)];
@@ -451,9 +479,7 @@ const interleave: Composition = {
         rows: row % 2 === 0,
       }[pattern as 'checker'];
       return mounted(studio, box, (inner) =>
-        isPhoto
-          ? studio.picture(frame, inner)
-          : { kind: 'rect', ...inner, fill: studio.tone(frame) },
+        isPhoto ? show(studio, frame, inner) : { kind: 'rect', ...inner, fill: studio.tone(frame) },
       );
     });
     return { nodes, zones: zonesFor(boxes, shown, studio) };
@@ -476,7 +502,10 @@ const mosaic: Composition = {
   ],
   draw(studio) {
     const { area, samples } = studio;
-    const hero = samples[pickSample(studio)] as Frame;
+    const shape = area.w / area.h;
+    const index = pickSample(studio, shape);
+    const hero = samples[index] as Frame;
+    const [fx, fy] = studio.edition === 1 ? [0.5, 0.5] : bestCut(hero, shape).focus;
     const columns = studio.num('across');
     const aspect = aspectOf(studio);
     const rows = Math.max(1, Math.round(area.h / (area.w / columns / aspect)));
@@ -488,8 +517,8 @@ const mosaic: Composition = {
     const used = samples.map(() => 0);
     const shown: number[] = [];
     const nodes = boxes.flatMap((box, i): Node[] => {
-      const u = (((i % columns) + 0.5) / columns - 0.5) / w + 0.5;
-      const v = ((Math.floor(i / columns) + 0.5) / rows - 0.5) / h + 0.5;
+      const u = (((i % columns) + 0.5) / columns - fx) / w + fx;
+      const v = ((Math.floor(i / columns) + 0.5) / rows - fy) / h + fy;
       const target = colorAt(hero, u, v);
       const lab = toLab(target);
       let best = 0;
@@ -505,13 +534,14 @@ const mosaic: Composition = {
       shown.push(best);
       const tint = studio.num('tint');
       return [
-        studio.picture(samples[best] as Frame, box),
+        show(studio, samples[best] as Frame, box),
         ...(tint > 0
           ? [{ kind: 'rect' as const, ...box, fill: studio.color(target), opacity: tint }]
           : []),
       ];
     });
-    return { nodes, zones: zonesFor(boxes, shown, studio) };
+    const chosen = { index, aspect: shape };
+    return { nodes, zones: zonesFor(boxes, shown, studio), chosen };
   },
 };
 
@@ -538,40 +568,99 @@ const portholes: Composition = {
   group: 'Photograph',
   note: 'A round piece of each part of the film, as large as the part is long',
   bleeds: false,
+  bleedsWith: ['arrange', 'large'],
   usesMethod: true,
   usesPictures: true,
   controls: [
-    range('count', 'Pictures', [3, 24, 1], 14),
-    range('rim', 'Rim of color', [0, 0.4, 0.01], 0.08, { unit: '%' }),
-    choice('size', 'Size', [
-      ['time', 'By length of the part'],
-      ['equal', 'Equal'],
-    ]),
+    choice(
+      'arrange',
+      'Arrangement',
+      [
+        ['large', 'A few large ones, cut by the edges'],
+        ['packed', 'Close together'],
+      ],
+      'large',
+      { first: 'packed' },
+    ),
+    range('count', 'Pictures', [3, 24, 1], 4, { first: 14 }),
+    range('rim', 'Rim of color', [0, 0.4, 0.01], 0, { unit: '%', first: 0.08 }),
+    choice(
+      'size',
+      'Size',
+      [
+        ['best', 'The best picture largest'],
+        ['time', 'By length of the part'],
+        ['equal', 'Equal'],
+      ],
+      'best',
+      { first: 'time' },
+    ),
   ],
   draw(studio) {
     const { area, samples } = studio;
     const parts = studio.passages(studio.num('count'));
-    const isEqual = studio.str('size') === 'equal';
-    const sizes = parts.map(({ part }) => (isEqual ? 1 : Math.sqrt(part + 0.02)));
-    const discs = packDiscs(sizes, area, 0.012);
+    const taken = bestOfEach(studio, parts, () => 1);
+    const by = studio.str('size');
+    const values = taken.map((index) => worth(samples[index] as Frame, 1, studio.reel));
+    const ranks = values.map((own) => values.filter((other) => other > own).length);
+    const sizes = parts.map(({ part }, i) => {
+      if (by === 'best') return Math.max(0.3, 0.72 ** (ranks[i] as number));
+      return by === 'equal' ? 1 : Math.sqrt(part + 0.02);
+    });
+    const isLarge = studio.str('arrange') === 'large';
+    const discs = isLarge ? scattered(sizes, area) : packDiscs(sizes, area, 0.012);
     const nodes: Node[] = [];
-    const zones = parts.flatMap(({ from, to }, i) => {
-      const index = bestOf(samples, from, to);
+    const zones = taken.flatMap((index, i) => {
       const frame = samples[index] as Frame;
       const { cx, cy, r } = discs[i] as (typeof discs)[number];
       const inner = r * (1 - studio.num('rim'));
       const box = { x: cx - inner, y: cy - inner, w: inner * 2, h: inner * 2 };
-      nodes.push(
-        { kind: 'path', d: circle(cx, cy, r), fill: studio.tone(frame) },
-        { kind: 'clip', d: circle(cx, cy, inner), nodes: [studio.picture(frame, box)] },
-      );
+      if (inner < r || !isLarge) {
+        nodes.push({ kind: 'path', d: circle(cx, cy, r), fill: studio.tone(frame) });
+      }
+      nodes.push({ kind: 'clip', d: circle(cx, cy, inner), nodes: [show(studio, frame, box)] });
       return studio.isRead(index)
         ? [{ kind: 'ring' as const, index, cx, cy, inner: 0, outer: r }]
         : [];
     });
-    return { nodes, zones };
+    if (!isLarge) return { nodes, zones };
+    return { nodes: [{ kind: 'clip', d: boxPath(area), nodes }], zones };
   },
 };
+
+/**
+ * Discs of clearly different sizes, the longest part first. The first one is off the middle, and
+ * each of the others goes where there is most room, partly beyond the edge.
+ */
+function scattered(sizes: readonly number[], area: Box) {
+  const order = sizes.map((_, i) => i).sort((p, q) => (sizes[q] as number) - (sizes[p] as number));
+  const most = Math.min(Math.min(area.w, area.h) * 0.5, Math.max(area.w, area.h) * 0.36);
+  const isEqual = Math.max(...sizes) === Math.min(...sizes);
+  const placed: { cx: number; cy: number; r: number }[] = [];
+  const gap = most * 0.05;
+  const discs = sizes.map(() => ({ cx: 0, cy: 0, r: 0 }));
+  order.forEach((i, rank) => {
+    const wanted = isEqual ? most * 0.62 : most * ([1, 0.62, 0.48, 0.38, 0.3][rank] ?? 0.22);
+    // The edge clearly cuts the first one, not only touches it.
+    const first = { cx: area.x + area.w - most * 0.84, cy: area.y + most * 0.98 };
+    let best = { ...first, r: rank ? 0 : wanted, free: 0 };
+    for (let k = 0; rank > 0 && k < 41 * 41; k++) {
+      const cx = area.x + (area.w * (k % 41)) / 40;
+      const cy = area.y + (area.h * Math.floor(k / 41)) / 40;
+      const free = Math.min(...placed.map((p) => Math.hypot(p.cx - cx, p.cy - cy) - p.r)) - gap;
+      // At least two thirds of its radius stay on the sheet on every side.
+      const [across, down] = [cx - area.x, cy - area.y];
+      const edge = Math.min(across, area.w - across, down, area.h - down) / 0.66;
+      const r = Math.min(wanted, free, edge);
+      // Of the places with enough room, the one furthest from the others.
+      const isEven = Math.abs(r - best.r) <= 1e-6;
+      if (isEven ? free > best.free : r > best.r) best = { cx, cy, r, free };
+    }
+    placed.push(best);
+    discs[i] = best;
+  });
+  return discs;
+}
 
 export const PHOTO = [
   ...[contact, hero, triptych, slivers, slit, modules, interleave, portholes, mosaic],

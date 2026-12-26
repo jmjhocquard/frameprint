@@ -1,0 +1,16 @@
+{
+  "name": "Frameprint",
+  "short_name": "Frameprint",
+  "description": "Make posters from the frames, colors and scenes of a film, in your browser.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#a6a6a6",
+  "theme_color": "#cecece",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

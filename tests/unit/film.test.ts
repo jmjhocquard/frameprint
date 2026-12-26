@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SELECTION, select, timeWeights } from '../../src/core/selection.ts';
+import { FIRST_SELECTION } from '../../src/doc/first.ts';
 import { DocError } from '../../src/doc/read.ts';
 import {
   completeFilm,
@@ -78,7 +79,7 @@ describe('moments that are read later', () => {
   });
 
   const inside = (film: ReturnType<typeof completeFilm>, mode: 'even' | 'scenes') => {
-    const taken = select(film, { ...DEFAULT_SELECTION, mode, count: 20 });
+    const taken = select(film, { ...FIRST_SELECTION, mode, count: 20 });
     expect(taken).toHaveLength(20);
     const times = taken.map((i) => film.frames[i]?.time ?? 0);
     return [0, 25, 50, 75].map((from) => times.filter((t) => t >= from && t < from + 25).length);
@@ -116,7 +117,7 @@ describe('moments that are read later', () => {
 describe('samples', () => {
   it('leave room for moments that have not been read', () => {
     const film = partialFilm('a', facts, frames(50), 100);
-    const samples = samplesOf(film, { ...DEFAULT_SELECTION, count: 10 });
+    const samples = samplesOf(film, { ...DEFAULT_SELECTION, count: 10 }, 2);
     expect(samples).toHaveLength(10);
     expect(samples.map((s) => s?.time ?? null)).toEqual([
       4,
@@ -127,10 +128,10 @@ describe('samples', () => {
       ...Array(5).fill(null),
     ]);
   });
-  it('are the same ones once everything has been read', () => {
-    const selection = { ...DEFAULT_SELECTION, count: 10 };
+  it('are the same ones once everything has been read, unless a rule leaves them out', () => {
+    const selection = { ...FIRST_SELECTION, count: 10 };
     const times = (film: Parameters<typeof samplesOf>[0]) =>
-      samplesOf(film, selection).map((s) => s?.time);
+      samplesOf(film, selection, 2).map((s) => s?.time);
     expect(times(partialFilm('a', facts, frames(100), 100))).toEqual(
       times(completeFilm('a', facts, frames(100))),
     );

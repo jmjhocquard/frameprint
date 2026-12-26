@@ -22,8 +22,8 @@ function Line({ voice, children }: { voice: Voice; children: string }) {
     const element = place.current;
     if (!family || !element) return;
     let isGone = false;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry?.isIntersecting) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.at(-1)?.isIntersecting) return;
       observer.disconnect();
       fonts
         .showFace(family, fontUrl, { weight, italic })
@@ -59,7 +59,8 @@ const hasOwnFont = (e: Element): e is TextElement =>
 const isSameVoice = (a: Voice, b: Voice) => patch(a, b) === a;
 
 export function TypePanel() {
-  const { type, fields, elements } = useDoc();
+  const doc = useDoc();
+  const { type, fields, elements } = doc;
   const title = fields.title.trim() || 'Untitled';
   const chosen = PAIRINGS.find(
     (p) => isSameVoice(type.display, p.type.display) && isSameVoice(type.text, p.type.text),
@@ -120,6 +121,7 @@ export function TypePanel() {
         <TypeControls
           style={type.display}
           usual={usualVoice(type, 'display')}
+          preview={(change) => setVoice('display', change)(doc)}
           onChange={(label, change, key) =>
             studio.edit(label, setVoice('display', change), `display-${key}`)
           }
@@ -129,6 +131,7 @@ export function TypePanel() {
         <TypeControls
           style={type.text}
           usual={usualVoice(type, 'text')}
+          preview={(change) => setVoice('text', change)(doc)}
           onChange={(label, change, key) =>
             studio.edit(label, setVoice('text', change), `text-${key}`)
           }

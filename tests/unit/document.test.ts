@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultDoc, type PosterDoc } from '../../src/doc/document.ts';
+import { FIRST_SELECTION } from '../../src/doc/first.ts';
 import {
   convert,
   formatProblem,
@@ -105,9 +106,34 @@ describe('readDoc', () => {
     expect(() => readDoc(withValue('palette.lightWeight', 'much'))).toThrow(DocError);
   });
 
+  it('takes a project without an edition for one of the first', () => {
+    const { edition, ...old } = copy();
+    expect(edition).toBe(2);
+    expect(readDoc(old).edition).toBe(1);
+    expect(readDoc({ ...old, edition: 1 }).edition).toBe(1);
+    expect(() => readDoc({ ...old, edition: 'x' })).toThrow(DocError);
+    // Drawn in a way that this app does not know it would come out wrong without a word.
+    expect(() => readDoc({ ...old, edition: 3 })).toThrow(/newer version/);
+  });
+
   it('drops characters that XML and PDF cannot hold', () => {
     const read = readDoc(withValue('fields.title', 'a\u0000b\uFFFEc\nd'));
     expect(read.fields.title).toBe('abc\nd');
+  });
+
+  it('leaves nothing more out of posters from before that was a rule', () => {
+    const { skipCredits: _, least: _l, ...selection } = copy().selection;
+    expect(readDoc({ ...copy(), selection }).selection).toEqual({
+      ...{ ...selection, skipCredits: false, least: 0 },
+    });
+    expect(() => readDoc(withValue('selection.skipCredits', 1))).toThrow(DocError);
+  });
+
+  it('keeps the small print of posters from before there was a choice', () => {
+    const { facts: _, ...layout } = copy().layout;
+    expect(readDoc({ ...copy(), layout }).layout.facts).toBe('full');
+    expect(readDoc(copy()).layout.facts).toBe('short');
+    expect(() => readDoc(withValue('layout.facts', 'long'))).toThrow(DocError);
   });
 
   it('says so when a file is newer than the app', () => {
@@ -123,6 +149,11 @@ describe('readDoc', () => {
     expect(doc.art).toMatchObject({ composition: 'rings', method: 'average' });
     expect(doc.selection.count).toBe(48);
     expect(doc.fields.title).toBe('Old');
+    // Everything it did not know is as version 2.0 had it, and stays so.
+    expect(doc.edition).toBe(1);
+    expect(doc.selection).toEqual({ ...FIRST_SELECTION, count: 48 });
+    expect(doc.layout).toMatchObject({ scheme: 'foot', margin: 0.05, gap: 0.04, artShare: 0.8 });
+    expect(doc.type.text).toMatchObject({ font: 'archivo', axes: { wdth: 88 }, leading: 1.28 });
     expect(pixelSize(doc.format)).toEqual({ width: 3000, height: 1688 });
     expect(() => readDoc({ ...old, layout: 'spiral' })).toThrow(DocError);
   });

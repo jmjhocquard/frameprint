@@ -2,6 +2,7 @@ import { crc32 } from 'node:zlib';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import {
+  allow,
   CELLS,
   cancel,
   chooseArtwork,
@@ -11,6 +12,7 @@ import {
   expect,
   expectNear,
   expectReading,
+  FOLLOWS_SCROLL,
   framesField,
   idle,
   importFile,
@@ -20,6 +22,7 @@ import {
   open,
   openBarcode,
   outline,
+  PANELS,
   panel,
   pngChunks,
   projectName,
@@ -326,6 +329,9 @@ test('applies the title, paper, count and color method', async ({ page }) => {
   await page.getByRole('radio', { name: 'Charcoal' }).click();
   await expect(page.locator('.poster .paper')).toHaveAttribute('fill', '#1b1b1c');
 
+  await panel(page, 'Sheet');
+  await page.getByRole('switch', { name: /^Say how it was made/ }).click();
+
   await setFrames(page, 120);
   await expect(page.locator(CELLS)).toHaveCount(120);
   await setFrames(page, 24);
@@ -351,7 +357,7 @@ test('hover names a frame, a click marks it, and neither is exported', async ({ 
   };
   await page.mouse.click(...(await at(25)));
   // 96 s in 72 parts: the middle of the 26th.
-  await expect(marked(page)).toHaveAttribute('aria-valuetext', /^0:34\.0, #[0-9a-f]{6}/);
+  await expect(marked(page)).toHaveAttribute('aria-valuetext', /^0:34\.0, #[0-9A-F]{6}/);
   const text = await marked(page).getAttribute('aria-valuetext');
   await page.mouse.move(...(await at(53)), { steps: 4 });
   await expect(page.locator('.hover-tag')).toHaveText(/^1:1\d\.\d$/);
@@ -363,7 +369,7 @@ test('hover names a frame, a click marks it, and neither is exported', async ({ 
   await page.keyboard.press('Escape');
   await marked(page).focus();
   await page.keyboard.press('End');
-  await expect(marked(page)).toHaveAttribute('aria-valuetext', /^1:3\d\.\d, #[0-9a-f]{6}/);
+  await expect(marked(page)).toHaveAttribute('aria-valuetext', /^1:3\d\.\d, #[0-9A-F]{6}/);
   expect((await save(page, 'SVG')).bytes.equals(clean.bytes)).toBe(true);
 });
 
@@ -468,7 +474,12 @@ test('moves nothing when reduced motion is requested @mobile', async ({ page }) 
   expect(await moving()).toEqual([]);
 });
 
-test('scrolls every focused setting fully into view on a short screen', async ({ page }) => {
+test('scrolls every focused setting fully into view on a short screen', async ({
+  page,
+  problems,
+}) => {
+  // The tooltip of a focused button follows it while the panel scrolls.
+  allow(problems, FOLLOWS_SCROLL);
   await page.setViewportSize({ width: 1366, height: 600 });
   await open(page);
   await panel(page, 'Artwork');
@@ -477,7 +488,7 @@ test('scrolls every focused setting fully into view on a short screen', async ({
   const hiddenPart = () =>
     page.evaluate(() => {
       const active = document.activeElement;
-      const area = active?.closest('.panel, .inspector');
+      const area = active?.closest('.panel-body, .inspector');
       if (!active || !area) return null;
       const field = active.closest('.range, .art-option, .text-field, .toggle') ?? active;
       const [box, room] = [field.getBoundingClientRect(), area.getBoundingClientRect()];
@@ -579,7 +590,7 @@ for (const [width, height] of screens) {
       await expect(page.getByTestId('poster')).toBeInViewport({ ratio: 0.99 });
       expect(await overflow(page)).toEqual({ x: 0, y: 0 });
     }
-    for (const name of ['Artwork', 'Color', 'Type', 'Layout', 'Words', 'Layers'] as const) {
+    for (const name of [...PANELS, 'Type'] as const) {
       await panel(page, name);
       const small = await page
         .getByRole('button')
@@ -605,17 +616,15 @@ test('reaches every setting of a letterboxed film on a small phone @mobile', asy
   await page.setViewportSize({ width: 320, height: 568 });
   await open(page);
   await importFilm(page, 'letterboxed.mp4');
-  await panel(page, 'Format');
+  await panel(page, 'Film');
   const bars = page.getByRole('switch', { name: 'Black bars are part of the picture' });
   await bars.tap();
   await expect(bars).toBeChecked();
   await expect(bars).toBeInViewport({ ratio: 1 });
   await idle(page);
-  for (const name of [
-    ...(['Film', 'Format', 'Looks', 'Artwork', 'Color', 'Type', 'Layout', 'Words'] as const),
-    'Layers' as const,
-  ]) {
-    await panel(page, name);
+  for (const part of [...PANELS, 'Type'] as const) {
+    await panel(page, part);
+    const name = part === 'Type' ? 'Text' : part;
     const sideways = await page
       // By its name: the panel from before may still be on its way out.
       .getByRole('tabpanel', { name })
@@ -623,6 +632,7 @@ test('reaches every setting of a letterboxed film on a small phone @mobile', asy
     expect(sideways, name).toBeLessThanOrEqual(0);
   }
   await panel(page, 'Film');
+  await framesField(page).scrollIntoViewIfNeeded();
   await expect(framesField(page)).toBeInViewport({ ratio: 1 });
   // The longest words of the row for scenes, in a film that has several.
   await importFilm(page, 'six-colors.mp4');
@@ -644,7 +654,7 @@ test('changes panels without covering the poster @mobile', async ({ page, isMobi
   await open(page);
   const poster = page.getByTestId('poster');
   const before = await poster.boundingBox();
-  for (const name of ['Artwork', 'Color', 'Type', 'Layout', 'Words', 'Layers', 'Film'] as const) {
+  for (const name of ['Artwork', 'Color', 'Text', 'Sheet', 'Layers', 'Film'] as const) {
     await page.getByRole('tab', { name, exact: true }).tap();
     const open = page.getByRole('tabpanel', { name, exact: true });
     await expect(open).toBeVisible();

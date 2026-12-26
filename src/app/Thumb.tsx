@@ -1,12 +1,16 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { type CSSProperties, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { PosterDoc } from '../doc/document.ts';
 import { compose } from '../poster/compose.ts';
-import { isDemo, samplesOf } from '../state/film.ts';
+import { compositionOf } from '../poster/compositions/index.ts';
+import { isDemo, keptOf, samplesOf } from '../state/film.ts';
 import { filmOf } from '../state/studio.ts';
 import { fonts, studio, useFilm } from './context.ts';
 import { drawThumb, queueThumb } from './thumbs.ts';
 
-/** More samples than this cannot be told apart in a small picture. */
+/**
+ * More colors than this cannot be told apart in a small picture. Artworks that show pictures get all
+ * samples, because which pictures they choose depends on how many there are.
+ */
 const MOST = 60;
 
 /**
@@ -25,9 +29,12 @@ export function Thumb({ doc, side = 132 }: { doc: PosterDoc; side?: number }) {
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
-    const observer = new IntersectionObserver(([entry]) => entry?.isIntersecting && setSeen(true), {
-      rootMargin: '120px',
-    });
+    const observer = new IntersectionObserver(
+      (all) => all.at(-1)?.isIntersecting && setSeen(true),
+      {
+        rootMargin: '120px',
+      },
+    );
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
@@ -43,11 +50,21 @@ export function Thumb({ doc, side = 132 }: { doc: PosterDoc; side?: number }) {
       const now = filmOf(studio.getState());
       if (!book || !element || now !== film) return;
       const { count } = doc.selection;
-      const samples = samplesOf(film, { ...doc.selection, count: Math.min(MOST, count) });
+      const most = compositionOf(doc.art.composition).usesPictures ? count : MOST;
+      const samples = samplesOf(
+        film,
+        { ...doc.selection, count: Math.min(most, count) },
+        doc.edition,
+      );
       const used = samples.length > 0 ? samples : film.frames.slice(0, 1);
       const scene = compose(
         doc,
-        { samples: used, duration: film.duration, isSynthetic: isDemo(film) },
+        {
+          samples: used,
+          kept: keptOf(film, doc.selection),
+          duration: film.duration,
+          isSynthetic: isDemo(film),
+        },
         book,
       );
       await drawThumb(element, scene, side * Math.min(2, devicePixelRatio));
@@ -69,7 +86,7 @@ export function Thumb({ doc, side = 132 }: { doc: PosterDoc; side?: number }) {
       ref={canvas}
       className="thumb"
       data-drawn={isDrawn || undefined}
-      style={{ aspectRatio: `${width} / ${height}` }}
+      style={{ aspectRatio: `${width} / ${height}`, '--ratio': width / height } as CSSProperties}
     />
   );
 }

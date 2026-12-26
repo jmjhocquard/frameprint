@@ -1,10 +1,10 @@
 import { chroma, contrast, parseHex, type Rgb, toLab } from '../../core/color.ts';
 import type { Frame } from '../../core/film.ts';
-import type { Box, Node, Zone } from '../scene.ts';
-import { circle, even, f, onCircle, rounded } from '../shapes.ts';
+import type { Box, Node, Point, Zone } from '../scene.ts';
+import { boxPath, circle, even, f, onCircle, polygon, rounded } from '../shapes.ts';
 import {
   bands,
-  bestOf,
+  bestIn,
   boxZones,
   type Composition,
   choice,
@@ -15,6 +15,7 @@ import {
   pickSample,
   range,
   setOff,
+  show,
   toggle,
 } from './kit.ts';
 
@@ -51,6 +52,7 @@ const lettering: Composition = {
     const lines = studio.lettering(area, studio.on('justify'), studio.on('repeat'));
     const fill = studio.str('fill');
     const isClear = studio.on('clear');
+    const least = studio.edition === 1 ? 1.7 : 2.4;
     const stripes = (box: Box, from: number, to: number) => {
       const boxes = bands(box, 'x', even(to - from));
       return {
@@ -58,7 +60,7 @@ const lettering: Composition = {
           (own, i): Node => ({
             ...{ kind: 'rect', ...own },
             fill: isClear
-              ? setOff(studio.tone(samples[from + i] as Frame), studio.paper, 1.7)
+              ? setOff(studio.tone(samples[from + i] as Frame), studio.paper, least)
               : studio.tone(samples[from + i] as Frame),
           }),
         ),
@@ -72,10 +74,12 @@ const lettering: Composition = {
       return { nodes, zones: seen(zones) };
     }
     if (fill === 'picture') {
-      const index = pickSample(studio);
-      const picture = studio.picture(samples[index] as Frame, area);
+      const aspect = area.w / area.h;
+      const index = pickSample(studio, aspect);
+      const picture = show(studio, samples[index] as Frame, area);
       const d = lines.map((line) => line.d).join('');
       return {
+        chosen: { index, aspect },
         nodes: [{ kind: 'clip', d, nodes: [picture] }],
         zones: seen([{ kind: 'box', index, ...area }]),
       };
@@ -89,8 +93,8 @@ const lettering: Composition = {
         const { nodes, zones } = stripes(box, from, to);
         return { node: { kind: 'clip' as const, d, nodes }, zones };
       }
-      const index = bestOf(samples, from, to);
-      const picture = studio.picture(samples[index] as Frame, box);
+      const index = bestIn(studio, { from, to }, box.w / box.h);
+      const picture = show(studio, samples[index] as Frame, box);
       const zones: Zone[] = [{ kind: 'box', index, ...box }];
       return { node: { kind: 'clip' as const, d, nodes: [picture] }, zones };
     });
@@ -143,10 +147,11 @@ const field: Composition = {
   },
   draw(studio) {
     const { area, samples } = studio;
-    const index = pickSample(studio);
-    const frame = samples[index] as Frame;
     const shape = studio.str('shape');
-    const aspect = { frame: frame.aspect, disc: 1, tall: 0.72 }[shape] as number;
+    const own = { frame: samples[0]?.aspect ?? 16 / 9, disc: 1, tall: 0.72 }[shape] as number;
+    const index = pickSample(studio, own);
+    const frame = samples[index] as Frame;
+    const aspect = shape === 'frame' ? frame.aspect : own;
     const size = studio.num('size');
     const w = Math.min(area.w * size, area.h * size * aspect);
     const h = w / aspect;
@@ -161,9 +166,10 @@ const field: Composition = {
             y: Math.max(area.y, Math.min(area.y + area.h - h, area.y + area.h * down - h / 2)),
             ...{ w, h },
           };
-    const picture = studio.picture(frame, box);
+    const picture = show(studio, frame, box);
     const isDisc = shape === 'disc';
     return {
+      chosen: { index, aspect },
       nodes: [
         isDisc
           ? { kind: 'clip', d: circle(box.x + w / 2, box.y + h / 2, w / 2), nodes: [picture] }
@@ -321,10 +327,11 @@ const constellation: Composition = {
       ['all', 'All main colors'],
       ['one', 'One for each moment'],
     ]),
-    range('size', 'Size of the points', [0.3, 3, 0.1], 1.6),
+    range('size', 'Size of the points', [0.3, 5, 0.1], 3.2, { first: 1.6 }),
     range('spread', 'Spread', [0.4, 1, 0.05], 0.6, { unit: '%' }),
     toggle('path', 'Line through the film', true),
     toggle('wheel', 'Circles', false),
+    toggle('stretch', 'Fill the sheet', true, { first: false }),
   ],
   draw(studio) {
     const { area, samples, short } = studio;
@@ -342,18 +349,31 @@ const constellation: Composition = {
     const furthest = Math.max(...points.map(({ lab }) => chroma(lab)), 0.06);
     const spread = studio.num('spread');
     // Films keep close to gray. A root spreads the middle, where nearly everything happens.
-    const place = (lab: readonly [number, number, number]) => {
+    const onWheel = (lab: readonly [number, number, number]) => {
       const distance = r * 0.95 * (chroma(lab) / furthest) ** spread;
       return onCircle(cx, cy, distance, Math.atan2(lab[2], lab[1]) / (Math.PI * 2) + 0.25);
     };
+    const spreadOut = studio.on('stretch')
+      ? stretched(
+          points.map(({ lab }) => onWheel(lab)),
+          area,
+        )
+      : (point: Point) => point;
+    const place = (lab: readonly [number, number, number]) => spreadOut(onWheel(lab));
     const nodes: Node[] = [];
-    const thin = short * 0.0009;
+    const thin = short * (studio.edition === 1 ? 0.0009 : 0.0014);
     if (studio.on('wheel')) {
       for (const part of [0.25, 0.5, 0.75, 1]) {
-        nodes.push({
-          ...{ kind: 'line', color: studio.quiet, width: thin, opacity: 0.4 },
-          d: circle(cx, cy, r * 0.95 * part ** spread),
-        });
+        const own = r * 0.95 * part ** spread;
+        const line = { kind: 'line', color: studio.quiet, width: thin, opacity: 0.4 } as const;
+        if (!studio.on('stretch')) {
+          nodes.push({ ...line, d: circle(cx, cy, own) });
+          continue;
+        }
+        const around = Array.from({ length: 180 }, (_, i) =>
+          spreadOut(onCircle(cx, cy, own, i / 180)),
+        );
+        nodes.push({ kind: 'clip', d: boxPath(area), nodes: [{ ...line, d: polygon(around) }] });
       }
     }
     if (studio.on('path')) {
@@ -369,7 +389,8 @@ const constellation: Composition = {
     for (const { index, share, hex, lab } of points.toSorted((p, q) => q.share - p.share)) {
       const [x, y] = place(lab);
       const size = Math.max(short * 0.002, most * Math.sqrt(share));
-      nodes.push({ kind: 'path', d: circle(x, y, size), fill: hex });
+      const fill = studio.edition === 1 ? hex : setOff(hex, studio.paper, 1.3);
+      nodes.push({ kind: 'path', d: circle(x, y, size), fill });
       if (studio.isRead(index)) {
         zones.push({ kind: 'ring', index, cx: x, cy: y, inner: 0, outer: Math.max(size, 12) });
       }
@@ -377,6 +398,18 @@ const constellation: Composition = {
     return { nodes, zones };
   },
 };
+
+/** Moves what lies on the wheel so far apart that it reaches over most of the artwork. */
+function stretched(points: readonly Point[], area: Box): (point: Point) => Point {
+  const along = (axis: 0 | 1, from: number, size: number) => {
+    const all = points.map((point) => point[axis]);
+    const [low, high] = [Math.min(...all), Math.max(...all)];
+    const by = high - low > size * 0.001 ? (size * 0.88) / (high - low) : 0;
+    return (v: number) => from + size / 2 + (v - (low + high) / 2) * by;
+  };
+  const [x, y] = [along(0, area.x, area.w), along(1, area.y, area.h)];
+  return ([px, py]) => [x(px), y(py)];
+}
 
 const exposure: Composition = {
   id: 'exposure',
@@ -396,7 +429,16 @@ const exposure: Composition = {
   ],
   draw(studio) {
     const { area, samples, short } = studio;
-    const order = samples.map((_, i) => i);
+    const isKept = studio.edition === 1;
+    const all = samples.map((_, i) => i);
+    // Plain pictures have no range to show and would leave stray dots.
+    const ranged = all.filter((i) => {
+      const { low, high } = (samples[i] as Frame).light;
+      return high - low >= 0.04;
+    });
+    const order = isKept || ranged.length === 0 ? all : ranged;
+    const fillOf = (rgb: Rgb) =>
+      isKept ? studio.color(rgb) : setOff(studio.color(rgb), studio.paper, 1.35);
     if (studio.str('order') === 'light') {
       order.sort((a, b) => (samples[a] as Frame).light.mean - (samples[b] as Frame).light.mean);
     }
@@ -404,8 +446,8 @@ const exposure: Composition = {
     const highs = samples.map(({ light }) => light.high);
     const [least, most] = [Math.min(...lows), Math.max(...highs)];
     const span = Math.max(0.05, most - least);
-    const boxes = bands(area, 'x', even(samples.length), 0);
-    const pitch = area.w / samples.length;
+    const boxes = bands(area, 'x', even(order.length), 0);
+    const pitch = area.w / order.length;
     const w = pitch * (1 - studio.num('gap'));
     const y = (light: number) => area.y + area.h * (1 - (light - least) / span);
     const nodes = order.flatMap((index, i): Node[] => {
@@ -417,9 +459,9 @@ const exposure: Composition = {
       const fill = {
         ...{ from: [0, box.y] as const, to: [0, box.y + h] as const },
         stops: [
-          { at: 0, color: studio.color(highlight) },
-          { at: 0.5, color: studio.color(average) },
-          { at: 1, color: studio.color(shadow) },
+          { at: 0, color: fillOf(highlight) },
+          { at: 0.5, color: fillOf(average) },
+          { at: 1, color: fillOf(shadow) },
         ],
       };
       const mark: Node = {

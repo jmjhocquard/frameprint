@@ -41,18 +41,22 @@ test('keeps a title typed during an import when the count changes', async ({ pag
   await titleField(page).fill('My Own Title');
   await setFrames(page, 24);
   await expectReading(page, 'six-colors.webm');
+  await panel(page, 'Words');
   await expect(titleField(page)).toHaveValue('My Own Title');
   await cancel(page).click();
   // The poster on screen is the demo again, with the title and the count it had.
   await expect(titleField(page)).toHaveValue('Low Light Ferry');
+  await panel(page, 'Film');
   await expect(framesField(page)).toHaveValue('72');
 
+  await panel(page, 'Words');
   await importFile(page, 'six-colors.webm');
   await expect(titleField(page)).toHaveValue('Six Colors');
   await titleField(page).fill('My Own Title');
   await setFrames(page, 36);
   await expectImported(page, 'six-colors.webm');
   await expect(page.locator(CELLS)).toHaveCount(36);
+  await panel(page, 'Words');
   await expect(titleField(page)).toHaveValue('My Own Title');
 });
 
@@ -165,7 +169,7 @@ test('never drops the keyboard focus with the button that had it', async ({ page
   await slowSeeks(page, 20);
   await open(page);
   await importFilm(page, 'six-colors.webm', 60_000);
-  await menu(page, 'Go back to the demo film');
+  await menu(page, 'Go back to Low Light Ferry');
   await expect(projectName(page)).toContainText('Low Light Ferry');
   await idle(page);
   await expect(page.getByRole('button', { name: 'Frameprint menu' })).toBeFocused();
@@ -191,6 +195,55 @@ test('never drops the keyboard focus with the button that had it', async ({ page
   await page.keyboard.press('Enter');
   await expect(page.locator('.stage')).toBeFocused();
 });
+
+test('an import takes the keyboard along only from the button that began it', async ({ page }) => {
+  await slowSeeks(page, 60);
+  await open(page);
+  await importFile(page, 'six-colors.webm');
+  await expectReading(page, 'six-colors.webm');
+  await expect(page.locator('body')).toBeFocused();
+  await cancel(page).click();
+  await idle(page);
+
+  // On a phone its button gives way to the film, which has the one to cancel.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('.panel .film-bar')).toBeVisible();
+  const begin = page.locator('.panel').getByRole('button', { name: 'Import film' });
+  await begin.focus();
+  const choosing = page.waitForEvent('filechooser');
+  await page.keyboard.press('Enter');
+  await (await choosing).setFiles(fixture('six-colors.webm'));
+  await expect(cancel(page)).toBeFocused();
+});
+
+for (const [width, height] of [
+  [390, 844],
+  [1024, 440],
+] as const) {
+  test(`shows one progress in view for more frames at ${width} px`, async ({ page }) => {
+    test.slow();
+    await slowSeeks(page, 100);
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await importFile(page, 'six-colors.webm');
+    await expectReading(page, 'six-colors.webm');
+    await expect(job(page)).toHaveCount(1);
+    await expect(cancel(page)).toBeInViewport({ ratio: 1 });
+    await expectImported(page, 'six-colors.webm', 60_000);
+    // The first film begins the look at the poster, so its panel can be another one by now.
+    await panel(page, 'Film');
+    await page.getByRole('button', { name: 'Read more frames around it' }).click();
+    await expect(job(page)).toHaveCount(1);
+    await expect(cancel(page)).toBeInViewport({ ratio: 1 });
+    await page
+      .locator('.panel:not([hidden]) .panel-body')
+      .evaluate((element) => element.scrollTo(0, 0));
+    await expect(job(page)).toHaveCount(1);
+    await expect(cancel(page)).toBeInViewport({ ratio: 1 });
+    await cancel(page).click();
+    await expect(page.getByText('Reading canceled.')).toBeVisible();
+  });
+}
 
 test('leaves the poster alone at the first Escape', async ({ page }) => {
   await open(page);
@@ -220,6 +273,7 @@ test('keeps a change of the black bars when the count changes meanwhile', async 
   await slowSeeks(page, 20);
   await openBarcode(page);
   await importFilm(page, 'letterboxed.mp4');
+  await panel(page, 'Film');
   const bars = page.getByRole('switch', { name: 'Black bars are part of the picture' });
   await bars.click();
   await expectReading(page, 'letterboxed.mp4');
@@ -236,7 +290,7 @@ test('closing a video that is still opening leaves nothing to undo', async ({ pa
   const before = await outline(page, 'title');
   await importFile(page, 'six-colors.webm');
   await expectReading(page, 'six-colors.webm');
-  await menu(page, 'Go back to the demo film');
+  await menu(page, 'Go back to Low Light Ferry');
   await expect(projectName(page)).toContainText('Low Light Ferry');
   await expect(job(page)).toHaveCount(0);
   await idle(page);
@@ -246,6 +300,7 @@ test('closing a video that is still opening leaves nothing to undo', async ({ pa
 
 test('undoes a count that was changed with several keys in one step', async ({ page }) => {
   await openBarcode(page);
+  await panel(page, 'Film');
   await framesField(page).focus();
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp');
   await expect(page.locator(CELLS)).toHaveCount(75);
@@ -253,6 +308,7 @@ test('undoes a count that was changed with several keys in one step', async ({ p
   await expect(framesField(page)).toHaveValue('72');
   await expect(page.locator(CELLS)).toHaveCount(72);
   // Nothing else was undone with it, and the next ones go on from there.
+  await panel(page, 'Artwork');
   await expect(page.getByRole('radio', { name: 'Barcode', exact: true })).toBeChecked();
   await page.getByRole('button', { name: 'Undo color of a frame' }).click();
   await page.getByRole('button', { name: 'Undo artwork' }).click();
@@ -328,7 +384,7 @@ test('says that a file has changed when it is needed again', async ({
   await page.getByTestId('file-input').setInputFiles(path);
   await expectImported(page, 'moving.mp4');
   await writeFile(path, 'something else');
-  await page.getByRole('button', { name: 'Read closer here' }).click();
+  await page.getByRole('button', { name: 'Read more frames around it' }).click();
   await expect(page.getByRole('alert')).toHaveText(
     "This file can't be read. It may have changed or moved. Import it again.",
   );
@@ -387,7 +443,7 @@ test('puts a poster back that was reset or closed by mistake', async ({ page }) 
   await panel(page, 'Color');
   await page.getByRole('radio', { name: 'White' }).click();
   const film = await save(page, 'SVG');
-  await menu(page, 'Go back to the demo film');
+  await menu(page, 'Go back to Low Light Ferry');
   await idle(page);
   await expect(layer(page, 'title')).toHaveCount(1);
   await menu(page, 'Reset the design');

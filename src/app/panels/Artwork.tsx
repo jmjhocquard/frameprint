@@ -1,7 +1,7 @@
 import { Button } from '@base-ui/react/button';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Method } from '../../core/color.ts';
 import { artElement, type PosterDoc } from '../../doc/document.ts';
 import { patch, resetParams, setIn, setParam } from '../../doc/edit.ts';
@@ -9,6 +9,7 @@ import { COMPOSITIONS, compositionOf } from '../../poster/compositions/index.ts'
 import {
   type Composition,
   type Control,
+  controlsOf,
   type Group,
   isCounted,
   MOMENT,
@@ -16,8 +17,10 @@ import {
   PICK,
   paramOf,
 } from '../../poster/compositions/kit.ts';
+import { Icon } from '../../ui/Icon.tsx';
 import { studio, useDoc } from '../context.ts';
 import { Choose, Picker, Range, Section, Toggle } from '../fields.tsx';
+import { PicturePicker } from '../PicturePicker.tsx';
 import { Thumb } from '../Thumb.tsx';
 import { focusBeside } from '../ui.ts';
 
@@ -100,12 +103,45 @@ function ParamField({ control, values }: { control: Control; values: ParamValues
   }
 }
 
+/** The way back to the settings, while the list of artworks has pushed them out of view. */
+function BackToSettings({ label }: { label: string }) {
+  const place = useRef<HTMLDivElement>(null);
+  const [isAway, setAway] = useState(false);
+  useEffect(() => {
+    const settings = place.current?.previousElementSibling;
+    if (!settings) return;
+    const observer = new IntersectionObserver((all) => setAway(!all.at(-1)?.isIntersecting), {
+      root: settings.parentElement,
+    });
+    observer.observe(settings);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={place} className="back-to-settings">
+      {isAway && (
+        <Button
+          className="button"
+          onClick={() => {
+            const settings = place.current?.previousElementSibling;
+            settings?.scrollIntoView({ block: 'nearest' });
+            settings?.querySelector<HTMLElement>('input, button')?.focus({ preventScroll: true });
+          }}
+        >
+          <Icon name="ArrowUp" size={14} /> Settings of {label}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export function ArtworkPanel() {
   const doc = useDoc();
   const { art, palette, paper, selection, type, fields, layout } = doc;
   const chosen = compositionOf(art.composition);
   const values = art.params[chosen.id];
-  const isChanged = chosen.controls.some((control) => paramOf(control, values) !== control.value);
+  // What is usual depends on the version in which the poster was begun.
+  const controls = controlsOf(chosen, doc.edition);
+  const isChanged = controls.some((control) => paramOf(control, values) !== control.value);
   // Only what the small pictures show. Moving a text does not draw them again.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   const base = useMemo(
@@ -131,7 +167,8 @@ export function ArtworkPanel() {
         }
       >
         <p className="secondary">{chosen.note}</p>
-        {chosen.controls.map((control) => (
+        <PicturePicker />
+        {controls.map((control) => (
           <ParamField key={`${chosen.id}-${control.id}`} {...{ control, values }} />
         ))}
         {chosen.usesMethod && (
@@ -143,6 +180,7 @@ export function ArtworkPanel() {
           />
         )}
       </Section>
+      <BackToSettings label={chosen.label} />
       <RadioGroup
         className="art-gallery"
         aria-label="Artwork"

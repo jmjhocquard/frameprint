@@ -307,12 +307,13 @@ export class Keeper {
 
   /** Opens what was open when the page was last closed, unless something has begun already. */
   async resume(): Promise<boolean> {
+    const { id } = this.studio.getState().project;
     const last = await readSetting(LAST);
     if (typeof last !== 'string') return false;
     // A project that cannot be read any more must not keep the app from starting.
     const found = await this.load(last).catch(() => null);
     const { project, job } = this.studio.getState();
-    if (!found || job || project.status !== 'new') return false;
+    if (!found || job || project.id !== id || project.status !== 'new') return false;
     this.show(found);
     return true;
   }
@@ -320,12 +321,17 @@ export class Keeper {
   /** The next visit begins with the demo. The project stays in the list. */
   forgetLast = (): Promise<void> => writeSetting(LAST, null);
 
-  /** Puts the content of a project file on screen, as a project of its own. */
-  async take({ name, doc, film }: ProjectContent, isForced = false): Promise<void> {
+  /**
+   * Puts the content of a project file on screen, as a project of its own. One that is `new` is kept
+   * only once it has been changed.
+   */
+  async take(
+    { name, doc, film }: ProjectContent,
+    isForced = false,
+    status: 'unsaved' | 'new' = 'unsaved',
+  ): Promise<void> {
     await this.leave(isForced);
-    const project: Project = {
-      ...{ id: crypto.randomUUID(), name, createdAt: Date.now(), status: 'unsaved' },
-    };
+    const project: Project = { id: crypto.randomUUID(), name, createdAt: Date.now(), status };
     this.studio.open(project, doc, film);
   }
 

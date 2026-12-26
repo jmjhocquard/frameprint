@@ -1,0 +1,179 @@
+/* Tools: a rail of tabs, and the open panel, which the open tab belongs to */
+
+.panels {
+  grid-area: panels;
+  display: flex;
+  min-height: 0;
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  width: 4rem;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.rail-tab {
+  position: relative;
+  display: grid;
+  flex: none;
+  justify-items: center;
+  align-content: center;
+  gap: 0.1875rem;
+  height: 3.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.rail-tab:focus-visible {
+  outline-offset: -2px;
+}
+
+.rail-tab[data-active] {
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 650;
+}
+
+/* Something is selected on the poster, and its properties are here. */
+.rail-mark {
+  position: absolute;
+  top: 0.5rem;
+  right: calc(50% - 1rem);
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--pencil);
+  box-shadow: 0 0 0 2px var(--rail);
+}
+
+.panel {
+  position: relative;
+  display: flex;
+  width: var(--panel-width);
+  max-width: 45vw;
+  background: var(--panel);
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+.panel:focus-visible {
+  outline-offset: -2px;
+}
+
+.column {
+  position: relative;
+  grid-area: column;
+  display: flex;
+  width: var(--column-width);
+  min-height: 0;
+  background: var(--panel);
+}
+
+.panel-body,
+.inspector {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1.125rem;
+  min-width: 0;
+  padding: 0.875rem 1rem 2rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--hover) transparent;
+  scrollbar-width: thin;
+}
+
+/* A long panel scrolls. Without this its parts would shrink instead, and cut what is in them. */
+.panel-body > * {
+  flex: none;
+}
+
+/* Set like the credits at the foot of a film poster: narrow, heavy and close. */
+.panel-title,
+.inspector-head h2,
+.dialog-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  font-stretch: 75%;
+  letter-spacing: -0.005em;
+  line-height: 1;
+}
+
+.inspector-head {
+  display: flex;
+  align-items: center;
+}
+
+.inspector-head h2 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* In a panel it stands below the title of that panel. */
+.panel-body .inspector-head h2 {
+  font-size: 1.25rem;
+}
+
+.section + .section,
+.back-to-settings + .art-gallery {
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--line);
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 1.75rem;
+}
+
+.section-head h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.section-head .button {
+  height: 1.75rem;
+}
+
+.section-body {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 0.375rem;
+}
+
+.section-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 1.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.section-trigger svg {
+  transition: transform 160ms var(--ease-out);
+}
+
+.section-trigger[data-panel-open] svg {
+  transform: rotate(180deg);
+}

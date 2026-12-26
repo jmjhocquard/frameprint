@@ -1,4 +1,21 @@
-Fonts served by Frameprint and used in the posters it exports
+Films, fonts and code by others that are served with Frameprint
+
+== Films to try ==
+The files in demos/ hold small still frames of three films, with their colors, and posters made from
+them with Frameprint. The films are licensed under the Creative Commons Attribution 3.0 license,
+https://creativecommons.org/licenses/by/3.0/, and so are these files. They are not under the
+license of the app. Frames that show logos were left out. The Blender Foundation has no part in
+Frameprint and does not endorse it.
+
+Sintel (2010)
+  © copyright Blender Foundation | www.sintel.org
+  https://durian.blender.org/sharing/
+Big Buck Bunny (2008)
+  © copyright 2008, Blender Foundation / www.bigbuckbunny.org
+  https://peach.blender.org/about/
+Tears of Steel (2012)
+  (CC) Blender Foundation | mango.blender.org
+  https://mango.blender.org/sharing/
 
 == Fonts for posters ==
 Each family is licensed under the SIL Open Font License, Version 1.1. Its license lies beside
@@ -283,12 +300,12 @@ Yantramanav
 Copyright 2010, Google Inc. All Rights Reserved.
   OFL-1.1, fonts/yantramanav/LICENSE.txt
 
-== Archivo ==
-Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
+== Special Gothic ==
+Copyright 2023 The Special Gothic Project Authors (https://github.com/AlistairMcCready/Special-Gothic/)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
-http://scripts.sil.org/OFL
+https://openfontlicense.org
 
 
 -----------------------------------------------------------
@@ -377,9 +394,6 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
-
-
-Icons drawn in the interface
 
 == Phosphor Icons ==
 MIT License

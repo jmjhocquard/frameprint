@@ -2,62 +2,74 @@ import '../styles/studio.css';
 import { Button } from '@base-ui/react/button';
 import { Tabs } from '@base-ui/react/tabs';
 import { Tooltip } from '@base-ui/react/tooltip';
-import { Component, type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react';
-import { readSetting } from '../state/storage.ts';
+import {
+  Component,
+  type CSSProperties,
+  type DragEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { filmOf } from '../state/studio.ts';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
-import { roomLight } from '../ui/room.ts';
-import { COMPACT, LOW, useMedia } from '../ui/useMedia.ts';
-import {
-  fonts,
-  keeper,
-  markedFrame,
-  studio,
-  useDoc,
-  useFonts,
-  usePoster,
-  useStudio,
-} from './context.ts';
+import { COMPACT, LOW, ROOMY, useMedia, VAST } from '../ui/useMedia.ts';
+import { fonts, keeper, studio, useDoc, useFonts, usePoster, useStudio } from './context.ts';
 import ExportDialog from './ExportDialog.tsx';
+import { FrameSection } from './FrameTools.tsx';
 import { openFile, VIDEO_TYPES } from './files.ts';
-import { Inspector } from './Inspector.tsx';
+import { Inspector, Selected } from './Inspector.tsx';
 import { LeaveDialog } from './LeaveDialog.tsx';
 import { DemoNote, Notices } from './Notices.tsx';
 import ProjectsDialog from './ProjectsDialog.tsx';
 import { ArtworkPanel } from './panels/Artwork.tsx';
 import { ColorPanel } from './panels/Color.tsx';
+import { Begin, FilmPanel } from './panels/Film.tsx';
 import { LayersPanel } from './panels/Layers.tsx';
-import { LayoutPanel } from './panels/Layout.tsx';
 import { LooksPanel } from './panels/Looks.tsx';
-import { TypePanel } from './panels/Type.tsx';
-import { WordsPanel } from './panels/Words.tsx';
+import { SheetPanel } from './panels/Sheet.tsx';
+import { TextPanel } from './panels/Text.tsx';
 import ShortcutsDialog from './ShortcutsDialog.tsx';
+import { Splitter } from './Splitter.tsx';
 import { Stage } from './Stage.tsx';
 import { shortcutFor } from './shortcuts.ts';
-import { heightWithin, Timeline } from './Timeline.tsx';
+import { Timeline } from './Timeline.tsx';
 import { saveProjectFile, Toolbar } from './Toolbar.tsx';
 import {
+  catchFocus,
+  hasColumn as columnShown,
+  columnWidth,
   dialog,
-  filmHeight,
+  focusStage,
+  isColumnOpen,
   isPreview,
   isStarting,
+  leaveSelected,
   openPanel,
-  singleKeys,
+  type PanelId,
+  panelWidth,
+  room,
+  sheetShare,
   useAtom,
-  type ViewId,
 } from './ui.ts';
+import {
+  COLUMN,
+  FILM,
+  PANEL,
+  type Reach,
+  restoreWorkspace,
+  SHEET,
+  WIDE_PANEL,
+} from './workspace.ts';
 
-/** From here on the inspector has a column of its own. Below, it is one of the panels. */
-const ROOMY = '(min-width: 1280px)';
-
-const PANELS: readonly { id: ViewId; label: string; icon: IconName; Panel: () => ReactNode }[] = [
+const PANELS: readonly { id: PanelId; label: string; icon: IconName; Panel: () => ReactNode }[] = [
+  { id: 'film', label: 'Film', icon: 'FilmStrip', Panel: FilmPanel },
   { id: 'looks', label: 'Looks', icon: 'Cards', Panel: LooksPanel },
   { id: 'artwork', label: 'Artwork', icon: 'SquaresFour', Panel: ArtworkPanel },
   { id: 'color', label: 'Color', icon: 'Palette', Panel: ColorPanel },
-  { id: 'type', label: 'Type', icon: 'TextAa', Panel: TypePanel },
-  { id: 'layout', label: 'Layout', icon: 'Layout', Panel: LayoutPanel },
-  { id: 'words', label: 'Words', icon: 'Article', Panel: WordsPanel },
+  { id: 'text', label: 'Text', icon: 'TextAa', Panel: TextPanel },
+  { id: 'sheet', label: 'Sheet', icon: 'FrameCorners', Panel: SheetPanel },
   { id: 'layers', label: 'Layers', icon: 'Stack', Panel: LayersPanel },
 ];
 
@@ -127,12 +139,11 @@ async function begin() {
   if (hasBegun) return;
   hasBegun = true;
   try {
-    singleKeys.set((await readSetting('single-keys')) !== false);
-    const height = await readSetting('film-height');
-    if (typeof height === 'number') filmHeight.set(heightWithin(height));
+    await restoreWorkspace();
     // The project opens without its imported fonts too, and says which ones are missing.
     await fonts.restoreLocal().catch(() => undefined);
-    await keeper.resume();
+    // The film is there already, so the work goes on with what is made of it.
+    if ((await keeper.resume()) && openPanel.get() === 'film') openPanel.set('looks');
   } catch {
     // Without a store the app starts as on a first visit.
   }
@@ -163,15 +174,65 @@ function useActivity(): 'starting' | 'reading' | 'drawing' | 'stopped' | 'idle' 
   return poster && (loading.size === 0 || fonts.isReady(doc)) ? 'idle' : 'drawing';
 }
 
+const pixels = (size: number) => `${size}px`;
+
+/**
+ * What changes with every step of a splitter or a font on its way. It is apart from the workspace, so
+ * that nothing inside of it is drawn again for that.
+ */
+function Shell(props: { isAlone: boolean; panel: Reach; children: ReactNode }) {
+  const { isAlone, panel, children } = props;
+  const sizes = {
+    '--panel-width': pixels(useAtom(panelWidth) ?? panel.usual),
+    '--column-width': pixels(useAtom(columnWidth) ?? COLUMN.usual),
+    '--sheet-share': `${useAtom(sheetShare) ?? SHEET.usual}dvh`,
+  } as CSSProperties;
+  const [isDropping, setDropping] = useState(false);
+  const activity = useActivity();
+  const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files');
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: only for dropping files; the toolbar opens the same ones
+    <div
+      className="workspace"
+      style={sizes}
+      data-activity={activity}
+      data-alone={isAlone || undefined}
+      onDragOver={(event) => {
+        // The whole page accepts files: a miss would make the browser open the file itself.
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        setDropping(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false);
+      }}
+      onDrop={(event) => {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        setDropping(false);
+        const [file] = event.dataTransfer.files;
+        if (file) void openFile(file);
+      }}
+    >
+      {children}
+      {isDropping && (
+        <div className="drop-note" aria-hidden="true">
+          Drop a video, a project, presets or a font
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Workspace() {
-  const frame = useStudio(markedFrame);
   const summary = useStudio((state) => state.summary);
   const isCompact = useMedia(COMPACT);
   const isRoomy = useMedia(ROOMY);
   const isLow = useMedia(LOW);
+  const panel = useMedia(VAST) ? WIDE_PANEL : PANEL;
   const isAlone = useAtom(isPreview);
-  const [isDropping, setDropping] = useState(false);
-  const activity = useActivity();
+  const hasColumn = useAtom(isColumnOpen) && isRoomy;
+  const light = useAtom(room);
   const exit = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -223,6 +284,19 @@ function Workspace() {
     return () => window.removeEventListener('keydown', leave, true);
   }, [isAlone]);
 
+  // Menus and dialogs hang outside of the workspace, and stand in the same room.
+  useEffect(() => {
+    document.documentElement.dataset.room = light;
+    // For `room.js`, which needs it before the first paint of the next visit.
+    try {
+      localStorage.setItem('frameprint-room', light);
+    } catch {
+      // Then the page is light for a moment.
+    }
+    const color = getComputedStyle(document.documentElement).getPropertyValue('--rail').trim();
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', color);
+  }, [light]);
+
   const wasAlone = useRef(false);
   useEffect(() => {
     if (isAlone) exit.current?.focus();
@@ -230,31 +304,9 @@ function Workspace() {
     wasAlone.current = isAlone;
   }, [isAlone]);
 
-  const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files');
+  const hasDock = !isAlone && !isCompact && !isLow;
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: only for dropping files; the toolbar opens the same ones
-    <div
-      className="workspace"
-      style={roomLight(frame)}
-      data-activity={activity}
-      data-alone={isAlone || undefined}
-      onDragOver={(event) => {
-        // The whole page accepts files: a miss would make the browser open the file itself.
-        if (!hasFiles(event)) return;
-        event.preventDefault();
-        setDropping(true);
-      }}
-      onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false);
-      }}
-      onDrop={(event) => {
-        if (!hasFiles(event)) return;
-        event.preventDefault();
-        setDropping(false);
-        const [file] = event.dataTransfer.files;
-        if (file) void openFile(file);
-      }}
-    >
+    <Shell isAlone={isAlone} panel={panel}>
       <p className="visually-hidden" role="status">
         {summary}
       </p>
@@ -280,74 +332,76 @@ function Workspace() {
       ) : (
         <Toolbar />
       )}
-      <Panels {...{ isCompact, isRoomy, isLow, isHidden: isAlone }} />
+      <Panels {...{ isCompact, hasColumn, isLow, isHidden: isAlone, panel }} />
       <main className="stage-area">
-        <Stage />
+        <Stage hasBar={isCompact || isLow} />
         <DemoNote />
-        <Notices />
+        <Notices film={isAlone ? null : hasDock ? 'dock' : 'panel'} />
       </main>
-      {!isAlone && isRoomy && (
-        <aside className="inspector" aria-label="Properties">
-          <Inspector />
+      {!isAlone && hasColumn && (
+        <aside className="column" aria-label="Properties">
+          <Splitter
+            {...{ reach: COLUMN, label: 'Width of the properties', edge: 'left' }}
+            measure={(edge) => edge.parentElement?.clientWidth}
+          />
+          <div className="inspector">
+            <Inspector />
+          </div>
         </aside>
       )}
-      {!isAlone && !isCompact && !isLow && (
+      {hasDock && (
         <section className="timeline" aria-label="Film">
+          <Splitter
+            {...{ reach: FILM, label: 'Height of the film', edge: 'top' }}
+            measure={(edge) => edge.parentElement?.querySelector('.strip')?.clientHeight}
+          />
           <Timeline />
         </section>
       )}
-      {isDropping && (
-        <div className="drop-note" aria-hidden="true">
-          Drop a video, a project, presets or a font
-        </div>
-      )}
       <Dialogs />
-    </div>
+    </Shell>
   );
 }
 
 function Panels(props: {
   isCompact: boolean;
-  isRoomy: boolean;
+  hasColumn: boolean;
   isLow: boolean;
   isHidden: boolean;
+  panel: Reach;
 }) {
-  const { isCompact, isRoomy, isLow, isHidden } = props;
-  const wanted = useAtom(openPanel);
+  const { isCompact, hasColumn, isLow, isHidden, panel } = props;
+  const open = useAtom(openPanel);
   const isSelecting = useStudio((state) => state.selected.length > 0);
   /** What was open before a click or a key press, to tell the second one on a tab from the first. */
-  const before = useRef<ViewId | null>(null);
-  const views = [
-    ...PANELS,
-    ...(isRoomy
-      ? []
-      : [
-          {
-            ...{ id: 'selected', label: isSelecting ? 'Selected' : 'Format', Panel: Inspector },
-            icon: isSelecting ? 'SlidersHorizontal' : 'FrameCorners',
-          } as const,
-        ]),
-    ...(isCompact || isLow
-      ? [{ id: 'film', label: 'Film', icon: 'FilmStrip', Panel: Timeline } as const]
-      : []),
-  ];
-  // A window that has grown shows these two in places of their own.
-  const open = views.some(({ id }) => id === wanted) ? wanted : null;
+  const before = useRef<PanelId | null>(null);
+  // Without a column, what is selected shows its properties above the layers, which says so.
+  const showsSelected = isSelecting && !hasColumn;
+  useEffect(() => columnShown.set(hasColumn), [hasColumn]);
+  const wasSelecting = useRef(false);
+  useEffect(() => {
+    if (!isSelecting) leaveSelected();
+    // The properties went away, maybe with the focus in them.
+    if (wasSelecting.current && !isSelecting) catchFocus(focusStage);
+    wasSelecting.current = isSelecting;
+  }, [isSelecting]);
   if (isHidden) return null;
+  const hasFilm = isCompact || isLow;
   return (
     <Tabs.Root
       className="panels"
       render={<section aria-label="Tools" />}
       orientation={isCompact ? 'horizontal' : 'vertical'}
       value={open}
-      onValueChange={(next) => openPanel.set(next as ViewId | null)}
+      onValueChange={(next) => openPanel.set(next as PanelId | null)}
     >
       <Tabs.List className="rail" aria-label="Panels">
-        {views.map(({ id, label, icon }) => (
+        {PANELS.map(({ id, label, icon }) => (
           <Tabs.Tab
             key={id}
             value={id}
             className="rail-tab"
+            data-tab={id}
             onPointerDown={() => {
               before.current = openPanel.get();
             }}
@@ -363,13 +417,31 @@ function Panels(props: {
           >
             <Icon name={icon} size={20} />
             <span>{label}</span>
+            {id === 'layers' && showsSelected && <i className="rail-mark" />}
           </Tabs.Tab>
         ))}
       </Tabs.List>
-      {views.map(({ id, label, Panel }) => (
+      {PANELS.map(({ id, label, Panel }) => (
         <Tabs.Panel key={id} value={id} className="panel" data-panel={id}>
-          <h2 className={id === 'film' ? 'visually-hidden' : 'panel-title'}>{label}</h2>
-          <Panel />
+          <Splitter
+            {...(isCompact
+              ? { reach: SHEET, label: 'Height of the panel', edge: 'top' }
+              : { reach: panel, label: 'Width of the panel', edge: 'right' })}
+            measure={({ parentElement }) =>
+              isCompact
+                ? ((parentElement?.clientHeight ?? 0) / innerHeight) * 100
+                : parentElement?.clientWidth
+            }
+            scale={() => (isCompact ? 100 / innerHeight : 1)}
+          />
+          <div className="panel-body">
+            <h2 className="panel-title">{label}</h2>
+            {id === 'film' && <Begin isAbove />}
+            {id === 'film' && hasFilm && <Timeline isInPanel />}
+            {id === 'layers' && showsSelected && <Selected />}
+            <Panel />
+            {id === 'film' && !hasColumn && <FrameSection />}
+          </div>
         </Tabs.Panel>
       ))}
     </Tabs.Root>

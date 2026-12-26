@@ -1,5 +1,6 @@
 import { useRef, useSyncExternalStore } from 'react';
 import type { Frame } from '../core/film.ts';
+import { isDark } from '../core/scan.ts';
 import { browserTools, FontLibrary, type FontState } from '../state/fonts.ts';
 import { createComposer, type Poster } from '../state/poster.ts';
 import { Keeper } from '../state/projects.ts';
@@ -106,11 +107,23 @@ export const useFilm = () => useStudio(filmOf);
 export const useFonts = (): FontState => useSyncExternalStore(fonts.subscribe, fonts.getState);
 export const usePoster = (): Poster | null => useSyncExternalStore(poster.subscribe, poster.get);
 
-/** The frame that is being looked at: the marked one, or else the middle of the film. */
+/**
+ * The frame that is being looked at: the marked one, or else the middle of the film, or the picture
+ * on the poster that is nearest to it.
+ */
 export function markedFrame(state: StudioState): Frame | undefined {
   const { frames } = filmOf(state);
   const { marked } = state;
-  if (marked === null) return frames[Math.floor(frames.length / 2)];
+  if (marked === null) {
+    // Films begin with black, which says nothing about how the reading goes.
+    if (filmOf(state).expected !== null) return frames.find((f) => !isDark(f)) ?? frames[0];
+    const middle = Math.floor(frames.length / 2);
+    const pictures = poster.get()?.pictures;
+    const shown = [...frames.keys()].filter((i) => pictures?.has((frames[i] as Frame).time));
+    const [first = middle, ...rest] = shown;
+    const isNearer = (i: number, than: number) => Math.abs(i - middle) < Math.abs(than - middle);
+    return frames[rest.reduce((best, i) => (isNearer(i, best) ? i : best), first)];
+  }
   return frames.reduce<Frame | undefined>(
     (best, frame) =>
       !best || Math.abs(frame.time - marked) < Math.abs(best.time - marked) ? frame : best,

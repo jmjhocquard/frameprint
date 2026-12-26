@@ -11,7 +11,18 @@ import {
 import type { Frame } from '../../core/film.ts';
 import type { PaletteColor } from '../palette.ts';
 import type { Node, Point, Zone } from '../scene.ts';
-import { blur, circle, curve, divide, even, f, polygon, sector } from '../shapes.ts';
+import {
+  blur,
+  boxPath,
+  circle,
+  curve,
+  divide,
+  even,
+  f,
+  onCircle,
+  polygon,
+  sector,
+} from '../shapes.ts';
 import {
   bands,
   type Composition,
@@ -19,6 +30,8 @@ import {
   type Drawing,
   packDiscs,
   range,
+  type Studio,
+  setOff,
   thin,
   toggle,
   WEIGHT,
@@ -209,14 +222,12 @@ const orbits: Composition = {
     if (studio.on('tracks')) {
       scenes.forEach((_, i) => {
         const at = core + step * (i + 0.5);
-        const width = short * 0.0009;
-        nodes.push({
-          kind: 'line',
-          d: circle(cx, cy, at),
-          color: studio.quiet,
-          width,
-          opacity: 0.45,
-        });
+        const line = { kind: 'line', d: circle(cx, cy, at), color: studio.quiet } as const;
+        nodes.push(
+          studio.edition === 1
+            ? { ...line, width: short * 0.0009, opacity: 0.45 }
+            : { ...line, width: short * 0.0024 },
+        );
       });
     }
     const turns = studio.num('turns');
@@ -253,6 +264,7 @@ const planets: Composition = {
   ],
   draw(studio) {
     const { area, samples } = studio;
+    const isKept = studio.edition === 1;
     const scenes = studio.passages(studio.num('scenes'));
     const discs = packDiscs(
       scenes.map(({ part }) => Math.sqrt(part)),
@@ -276,7 +288,9 @@ const planets: Composition = {
         y += dy * (own - next) * 0.92;
         own = next;
         left_ -= share;
-        if (own > r * 0.04) nodes.push({ kind: 'path', d: circle(x, y, own), fill: hex });
+        // The outermost disc is the one that lies on the paper.
+        const fill = isKept || own < r ? hex : setOff(hex, studio.paper, 1.6);
+        if (own > r * 0.04) nodes.push({ kind: 'path', d: circle(x, y, own), fill });
       }
       const index = from + ((to - from) >> 1);
       if (studio.isRead(index)) zones.push({ kind: 'ring', index, cx, cy, inner: 0, outer: r });
@@ -306,7 +320,17 @@ const dots: Composition = {
   bleeds: false,
   usesMethod: false,
   controls: [
-    range('columns', 'Dots across', [10, 80, 1], 36),
+    choice(
+      'rows',
+      'Each row is',
+      [
+        ['moment', 'A moment, from side to side'],
+        ['height', 'A height in the picture, over time'],
+      ],
+      'moment',
+      { first: 'height' },
+    ),
+    range('columns', 'Dots across', [10, 80, 1], 26, { first: 36 }),
     choice('by', 'Large dots are', [
       ['light', 'Light'],
       ['dark', 'Dark'],
@@ -316,6 +340,7 @@ const dots: Composition = {
   ],
   draw(studio) {
     const { area, samples } = studio;
+    if (studio.str('rows') === 'moment') return halftone(studio);
     const chosen = thin(samples.length, studio.num('columns'));
     const w = area.w / chosen.length;
     const isStaggered = studio.on('stagger');
@@ -344,6 +369,50 @@ const dots: Composition = {
   },
 };
 
+/** A screen of dots in which every row is a moment, seen from its left to its right side. */
+function halftone(studio: Studio): Drawing {
+  const { area, samples } = studio;
+  const columns = studio.num('columns');
+  const isStaggered = studio.on('stagger');
+  const w = area.w / (columns + (isStaggered ? 0.5 : 0));
+  const rows = Math.max(1, Math.round(area.h / (isStaggered ? w * 0.866 : w)));
+  const boxes = bands(area, 'y', even(rows), 0);
+  const h = area.h / rows;
+  const most = (Math.min(w, h * (isStaggered ? 1.155 : 1)) / 2) * studio.num('size');
+  const nodes: Node[] = [];
+  const zones: Zone[] = [];
+  boxes.forEach((box, row) => {
+    // With fewer moments than rows, each has several of them.
+    const index = Math.floor(((row + 0.5) * samples.length) / rows);
+    // The first moments show their upper edge and the last ones their lower edge, so that the rows
+    // make up one picture, seen while the film goes by.
+    const across = colorsAt(samples[index] as Frame, (row + 0.5) / rows);
+    for (let column = 0; column < columns; column++) {
+      const at = Math.max(0, Math.min(15, ((column + 0.5) * GRID_COLUMNS) / columns - 0.5));
+      const [p, q] = [across[Math.floor(at)] as Rgb, across[Math.ceil(at)] as Rgb];
+      const mix = (k: 0 | 1 | 2) => Math.round(p[k] + (q[k] - p[k]) * (at % 1));
+      const rgb: Rgb = [mix(0), mix(1), mix(2)];
+      const light = Math.cbrt(luminance(rgb));
+      const value = studio.str('by') === 'light' ? light : 1 - light;
+      // Even the darkest leave a dot, or there would be holes in the screen.
+      const r = most * Math.max(0.18, Math.sqrt(Math.min(1, value * 1.15)));
+      const cx = area.x + (column + 0.5 + (isStaggered && row % 2 ? 0.5 : 0)) * w;
+      const fill = setOff(studio.color(rgb), studio.paper, 1.3);
+      nodes.push({ kind: 'path', d: circle(cx, area.y + (row + 0.5) * h, r), fill });
+    }
+    if (studio.isRead(index)) zones.push({ kind: 'box', index, ...box });
+  });
+  return { nodes, zones };
+}
+
+/** The colors of a picture from its left to its right side, at a height from 0 to 1. */
+const colorsAt = ({ grid }: Frame, height: number): Rgb[] =>
+  Array.from({ length: GRID_COLUMNS }, (_, column) => {
+    const at =
+      (Math.min(GRID_ROWS - 1, Math.floor(height * GRID_ROWS)) * GRID_COLUMNS + column) * 3;
+    return [grid[at], grid[at + 1], grid[at + 2]] as unknown as Rgb;
+  });
+
 const pleats: Composition = {
   id: 'pleats',
   label: 'Pleats',
@@ -352,6 +421,16 @@ const pleats: Composition = {
   bleeds: true,
   usesMethod: false,
   controls: [
+    choice(
+      'shape',
+      'Folded',
+      [
+        ['fan', 'Like a fan'],
+        ['straight', 'Side by side'],
+      ],
+      'fan',
+      { first: 'straight' },
+    ),
     range('folds', 'Folds', [4, 60, 1], 16),
     range('depth', 'Depth', [0, 0.3, 0.01], 0.05, { unit: '%' }),
     range('lit', 'Width of the lit side', [0.2, 0.8, 0.02], 0.6, { unit: '%' }),
@@ -359,6 +438,7 @@ const pleats: Composition = {
   draw(studio) {
     const { area, samples } = studio;
     const chosen = thin(samples.length, studio.num('folds'));
+    if (studio.str('shape') === 'fan') return fan(studio, chosen);
     const boxes = bands(area, 'x', even(chosen.length));
     const depth = area.h * studio.num('depth');
     const lit = studio.num('lit');
@@ -407,6 +487,45 @@ const pleats: Composition = {
     return { nodes, zones: zones.filter(({ index }) => studio.isRead(index)) };
   },
 };
+
+/** Folds that open from one point below the artwork and go on beyond its other edges. */
+function fan(studio: Studio, chosen: readonly number[]): Drawing {
+  const { area, samples } = studio;
+  const [cx, cy] = [area.x + area.w / 2, area.y + area.h * 1.15];
+  // Shallow folds have both ends beyond the corners.
+  const far = Math.hypot(area.w / 2, area.h * 1.15) * 1.08;
+  // From the lower left corner to the lower right one.
+  const half = Math.atan2(area.w / 2, area.h * 0.15) / (2 * Math.PI);
+  const step = (half * 2) / chosen.length;
+  const lit = studio.num('lit');
+  // The ridges stand out as teeth at the outer end, if that is on the sheet.
+  const depth = studio.num('depth');
+  const nodes: Node[] = [];
+  const zones: Zone[] = [];
+  chosen.forEach((index, i) => {
+    const { highlight, shadow, dominant } = samples[index] as Frame;
+    const from = i * step - half;
+    const [ridge, to] = [from + step * lit, from + step];
+    const reach = far * (1 - depth);
+    const at = (turn: number, r: number) => onCircle(cx, cy, r, turn);
+    const lap = i < chosen.length - 1 ? 0.0006 : 0;
+    const side = (a: number, b: number, ends: readonly [number, number], colors: [Rgb, Rgb]) => {
+      const [p, q] = [at(a, far * 0.6), at(b, far * 0.6)];
+      const stops = colors.map((rgb, k) => ({ at: k, color: studio.color(rgb) }));
+      const points: Point[] = [[cx, cy], at(a, ends[0]), at(b, ends[1])];
+      nodes.push({ kind: 'path', d: polygon(points), fill: { from: p, to: q, stops } });
+    };
+    // Chords cut off a little of a circle, so everything reaches a little further than the corners.
+    const wide = 1 / Math.cos(step * Math.PI);
+    side(ridge, to + lap, [far * wide, reach * wide], [shadow, dominant]);
+    side(from, ridge + 0.0003, [reach * wide, far * wide], [dominant, highlight]);
+    if (!studio.isRead(index)) return;
+    const ring = { kind: 'ring', index, cx, cy, inner: 0, outer: far * 1.2 } as const;
+    if (from < 0) zones.push({ ...ring, start: from + 1, end: Math.min(1, to + 1) });
+    if (to > 0) zones.push({ ...ring, start: Math.max(0, from), end: to });
+  });
+  return { nodes: [{ kind: 'clip', d: boxPath(area), nodes }], zones };
+}
 
 const arches: Composition = {
   id: 'arches',
@@ -584,8 +703,11 @@ const contours: Composition = {
       const d = loops.map((loop) => smooth(loop, area, isLine)).join('');
       if (!d) continue;
       if (isLine) {
-        const width = short * (0.0012 + 0.0022 * (i / levels));
-        nodes.push({ kind: 'line', d, color: colorAt(i), width });
+        const isKept = studio.edition === 1;
+        const width =
+          short * (isKept ? 0.0012 + 0.0022 * (i / levels) : 0.004 + 0.005 * (i / levels));
+        const color = isKept ? colorAt(i) : setOff(colorAt(i), studio.paper, 2.2);
+        nodes.push({ kind: 'line', d, color, width });
       } else nodes.push({ kind: 'path', d, fill: colorAt(i) });
     }
     const boxes = bands(area, 'x', even(count));

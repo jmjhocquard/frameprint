@@ -37,12 +37,14 @@ import {
   usePoster,
   useStudio,
 } from './context.ts';
+import { openFilmOf } from './demos.ts';
 import { NumberInput, Picker, Range, Section, Segments, TextInput, Toggle } from './fields.tsx';
 import { chooseFile, VIDEO_TYPES } from './files.ts';
 import { kept } from './kept.ts';
 import { Modal } from './Modal.tsx';
+import { VideoLink } from './TryFilms.tsx';
 import { drawThumb } from './thumbs.ts';
-import { atom, useAtom } from './ui.ts';
+import { atom, useAtom, useStepFocus } from './ui.ts';
 
 const KINDS: readonly { value: FileKind; label: string }[] = [
   { value: 'png', label: 'PNG' },
@@ -82,6 +84,7 @@ const sizeText = (bytes: number) =>
 function Preview(props: { scene: Scene; isTransparent: boolean; withBleed: boolean }) {
   const { scene, isTransparent, withBleed } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
+  const hasDrawn = useRef(false);
   const { width, height, bleed } = scene;
   useEffect(() => {
     const element = canvas.current;
@@ -89,10 +92,17 @@ function Preview(props: { scene: Scene; isTransparent: boolean; withBleed: boole
     const controller = new AbortController();
     const { signal } = controller;
     const side = 384 * Math.min(2, devicePixelRatio);
-    void drawThumb(element, scene, side, {
-      ...{ bleed: withBleed ? bleed : 0, isTransparent, isLarge: true, signal },
-    });
-    return () => controller.abort();
+    const draw = () =>
+      void drawThumb(element, scene, side, {
+        ...{ bleed: withBleed ? bleed : 0, isTransparent, isLarge: true, signal },
+      });
+    // Not while the dialog comes in, which the work would hold up.
+    const timer = setTimeout(draw, hasDrawn.current ? 0 : 160);
+    hasDrawn.current = true;
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [scene, bleed, isTransparent, withBleed]);
   const [across, down] = [width, height].map((side) => `${(bleed / (side + bleed * 2)) * 100}%`);
   return (
@@ -122,6 +132,8 @@ function Presets(props: { chosen: ExportSettings; onUse: (preset: ExportPreset) 
   const { format } = useDoc();
   const own = useAtom(ownPresets.value);
   const [name, setName] = useState<string | null>(null);
+  const place = useRef<HTMLElement>(null);
+  useStepFocus(place, name === null ? null : 'keep');
   useEffect(() => void ownPresets.load(), []);
   const all = [...EXPORT_PRESETS, ...own];
   const current = matching(all, chosen, format);
@@ -140,6 +152,9 @@ function Presets(props: { chosen: ExportSettings; onUse: (preset: ExportPreset) 
     return (
       <form
         className="preset-row"
+        ref={(element) => {
+          place.current = element;
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           keep();
@@ -156,7 +171,12 @@ function Presets(props: { chosen: ExportSettings; onUse: (preset: ExportPreset) 
     );
   }
   return (
-    <div className="preset-row">
+    <div
+      className="preset-row"
+      ref={(element) => {
+        place.current = element;
+      }}
+    >
       <Picker
         label="Preset"
         value={current ? String(all.indexOf(current)) : ''}
@@ -181,6 +201,7 @@ function Presets(props: { chosen: ExportSettings; onUse: (preset: ExportPreset) 
       ) : (
         <Button
           className="button quiet"
+          data-step="keep"
           disabled={current !== undefined}
           focusableWhenDisabled
           onClick={() => setName('')}
@@ -198,6 +219,7 @@ export default function ExportDialog() {
   const poster = usePoster();
   const chosen = useAtom(settings);
   const isReadable = useStudio(canRead);
+  const known = openFilmOf(useFilm());
   const isBusy = useStudio((state) => state.job !== null);
   const [work, setWork] = useState<Work>({ step: 'idle' });
   const running = useRef<AbortController | null>(null);
@@ -310,9 +332,9 @@ export default function ExportDialog() {
             <div>
               <dt>Size</dt>
               <dd>
-                {isRaster || format.unit === 'px'
-                  ? `${width} × ${height} px`
-                  : `${format.width} × ${format.height} ${format.unit}`}
+                {(isRaster || format.unit === 'px') && `${width} × ${height} px`}
+                {isRaster && format.unit !== 'px' && ', for a sheet of '}
+                {format.unit !== 'px' && `${format.width} × ${format.height} ${format.unit}`}
               </dd>
             </div>
           </dl>
@@ -354,7 +376,7 @@ export default function ExportDialog() {
             note={
               format.bleed > 0
                 ? `${format.bleed} mm on every side, to be cut off`
-                : 'Set a bleed in the format first'
+                : 'Set a bleed in the Sheet panel first'
             }
             value={withBleed && format.bleed > 0}
             disabled={isWorking || format.bleed === 0}
@@ -373,6 +395,12 @@ export default function ExportDialog() {
               <p className="secondary">
                 <Icon name="WarningCircle" size={14} /> Pictures will look soft at this size,
                 because the video is not connected.
+                {known && (
+                  <>
+                    {' '}
+                    <VideoLink film={known} />
+                  </>
+                )}
               </p>
               <Button
                 className="button"
@@ -380,7 +408,7 @@ export default function ExportDialog() {
                   void chooseFile(VIDEO_TYPES).then((file) => file && studio.reconnect(file))
                 }
               >
-                Choose the video again
+                {known ? 'Choose the video' : 'Choose the video again'}
               </Button>
             </div>
           )}

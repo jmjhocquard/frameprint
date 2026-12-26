@@ -8,6 +8,7 @@ import {
   duplicate,
   elementOf,
   hasRoom,
+  moveInFrontOf,
   type NewElement,
   removeElements,
   reorder,
@@ -190,5 +191,15 @@ describe('whole posters', () => {
     expect(next.fields).toBe(changed.fields);
     expect(next.selection.count).toBe(30);
     expect(next.format.width).toBe(210);
+  });
+  it('go right in front of another layer, or behind them all', () => {
+    const ids = order(doc);
+    const [first, second, third] = ids as [string, string, string];
+    expect(order(moveInFrontOf(first, third)(doc)).slice(0, 3)).toEqual([second, third, first]);
+    expect(order(moveInFrontOf(third, first)(doc)).slice(0, 3)).toEqual([first, third, second]);
+    expect(order(moveInFrontOf(third, null)(doc)).slice(0, 3)).toEqual([third, first, second]);
+    // It is there already, or is asked to lie on itself.
+    expect(moveInFrontOf(second, first)(doc)).toBe(doc);
+    expect(moveInFrontOf(second, second)(doc)).toBe(doc);
   });
 });

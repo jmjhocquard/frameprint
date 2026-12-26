@@ -1,0 +1,306 @@
+/* The film: pictures, and beside them the color track where a print carries its sound */
+
+.timeline {
+  position: relative;
+  grid-area: timeline;
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 0.375rem 0.75rem 0.5rem;
+}
+
+.film-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: 2.25rem;
+}
+
+.film-bar .button {
+  height: 2rem;
+}
+
+.use-toggle {
+  min-width: 7rem;
+}
+
+/* In a panel there is less room than in the dock. */
+.panel .film-bar {
+  flex-wrap: wrap;
+}
+
+.panel .film-bar .message {
+  flex: 1 1 100%;
+}
+
+/* Nothing is there yet to look at more closely. */
+.panel .film-bar:has(.message) .push {
+  display: none;
+}
+
+/* The chip beside it has the color, and the marked frame has it in words. */
+.panel .moment-hex {
+  display: none;
+}
+
+.panel .scene-steps {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+}
+
+.panel .film-bar .moment-words {
+  flex: 1 1 8rem;
+}
+
+/* The row of the panel that goes with the film. */
+.count,
+.film-span,
+.time-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.count > .button,
+.count > .secondary {
+  margin-left: auto;
+}
+
+.count .number-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.count .number-box {
+  width: 3.75rem;
+}
+
+.film-span .time-field,
+.time-field .text-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.time-field .button {
+  flex: none;
+}
+
+.strip {
+  /* The row for the times along the film. */
+  --times: 0.875rem;
+  height: var(--film-height, 5.875rem);
+  /* The poster comes first where a window is low. */
+  max-height: 34dvh;
+  overflow: hidden;
+}
+
+.strip[data-zoomed] {
+  overflow-x: auto;
+  scrollbar-color: var(--edge) transparent;
+  scrollbar-width: thin;
+}
+
+.film {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 0.875rem 0.5rem var(--times);
+  height: 100%;
+  cursor: ew-resize;
+  /* A finger that moves up or down scrolls the panel that the film is in. */
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.film:has(.film-input:focus-visible) {
+  outline-offset: -2px;
+}
+
+.strip[data-zoomed] .film {
+  touch-action: pan-x pan-y;
+}
+
+.film-pictures {
+  display: flex;
+  min-height: 0;
+}
+
+.film-slot {
+  flex: 1;
+  min-width: 0;
+  /* The black between two frames. */
+  border-right: 1px solid var(--field);
+  background: var(--raised);
+}
+
+.film-slot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.film-samples {
+  position: relative;
+}
+
+.film-samples i {
+  position: absolute;
+  bottom: 0;
+  width: 2px;
+  height: 0.375rem;
+  margin-left: -1px;
+  background: var(--text);
+}
+
+.film-samples .excluded {
+  background: var(--alert);
+}
+
+.film-times {
+  position: relative;
+  overflow: hidden;
+  color: var(--edge-print);
+  font-size: 0.6875rem;
+  line-height: 0.875rem;
+}
+
+.film-times span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.film-times span:first-child {
+  transform: none;
+}
+
+/* Choosing how frames are chosen: a few of them beside every way */
+
+.mode-menu {
+  width: min(24rem, calc(100vw - 1rem));
+}
+
+.mode-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.375rem 0.75rem;
+  padding-block: 0.5rem;
+}
+
+.mode-words {
+  display: grid;
+}
+
+.mode-frames {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 1px;
+  height: 1.5rem;
+}
+
+.mode-frames img {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: 100%;
+  object-fit: cover;
+}
+
+.scene-steps {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.scene-steps > button {
+  flex: none;
+}
+
+/* As wide for the last scene as for the first. */
+.scene-count {
+  min-width: 6rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.film-cut {
+  position: absolute;
+  top: 0;
+  bottom: calc(1.375rem + var(--times));
+  width: 1px;
+  background: rgb(255 255 255 / 0.55);
+  pointer-events: none;
+}
+
+.film-out {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgb(0 0 0 / 0.68);
+  pointer-events: none;
+}
+
+.gate {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--mark);
+  box-shadow: 0 0 0 1px var(--field);
+  pointer-events: none;
+}
+
+.gate.hovered {
+  width: 1px;
+  margin-left: -0.5px;
+  background: var(--text);
+}
+
+.limit {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  width: 0.75rem;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.limit::after {
+  position: absolute;
+  inset: 25% auto 25% 2px;
+  width: 4px;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #000;
+  content: "";
+}
+
+.limit[data-side="to"] {
+  margin-left: -0.75rem;
+}
+
+.limit[data-side="to"]::after {
+  inset: 25% 2px 25% auto;
+}
+
+.film-input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.moment-words {
+  /* As wide for every frame, whatever is said about it, so that what follows does not jump. */
+  flex: 0 1 17rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

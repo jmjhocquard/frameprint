@@ -8,13 +8,14 @@ import { RadioGroup } from '@base-ui/react/radio-group';
 import { Select } from '@base-ui/react/select';
 import { Slider } from '@base-ui/react/slider';
 import { Switch } from '@base-ui/react/switch';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 import { fromLab, type Lab, parseHex, toHex, toLab } from '../core/color.ts';
 import { oklchText, rgbText } from '../export/palette.ts';
 import { intoGamut } from '../poster/palette.ts';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { holdWhilePressed, studio } from './context.ts';
+import { useOverPanel } from './overPanel.ts';
 
 /** Units that the browser can write and read by itself, and those that stand behind the field. */
 export type Unit = '%' | '°' | 'mm' | 'px' | 'in' | 's' | 'dpi';
@@ -235,7 +236,7 @@ export function Picker<T extends string>(props: ChoiceProps<T>) {
         <Select.Portal>
           <Select.Positioner className="positioner" sideOffset={4} alignItemWithTrigger={false}>
             <Select.Popup className="menu select-menu">
-              <Select.List>
+              <Select.List aria-labelledby={id}>
                 {options.map((option) => (
                   <Select.Item key={option.value} value={option.value} className="menu-item">
                     <Select.ItemText>{option.label}</Select.ItemText>
@@ -530,8 +531,10 @@ export function ColorField(props: {
   onChange: (hex: string) => void;
 }) {
   const { label, value, film, isBare = false, onChange } = props;
+  const place = useRef<HTMLDivElement>(null);
+  const over = useOverPanel(() => place.current);
   return (
-    <div className="color-field">
+    <div className="color-field" ref={place}>
       {!isBare && <span className="field-name">{label}</span>}
       <Popover.Root>
         <Popover.Trigger className="color-trigger" aria-label={`${label}, ${value}`}>
@@ -539,8 +542,8 @@ export function ColorField(props: {
           <span className="number">{value.toUpperCase()}</span>
         </Popover.Trigger>
         <Popover.Portal>
-          <Popover.Positioner className="positioner" sideOffset={6} collisionPadding={8}>
-            <Popover.Popup className="popover" aria-label={label}>
+          <Popover.Positioner className="positioner" collisionPadding={8} {...over.positioner}>
+            <Popover.Popup className="popover" aria-label={label} {...over.popup}>
               <ColorPad {...{ value, film, onChange }} />
             </Popover.Popup>
           </Popover.Positioner>

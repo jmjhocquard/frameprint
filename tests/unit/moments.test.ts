@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { Rgb } from '../../src/core/color.ts';
 import { drawSample, type Frame } from '../../src/core/film.ts';
 import { DEFAULT_SELECTION } from '../../src/core/selection.ts';
+import { defaultDoc } from '../../src/doc/document.ts';
+import { setIn } from '../../src/doc/edit.ts';
 import {
+  decide,
   freeNeighbor,
   modeChange,
   moveSample,
@@ -56,6 +59,27 @@ describe('swapping a sample', () => {
   it('keeps the place in an order of its own', () => {
     const own = { ...DEFAULT_SELECTION, order: [4, 2, 1] };
     expect(swapSample(own, 2, 3).order).toEqual([4, 3, 1]);
+  });
+});
+
+describe('deciding about a moment', () => {
+  const doc = setIn('selection', { replaced: [[2, 3]], order: [4, 3, 1] })(defaultDoc(''));
+  it('hands over to the one shown when one that was asked for and swapped is left out', () => {
+    const doc = setIn('selection', { included: [2, 5], replaced: [[2, 3]] })(defaultDoc());
+    expect(decide(2, 'never')(doc).selection).toMatchObject({
+      ...{ included: [3, 5], excluded: [2], replaced: [] },
+    });
+  });
+  it('brings back one that was swapped for another, in its place', () => {
+    const { included, replaced, order } = decide(2, 'always')(doc).selection;
+    expect({ included, replaced, order }).toEqual({
+      ...{ included: [2], replaced: [], order: [4, 2, 1] },
+    });
+  });
+  it('leaves other swaps alone', () => {
+    expect(decide(5, 'always')(doc).selection).toMatchObject({
+      ...{ included: [5], replaced: [[2, 3]], order: [4, 3, 1] },
+    });
   });
 });
 

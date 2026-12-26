@@ -213,6 +213,18 @@ export const moveTo =
     return { ...doc, elements };
   };
 
+/**
+ * Puts an element right in front of another one, or behind everything with `null`. What is not in
+ * the list that is being sorted keeps to its neighbor behind it.
+ */
+export const moveInFrontOf =
+  (id: string, other: string | null): Edit =>
+  (doc) => {
+    if (id === other) return doc;
+    const rest = doc.elements.filter((e) => e.id !== id);
+    return moveTo(id, other === null ? 0 : rest.findIndex((e) => e.id === other) + 1)(doc);
+  };
+
 /** Gives elements back to the layout: where they stand, how large they are and which way up. */
 export const resetPlaces =
   (ids: readonly string[]): Edit =>

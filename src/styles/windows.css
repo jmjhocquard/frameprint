@@ -1,0 +1,384 @@
+/* Touch needs more room */
+
+@media (pointer: coarse) {
+  :root {
+    --target: 2.75rem;
+  }
+
+  /* A finger that lands on the track wants to scroll the panel. Only the bar moves the value. */
+  .slider-control {
+    height: 2.75rem;
+    pointer-events: none;
+    touch-action: pan-y;
+  }
+
+  .slider-thumb {
+    width: 0.75rem;
+    height: 1.5rem;
+    pointer-events: auto;
+    touch-action: none;
+  }
+
+  .slider-thumb::after {
+    position: absolute;
+    inset: -0.625rem -1rem;
+    content: "";
+  }
+
+  .segment,
+  .menu-item,
+  .toggle,
+  .select,
+  .text-input,
+  .number-box,
+  .section-trigger {
+    min-height: 2.75rem;
+  }
+
+  .reset,
+  button.chip {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  /* As large as a finger, though it looks no larger than before. */
+  .look-star::after {
+    inset: -0.625rem;
+  }
+
+  .film-bar .button,
+  .section-head .button {
+    height: 2.75rem;
+  }
+
+  .layer .icon-button {
+    min-width: 2.25rem;
+  }
+
+  /* Smaller letters would make iOS zoom into the page. */
+  input,
+  textarea {
+    font-size: 1rem;
+  }
+}
+
+/* Windows with little height: the film gets lower before the poster does */
+
+@media (max-height: 719px) and (min-width: 600px) {
+  .strip {
+    --times: 0px;
+    height: var(--film-height, 3.5rem);
+    max-height: 22dvh;
+  }
+
+  .timeline {
+    gap: 0.25rem;
+    padding-block: 0.25rem 0.375rem;
+  }
+}
+
+@media (max-width: 1099px) {
+  /* Still read out: whether the poster is saved. */
+  .project-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Phones: the poster on top, below it one panel at a time over a bar of tabs */
+
+@media (max-width: 599px) and (min-height: 400px) {
+  /* It lies where the panel is, and is as wide. */
+  .popover {
+    width: min(26rem, calc(100vw - 1rem));
+    align-content: start;
+  }
+
+  .workspace {
+    grid-template:
+      "toolbar" 3.25rem
+      "stage" minmax(0, 1fr)
+      "panels" auto / minmax(0, 1fr);
+  }
+
+  .toolbar {
+    gap: 0.25rem;
+    padding: 0 0.25rem;
+  }
+
+  .project {
+    flex: 1;
+  }
+
+  .panels {
+    flex-direction: column-reverse;
+  }
+
+  /* All seven, on the smallest phone as well. */
+  .rail {
+    flex-direction: row;
+    width: auto;
+    overflow: hidden;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .rail-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 0.6875rem;
+  }
+
+  .panel {
+    width: auto;
+    max-width: none;
+    height: var(--sheet-share);
+  }
+
+  .panel-body {
+    padding-top: 1.125rem;
+    scroll-padding-top: 1.75rem;
+  }
+
+  /* A grip, because a finger cannot find an edge that does not show. */
+  .panel > .splitter {
+    top: -0.375rem;
+    height: 1.5rem;
+    /* What scrolls by passes below it, not through it. */
+    background: linear-gradient(transparent 0.375rem, var(--panel) 0);
+  }
+
+  .panel > .splitter::after {
+    inset: 0.75rem calc(50% - 1.25rem) auto;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--edge);
+    opacity: 1;
+  }
+
+  /* Messages lie over the title of the open panel, and never over the poster. */
+  .stage-area {
+    z-index: 5;
+  }
+
+  .workspace:has(.panel:not([hidden])) .notices {
+    top: calc(100% + 1.25rem);
+    bottom: auto;
+  }
+
+  /* Scenes, and the size of the film, in one row. */
+  .film-bar .scene-steps {
+    gap: 0;
+  }
+
+  .film-bar .icon-button {
+    width: 2.25rem;
+    min-width: 0;
+  }
+
+  .looks,
+  .art-options {
+    --least: 6.5rem;
+  }
+
+  .look-note {
+    display: none;
+  }
+
+  .export-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .export-sheet canvas {
+    max-height: 26dvh;
+  }
+
+  .moment-words {
+    flex: 1 1 0;
+  }
+
+  .strip {
+    flex: none;
+    height: 6.375rem;
+    max-height: none;
+  }
+}
+
+@media (max-height: 499px) and (min-width: 600px), (max-height: 399px) {
+  .workspace {
+    grid-template-rows: 2.75rem minmax(0, 1fr) 0;
+  }
+
+  /* The controls of the scenes fill the rows together with those around them. */
+  .panel .scene-steps {
+    display: contents;
+  }
+
+  /* Beside each other in the first row. */
+  .panel .film-bar .moment-words {
+    flex-basis: 6rem;
+  }
+
+  .use-toggle {
+    min-width: 6.25rem;
+  }
+
+  .rail-tab {
+    height: calc((100dvh - 2.75rem) / 7);
+    min-height: 2.5rem;
+  }
+
+  .strip {
+    flex: none;
+    height: 5rem;
+    max-height: none;
+  }
+}
+
+/* Beside the poster there is no room for the note, so it is a line below it. */
+@media (max-width: 1099px) {
+  .demo-note {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    max-width: none;
+    line-height: 2rem;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .stage-area:has(> .demo-note) .stage-room {
+    bottom: 1.75rem;
+  }
+}
+
+/* The Film panel says the same. */
+@media (max-height: 499px) {
+  .demo-note {
+    display: none;
+  }
+
+  .stage-area:has(> .demo-note) .stage-room {
+    bottom: 0;
+  }
+}
+
+@media (max-width: 599px) {
+  .notices {
+    bottom: 0.25rem;
+    width: calc(100% - 0.5rem);
+    max-width: none;
+  }
+
+  .demo-extra {
+    display: none;
+  }
+}
+
+/* With a mouse, a message is a line in the margin below the poster, and covers nothing of it. */
+@media (pointer: fine) and (min-width: 900px) and (min-height: 500px) {
+  .workspace:not([data-alone]) .notices {
+    bottom: 0;
+    left: 0;
+    justify-items: stretch;
+    gap: 1px;
+    width: 100%;
+    max-width: none;
+    transform: none;
+  }
+
+  .workspace:not([data-alone]) .notices .message {
+    max-width: none;
+    min-height: 1.75rem;
+    padding: 0 0.25rem 0 1rem;
+    border-radius: 0;
+    background: var(--panel);
+    box-shadow: none;
+    translate: none;
+  }
+
+  .workspace:not([data-alone]) .notices .message-text {
+    flex: 1;
+  }
+
+  .workspace:not([data-alone]) .notices .message :is(.button, .icon-button) {
+    min-width: 1.5rem;
+    height: 1.5rem;
+  }
+}
+
+/* An open panel leaves no room for the poster, so messages lie over the whole window. */
+@media (max-width: 599px) and (max-height: 399px) {
+  .notices {
+    position: fixed;
+    /* Beside the tabs, which stay within reach. */
+    left: 4.5rem;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+    width: calc(100% - 4.75rem);
+    transform: none;
+  }
+
+  .message progress {
+    min-width: 1.5rem;
+  }
+}
+
+/* The sign says it as well, and the name of the project needs the room. */
+@media (max-width: 899px) {
+  .wordmark {
+    display: none;
+  }
+}
+
+@media (max-width: 359px) {
+  /* A letter or two of it would say nothing. The menu leads to the list of projects. */
+  .project {
+    display: none;
+  }
+
+  .toolbar .actions {
+    gap: 0.125rem;
+    margin-left: auto;
+  }
+
+  .toolbar .button.primary {
+    padding-inline: 0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: it has to win over every transition */
+    transition-duration: 0ms !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .chip,
+  .film-band,
+  .poster,
+  .slider-track.ramp {
+    forced-color-adjust: none;
+  }
+
+  .segment[data-checked],
+  .art-option[data-checked],
+  .look[aria-current],
+  .pairing[data-checked],
+  .rail-tab[data-active],
+  .layer[data-selected] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .slider-thumb,
+  .switch-thumb {
+    background: ButtonText;
+  }
+}

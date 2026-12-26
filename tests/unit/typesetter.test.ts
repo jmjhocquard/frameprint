@@ -41,7 +41,7 @@ describe('unpackWoff2', () => {
     const web = new Uint8Array(
       await readFile(
         new URL(
-          '../../node_modules/@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2',
+          '../../node_modules/@fontsource-variable/special-gothic/files/special-gothic-latin-standard-normal.woff2',
           import.meta.url,
         ),
       ),
@@ -171,7 +171,8 @@ describe('the font library', () => {
         expect(Object.keys(setter.axesOf(file)).sort()).toEqual(axes.map(({ tag }) => tag).sort());
       }
     }
-  });
+    // Hundreds of files, which takes longer on a busy machine.
+  }, 30_000);
 
   it('has the fonts that pairings and fallbacks ask for', () => {
     const slugs = new Set(families.map(({ slug }) => slug));

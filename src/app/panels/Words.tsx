@@ -11,7 +11,7 @@ import { FIELD_NAMES } from '../names.ts';
 import { add } from '../shortcuts.ts';
 
 const HINTS: Partial<Record<Field, string>> = {
-  ...{ year: '1927', runtime: '98 minutes', country: 'Germany' },
+  ...{ year: 'e.g. 1927', runtime: 'e.g. 98 minutes', country: 'e.g. Germany' },
 };
 const LONG: readonly Field[] = ['title', 'credits', 'notes'];
 

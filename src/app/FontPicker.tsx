@@ -2,6 +2,7 @@ import { Button } from '@base-ui/react/button';
 import { Popover } from '@base-ui/react/popover';
 import { Select } from '@base-ui/react/select';
 import { useEffect, useId, useRef, useState } from 'react';
+import type { PosterDoc } from '../doc/document.ts';
 import {
   type FontFilter,
   type FontMarks,
@@ -24,6 +25,8 @@ import { fonts, studio, useDoc, useFonts } from './context.ts';
 import { Picker, Toggle } from './fields.tsx';
 import { chooseFile, FONT_TYPES, openFont } from './files.ts';
 import { kept } from './kept.ts';
+import { useInsteadOfPanel } from './overPanel.ts';
+import { endTrial, tryDesign } from './trial.ts';
 import { atom, focusBeside, useAtom } from './ui.ts';
 
 const CLASSES: readonly (readonly [id: string, title: string])[] = [
@@ -51,8 +54,9 @@ function Sample({ family, text }: { family: FontFamily; text: string }) {
     const element = place.current;
     if (!element) return;
     let isGone = false;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry?.isIntersecting) return;
+    const observer = new IntersectionObserver((entries) => {
+      // Several can come at once on a busy machine, and the last one says how it is now.
+      if (!entries.at(-1)?.isIntersecting) return;
       observer.disconnect();
       // Without its font a name is still readable in the one of the interface.
       fonts
@@ -158,6 +162,15 @@ async function deleteFont({ slug, family }: FontFamily) {
   );
 }
 
+/** How many ways of drawing the letters a family brings along. */
+function stylesOf({ files }: FontFamily): string {
+  if (files.some(({ axes }) => axes.length > 0)) return 'variable';
+  return files.length === 1 ? 'one style' : `${files.length} styles`;
+}
+
+/** Long enough that a pointer or an arrow key on its way through the list tries nothing. */
+const REST = 180;
+
 /** What a font is found by: its name, its foundry, its class and what it is like. */
 const wordsOf = ({ family, foundry, designer, class: kind, tags }: FontFamily) =>
   [family, foundry, designer, CLASSES.find(([id]) => id === kind)?.[1] ?? '', ...tags].join(' ');
@@ -165,9 +178,11 @@ const wordsOf = ({ family, foundry, designer, class: kind, tags }: FontFamily) =
 export function FontPicker(props: {
   label: string;
   value: string;
+  /** The poster with another font, to show it on the stage before it is chosen. */
+  withFont: (slug: string) => PosterDoc;
   onChange: (slug: string) => void;
 }) {
-  const { label, value } = props;
+  const { label, value, withFont } = props;
   const id = useId();
   const { families } = useFonts();
   const { title } = useDoc().fields;
@@ -180,7 +195,24 @@ export function FontPicker(props: {
   const isFavorite = marked.favorites.includes(value);
   // Long titles would only show their beginning anyway.
   const sample = title.trim().replace(/\s+/g, ' ').slice(0, 40);
+  const instead = useInsteadOfPanel();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const stopTrying = () => {
+    clearTimeout(timer.current);
+    endTrial();
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const tryFont = (slug: string | undefined) => {
+    clearTimeout(timer.current);
+    const family = slug === undefined ? undefined : families.get(slug);
+    if (!family || slug === value) return endTrial();
+    timer.current = setTimeout(
+      () => void tryDesign(`Trying ${family.family}`, withFont(family.slug)),
+      REST,
+    );
+  };
   const onChange = (slug: string) => {
+    stopTrying();
     if (slug === value) return;
     void marks.change((now) => withRecent(now, slug));
     props.onChange(slug);
@@ -196,6 +228,8 @@ export function FontPicker(props: {
             items={all.map(({ slug, family }) => ({ value: slug, label: family }))}
             value={value}
             onValueChange={(next) => next !== null && onChange(next as string)}
+            onItemHighlighted={(slug) => tryFont(slug as string | undefined)}
+            onOpenChange={(isOpen) => !isOpen && stopTrying()}
           >
             <Select.Trigger className="select" aria-labelledby={id}>
               <Select.Value>{() => chosen?.family ?? 'A font that is not here'}</Select.Value>
@@ -204,8 +238,13 @@ export function FontPicker(props: {
               </Select.Icon>
             </Select.Trigger>
             <Select.Portal>
-              <Select.Positioner className="positioner" sideOffset={4} collisionPadding={8}>
-                <Select.Popup className="menu font-menu">
+              <Select.Positioner
+                className="positioner"
+                sideOffset={4}
+                collisionPadding={8}
+                {...instead?.positioner}
+              >
+                <Select.Popup className="menu font-menu" aria-labelledby={id} {...instead?.popup}>
                   <Select.Input
                     className="text-input"
                     aria-label="Search fonts"
@@ -214,7 +253,7 @@ export function FontPicker(props: {
                   <Select.Empty className="secondary font-empty">
                     No font fits these words and filters.
                   </Select.Empty>
-                  <Select.List className="font-list">
+                  <Select.List className="font-list" aria-labelledby={id}>
                     {groups.map((group) => (
                       <Select.Group key={group.title}>
                         <Select.GroupLabel className="menu-title">{group.title}</Select.GroupLabel>
@@ -228,9 +267,10 @@ export function FontPicker(props: {
                           >
                             <div className="font-words">
                               <Sample family={family} text={sample || family.family} />
-                              <Select.ItemText className="secondary">
-                                {family.family}
-                              </Select.ItemText>
+                              <span className="secondary font-line">
+                                <Select.ItemText>{family.family}</Select.ItemText>
+                                <span>{stylesOf(family)}</span>
+                              </span>
                             </div>
                             <Select.ItemIndicator className="item-check">
                               <Icon name="Check" size={12} />

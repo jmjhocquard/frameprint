@@ -16,10 +16,13 @@ export interface Selection {
   /** In and out points in seconds; `null` is the start or the end of the film. */
   from: number | null;
   to: number | null;
-  /** Leaves out moments that are dark, or empty, or repeat the one before. */
+  /** Leaves out moments that are dark, or empty, or repeat the one before, or the credits. */
   skipDark: boolean;
   skipFlat: boolean;
   skipRepeats: boolean;
+  skipCredits: boolean;
+  /** These rules give way, one after another, where fewer moments than this would be left. */
+  least: number;
   /** Moments, by their time, that are never used, always used, or picked by hand. */
   excluded: readonly number[];
   included: readonly number[];
@@ -34,9 +37,11 @@ export const DEFAULT_SELECTION: Selection = {
   count: 72,
   from: null,
   to: null,
-  skipDark: false,
-  skipFlat: false,
-  skipRepeats: false,
+  skipDark: true,
+  skipFlat: true,
+  skipRepeats: true,
+  skipCredits: true,
+  least: 24,
   excluded: [],
   included: [],
   replaced: [],
@@ -63,6 +68,30 @@ export function nearestIndex(frames: readonly Frame[], time: number): number {
   }
   const [before, after] = [frames[low - 1], frames[low]];
   return before && after && time - before.time <= after.time - time ? low - 1 : after ? low : -1;
+}
+
+/**
+ * Index of the frame that stands for the part of the film between two times: the closest one to its
+ * middle on which something can be seen, or the closest of all if there is none. -1 without frames.
+ */
+export function standFor(
+  frames: readonly Frame[],
+  traits: readonly Trait[],
+  from: number,
+  to: number,
+): number {
+  const middle = (from + to) / 2;
+  const nearest = nearestIndex(frames, middle);
+  const distance = (i: number) => Math.abs((frames[i] as Frame).time - middle);
+  const isClear = (i: number) => !(traits[i]?.dark || traits[i]?.flat);
+  if (nearest < 0 || isClear(nearest)) return nearest;
+  let best = -1;
+  for (let i = nearestIndex(frames, from); i < frames.length; i++) {
+    const { time } = frames[i] as Frame;
+    if (time > to) break;
+    if (time >= from && isClear(i) && (best < 0 || distance(i) < distance(best))) best = i;
+  }
+  return best < 0 ? nearest : best;
 }
 
 /** `count` items of `pool`, spread evenly by the weight that `weigh` gives each of them. */
@@ -176,9 +205,15 @@ export interface Scan {
 /**
  * The indexes of the moments that a selection takes from a scan, in poster order. The same scan
  * and selection always give the same answer. It is empty only if nothing is left to choose from.
+ * If it is `steady`, a moment that is used or left out by hand takes the place of its neighbor, or
+ * gives its place to it. Otherwise all the others are spread anew around it.
  */
-export function select({ frames, traits, scenes }: Scan, selection: Selection): number[] {
-  const { mode, from, to, skipDark, skipFlat, skipRepeats } = selection;
+export function select(
+  { frames, traits, scenes }: Scan,
+  selection: Selection,
+  isSteady = false,
+): number[] {
+  const { mode, from, to, skipDark, skipFlat, skipRepeats, skipCredits } = selection;
   const weights = timeWeights(frames);
   const weightOf = (i: number) => weights[i] as number;
   const indexesOf = (times: readonly number[]) =>
@@ -197,15 +232,95 @@ export function select({ frames, traits, scenes }: Scan, selection: Selection): 
           time >= (from ?? Number.NEGATIVE_INFINITY) && time <= (to ?? Number.POSITIVE_INFINITY)
         );
       });
-    const isSkipped = (i: number) => {
-      const { dark, flat, repeat } = traits[i] as Trait;
-      return (skipDark && dark) || (skipFlat && flat) || (skipRepeats && repeat);
+    const allowed = isSteady ? inRange : inRange.filter((i) => !excluded.has(i));
+    // In the order in which they give way: a film of still pictures is better than no film.
+    const rules = [
+      ...(skipRepeats ? (['repeat'] as const) : []),
+      ...(skipFlat ? (['flat'] as const) : []),
+      ...(skipDark ? (['dark'] as const) : []),
+      ...(skipCredits ? (['credits'] as const) : []),
+    ];
+    const left = () => allowed.filter((i) => !rules.some((rule) => (traits[i] as Trait)[rule]));
+    const enough = Math.min(selection.least, selection.count, allowed.length / 3);
+    let good = left();
+    while (good.length < enough && rules.length > 0) {
+      rules.shift();
+      good = left();
+    }
+    const pool = good.length > 0 ? good : allowed;
+    if (isSteady) {
+      // What was left out by hand is never taken instead of the rest.
+      const rest = pool.some((i) => !excluded.has(i))
+        ? pool
+        : allowed.filter((i) => !excluded.has(i));
+      chosen = settled(choose(mode, rest, selection.count), rest);
+    } else {
+      const others = pool.filter((i) => !included.includes(i));
+      const count = Math.max(0, selection.count - included.length);
+      chosen = [...included, ...choose(mode, others, count)];
+    }
+  }
+
+  /** The same moments, but for those that were decided by hand. */
+  function settled(all: readonly number[], pool: readonly number[]): number[] {
+    const taken = new Set(all);
+    const pairs = selection.replaced.map((pair) => indexesOf(pair));
+    // Both sides of a swap belong to it, or one of them would be there twice.
+    const paired = new Set(pairs.flat());
+    const broughtIn = new Set(pairs.map(([, shown]) => shown));
+    const nearest = (among: readonly number[], to: number) => {
+      const apart = (i: number) => Math.abs((frames[i] as Frame).time - (frames[to] as Frame).time);
+      return among.reduce<number | null>(
+        (best, i) => (best === null || apart(i) < apart(best) ? i : best),
+        null,
+      );
     };
-    const allowed = inRange.filter((i) => !excluded.has(i));
-    const good = allowed.filter((i) => !isSkipped(i));
-    const pool = (good.length > 0 ? good : allowed).filter((i) => !included.includes(i));
-    const count = Math.max(0, selection.count - included.length);
-    chosen = [...included, ...choose(mode, pool, count)];
+    // One that was swapped is not seen, so leaving it out changes nothing about the one shown.
+    const hidden = new Set(
+      pairs.filter(([, shown]) => shown !== undefined && !excluded.has(shown)).map(([i]) => i),
+    );
+    for (const i of all.filter((own) => excluded.has(own) && !hidden.has(own))) {
+      taken.delete(i);
+      // One that was swapped can stand in as well: then the poster shows what it was swapped for.
+      const next = nearest(
+        pool.filter((own) => !taken.has(own) && !excluded.has(own) && !broughtIn.has(own)),
+        i,
+      );
+      if (next !== null) taken.add(next);
+    }
+    // A moment that came by a swap is there already, and one that was swapped keeps its swap.
+    const swaps = pairs.filter(([i]) => i !== undefined && (taken.has(i) || included.includes(i)));
+    const [swapped, brought] = [0, 1].map((k) => new Set(swaps.map((pair) => pair[k]))) as [
+      Set<number>,
+      Set<number>,
+    ];
+    for (const i of included) {
+      if (taken.has(i) || brought.has(i)) continue;
+      const free = [...taken].filter((own) => !included.includes(own));
+      const unswapped = free.filter((own) => !swapped.has(own));
+      const last = nearest(unswapped.length > 0 ? unswapped : free, i);
+      if (last !== null && taken.size >= selection.count) taken.delete(last);
+      taken.add(i);
+    }
+    // Both sides of a swap can be chosen by themselves. The poster shows one of them, so another
+    // moment comes in for the second.
+    const shownFor = new Map(pairs.map(([own, shown]) => [own, shown]));
+    const seen = new Set<number>();
+    for (const i of [...taken]) {
+      const shown = shownFor.get(i) ?? i;
+      if (!seen.has(shown)) {
+        seen.add(shown);
+        continue;
+      }
+      taken.delete(i);
+      const isFree = (own: number) =>
+        ![taken, excluded, paired, seen].some((known) => known.has(own));
+      const next = nearest(pool.filter(isFree), i);
+      if (next === null) continue;
+      taken.add(next);
+      seen.add(next);
+    }
+    return [...taken];
   }
 
   function choose(way: Exclude<Mode, 'manual'>, pool: number[], count: number): number[] {
@@ -238,7 +353,8 @@ export function select({ frames, traits, scenes }: Scan, selection: Selection): 
       .map(([chosenTime, shown]) => [indexAt(frames, chosenTime), indexAt(frames, shown)] as const)
       .filter(([a, b]) => a >= 0 && b >= 0),
   );
-  const shown = inFilm.map((i) => swaps.get(i) ?? i);
+  const swapped = inFilm.map((i) => swaps.get(i) ?? i);
+  const shown = isSteady ? [...new Set(swapped)] : swapped;
   if (!selection.order) return shown;
   // Samples that the custom order does not know stay where the film would put them, at the end.
   const rank = new Map(indexesOf(selection.order).map((i, place) => [i, place]));

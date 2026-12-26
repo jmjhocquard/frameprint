@@ -17,6 +17,7 @@ import {
   nameOf,
   open,
   outline,
+  PANELS,
   panel,
   REEL,
   save,
@@ -143,7 +144,7 @@ test('resets the design in one step, and keeps the words', async ({ page }) => {
   const usual = await outline(page, 'title');
   await panel(page, 'Artwork');
   await page.getByRole('radio', { name: 'Rings', exact: true }).click();
-  await panel(page, 'Layout');
+  await panel(page, 'Sheet');
   await page.getByRole('radio', { name: 'Headline', exact: true }).click();
   await expect.poll(() => outline(page, 'title')).not.toBe(usual);
   const own = await outline(page, 'title');
@@ -472,7 +473,7 @@ test.describe('working on a poster', () => {
   test('filters fonts by kind, and says so if none is left', async ({ page, problems }) => {
     allow(problems, FOLLOWS_SCROLL);
     await open(page);
-    await page.getByRole('tab', { name: 'Type', exact: true }).click();
+    await panel(page, 'Type');
     // An untouched poster has nothing to reset.
     await expect(page.getByRole('button', { name: /^Reset/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Filter fonts' }).first().click();
@@ -503,7 +504,9 @@ test.describe('working on a poster', () => {
     await expect.poll(async () => (await apart()) - (await apart())).toBe(0);
     await page.waitForTimeout(300);
     const [distance, top] = [await apart(), (await button.boundingBox())?.y ?? 0];
-    await page.locator('.panel:not([hidden])').evaluate((element) => element.scrollBy(0, 40));
+    await page
+      .locator('.panel:not([hidden]) .panel-body')
+      .evaluate((element) => element.scrollBy(0, 40));
     await expect.poll(async () => (await button.boundingBox())?.y).toBeCloseTo(top - 40, 0);
     await expect.poll(apart).toBeCloseTo(distance, 0);
   });
@@ -525,6 +528,7 @@ test.describe('working on a poster', () => {
     await dialog.getByLabel('Name of the preset').fill('Riso');
     await dialog.getByRole('button', { name: 'Keep', exact: true }).click();
     await expect(dialog.getByRole('combobox', { name: 'Preset' })).toHaveText(/Riso/);
+    await expect(dialog.getByRole('combobox', { name: 'Preset' })).toBeFocused();
     await choose('Design app');
     await expect(dialog.getByRole('radio', { name: 'SVG' })).toBeChecked();
 
@@ -558,7 +562,7 @@ test.describe('working on a poster', () => {
     await expect(page.locator('.project-name')).toContainText('Reversed');
     await expect(page.getByText('Saved in this browser')).toBeVisible();
     await menu(page, 'Projects');
-    const entries = page.getByRole('dialog', { name: 'Projects' }).getByRole('listitem');
+    const entries = page.locator('.project-entry');
     await expect(entries).toHaveCount(2);
     await entries.filter({ hasText: 'First poster' }).locator('.project-open').click();
     await expect(page.locator('.project-name')).toContainText('First poster');
@@ -619,26 +623,36 @@ test.describe('working on a poster', () => {
     await expect(other.locator('.project-name')).not.toContainText('Night Ferry');
     await menu(other, 'Projects');
     const list = other.getByRole('dialog', { name: 'Projects' });
+    // The keyboard goes along: into the field, back to the button, and to the safe answer.
     await list.getByRole('button', { name: 'Rename Night Ferry' }).click();
-    await list.getByLabel('New name').fill('The crossing');
-    await list.getByRole('button', { name: 'Rename', exact: true }).click();
+    await expect(list.getByLabel('New name')).toBeFocused();
+    await other.keyboard.type('The crossing');
+    await other.keyboard.press('Enter');
     await expect(list.getByText('The crossing')).toBeVisible();
+    await expect(list.getByRole('button', { name: 'Rename The crossing' })).toBeFocused();
+    await list.getByRole('button', { name: 'Delete The crossing' }).press('Enter');
+    await expect(list.getByRole('button', { name: 'Keep', exact: true })).toBeFocused();
+    await other.keyboard.press('Enter');
+    await expect(list.getByRole('button', { name: 'Delete The crossing' })).toBeFocused();
 
     await title.fill('Night Ferry II');
     await expect(page.locator('.project-name')).toContainText('Night Ferry II (copy)');
     await expect(page.getByText('Saved in this browser')).toBeVisible();
     await menu(page, 'Projects');
-    const entries = page.getByRole('dialog', { name: 'Projects' }).getByRole('listitem');
+    const entries = page.locator('.project-entry');
     await expect(entries).toHaveCount(2);
     await expect(entries.filter({ hasText: 'The crossing' })).toHaveCount(1);
+    await entries.getByRole('button', { name: 'Delete The crossing' }).press('Enter');
+    await entries.getByRole('button', { name: 'Delete', exact: true }).press('Enter');
+    await expect(entries).toHaveCount(1);
+    await expect(entries.locator('.project-open')).toBeFocused();
   });
 });
 
 test('has no accessibility problems a tool can find @mobile', async ({ page }) => {
   await open(page);
-  for (const name of ['Looks', 'Artwork', 'Color', 'Type', 'Layout', 'Words', 'Layers']) {
-    const tab = page.getByRole('tab', { name, exact: true });
-    if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+  for (const name of [...PANELS, 'Type'] as const) {
+    await panel(page, name);
     await settled(page);
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(

@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Frame } from '../../src/core/film.ts';
 import { DEFAULT_SELECTION } from '../../src/core/selection.ts';
+import { defaultDoc } from '../../src/doc/document.ts';
 import { addElement, elementOf, setField, setIn } from '../../src/doc/edit.ts';
 import { videoError } from '../../src/engine/errors.ts';
 import { DEMO_FACTS, type FilmFacts, MAX_FRAMES, samplesOf } from '../../src/state/film.ts';
 import type { FilmReader, WholeOptions } from '../../src/state/reader.ts';
-import { docOf, filmOf, Studio } from '../../src/state/studio.ts';
+import { adoptFilm, docOf, filmOf, Studio } from '../../src/state/studio.ts';
 import { frame, frames } from './support.ts';
 
 /** A reader that waits for the test to say when a film opens, brings frames, and ends. */
@@ -143,7 +144,7 @@ describe('importing a film', () => {
     expect(docOf(state).fields.director).toBe('');
     expect(docOf(state).selection).toEqual({ ...DEFAULT_SELECTION, count: 10 });
     expect(docOf(state).art.composition).toBe('rings');
-    expect(samplesOf(filmOf(state), docOf(state).selection)).toHaveLength(10);
+    expect(samplesOf(filmOf(state), docOf(state).selection, 2)).toHaveLength(10);
 
     reader.last.end();
     await done;
@@ -151,6 +152,15 @@ describe('importing a film', () => {
     expect(filmOf(studio.getState())).toMatchObject({ expected: null });
     expect(filmOf(studio.getState()).frames).toHaveLength(100);
     expect(studio.getState().summary).toContain('100 moments');
+  });
+
+  it('lets go of colors and an order that belonged to the old film', () => {
+    const doc = defaultDoc('Old');
+    const palette = { order: 'custom', fixed: ['#112233', null], arranged: [1, 2] } as const;
+    const next = adoptFilm({ ...doc, palette: { ...doc.palette, ...palette } }, 'New', 1);
+    expect(next.palette).toEqual({ ...doc.palette, order: 'light', fixed: [], arranged: [] });
+    const byHue = { ...doc, palette: { ...doc.palette, order: 'hue' as const } };
+    expect(adoptFilm(byHue, 'New', 1).palette.order).toBe('hue');
   });
 
   it('keeps a title that was typed while the file was opening', async () => {
@@ -343,6 +353,14 @@ describe('moments', () => {
     await vi.waitFor(() => expect(filmOf(studio.getState()).expected).toBeNull());
   });
 
+  it('come back when one that was swapped for another is asked for by its time', async () => {
+    const own = filmOf(studio.getState()).frames[20]?.time as number;
+    const other = filmOf(studio.getState()).frames[21]?.time as number;
+    studio.edit('Swap frame', setIn('selection', { replaced: [[own, other]] }));
+    expect(await studio.addMoment(own)).toBe(own);
+    expect(selection()).toMatchObject({ included: [own], replaced: [] });
+  });
+
   it('are left out together with the frame that they were swapped for', () => {
     studio.edit(
       'Swap',
@@ -400,7 +418,7 @@ describe('moments', () => {
     const other = new Studio(reader);
     other.open({ ...project, status: 'saved' }, docOf(studio.getState()), stored);
     await other.addMoment(3.3);
-    expect(other.getState().notice?.text).toContain('Choose the video again');
+    expect(other.getState().notice?.text).toContain('from the video');
     expect(other.reconnect(file('b.mp4', 'something longer'))).toBe(false);
     expect(other.reconnect(film)).toBe(true);
     reader.extra = [frame(1, { time: 3.3 })];

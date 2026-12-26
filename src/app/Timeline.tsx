@@ -1,104 +1,17 @@
-import { Button } from '@base-ui/react/button';
-import { Menu } from '@base-ui/react/menu';
-import { Popover } from '@base-ui/react/popover';
-import {
-  type CSSProperties,
-  type PointerEvent,
-  type ReactNode,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type CSSProperties, type PointerEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { type Frame, frameHex } from '../core/film.ts';
-import { formatTime, parseTime } from '../core/sampling.ts';
-import { indexAt, nearestIndex } from '../core/selection.ts';
-import {
-  freeNeighbor,
-  modeChange,
-  moveSample,
-  ORDERS,
-  type Order,
-  orderSamples,
-  swappedFrom,
-  swapSample,
-} from '../editor/moments.ts';
+import { formatTime } from '../core/sampling.ts';
+import { indexAt, nearestIndex, standFor } from '../core/selection.ts';
 import { timeMarks } from '../editor/ruler.ts';
-import { MAX_FRAMES } from '../state/film.ts';
-import { writeSetting } from '../state/storage.ts';
-import { canRead, docOf } from '../state/studio.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
-import {
-  holdWhilePressed,
-  markedFrame,
-  studio,
-  useDoc,
-  useFilm,
-  usePoster,
-  useStudio,
-} from './context.ts';
-import { AddByTime, editSelection, ModePicker, SceneSteps } from './FilmTools.tsx';
-import { NumberInput, Toggle } from './fields.tsx';
-import { filmHeight, focusFilm, hoverTime, useAtom } from './ui.ts';
+import { holdWhilePressed, markedFrame, studio, useDoc, useFilm, useStudio } from './context.ts';
+import { type Part, SceneSteps, setLimit, useParts } from './FilmTools.tsx';
+import { UseToggle } from './FrameTools.tsx';
+import { JobBar } from './Notices.tsx';
+import { filmHeight, hoverTime, useAtom } from './ui.ts';
 
 const MAX_ZOOM = 16;
-/** Moments that one press reads around the marked frame. */
-const CLOSER = 24;
-
-const HEIGHTS = { least: 64, most: 320, usual: 94, step: 8 } as const;
-export const heightWithin = (height: number) =>
-  Math.round(Math.min(HEIGHTS.most, Math.max(HEIGHTS.least, height)));
-
-/** The upper edge of the film. Dragging it, or the arrow keys, makes the pictures larger. */
-function FilmSize() {
-  const height = useAtom(filmHeight) ?? HEIGHTS.usual;
-  const from = useRef<{ y: number; height: number } | null>(null);
-  const keep = () => void writeSetting('film-height', filmHeight.get());
-  const change = (next: number | null) => {
-    filmHeight.set(next === null ? null : heightWithin(next));
-    if (!from.current) keep();
-  };
-  return (
-    // biome-ignore lint/a11y/useSemanticElements: a rule cannot be moved
-    <div
-      className="film-size"
-      role="separator"
-      tabIndex={0}
-      aria-label="Height of the film"
-      aria-orientation="horizontal"
-      aria-valuemin={HEIGHTS.least}
-      aria-valuemax={HEIGHTS.most}
-      aria-valuenow={height}
-      title="Drag to make the film higher, double-click to reset"
-      onDoubleClick={() => change(null)}
-      onKeyDown={(event) => {
-        const { key } = event;
-        if (key === 'ArrowUp') change(height + HEIGHTS.step);
-        else if (key === 'ArrowDown') change(height - HEIGHTS.step);
-        else if (key === 'Home') change(HEIGHTS.least);
-        else if (key === 'End') change(HEIGHTS.most);
-        else return;
-        event.preventDefault();
-      }}
-      onPointerDown={(event) => {
-        if (event.button !== 0) return;
-        event.currentTarget.setPointerCapture(event.pointerId);
-        // What is on screen counts, which low windows limit.
-        const strip = event.currentTarget.parentElement?.querySelector('.strip');
-        from.current = { y: event.clientY, height: strip?.clientHeight ?? height };
-      }}
-      onPointerMove={(event) => {
-        const start = from.current;
-        if (start) change(start.height + start.y - event.clientY);
-      }}
-      onLostPointerCapture={() => {
-        from.current = null;
-        keep();
-      }}
-    />
-  );
-}
 
 /** Where a moment is on the film, for CSS. */
 const at = (time: number, duration: number) => `${((time / duration) * 100).toFixed(3)}%`;
@@ -116,22 +29,25 @@ function bandOf(frames: readonly Frame[], duration: number, colorOf: (frame: Fra
 }
 
 /** What is known about a moment, in words. */
-function wordsFor(frame: Frame, isUsed: boolean, flags: readonly string[], hex: string) {
-  const all = [formatTime(frame.time), hex, isUsed ? 'in the poster' : 'not in the poster'];
-  return [...all, ...flags].join(', ');
+const PART_WORDS: Record<Part, string> = {
+  ...{ picture: 'in the poster', colors: 'only its colors', none: 'not in the poster' },
+};
+
+function wordsFor(frame: Frame, part: Part, flags: readonly string[], hex: string) {
+  return [formatTime(frame.time), hex.toUpperCase(), PART_WORDS[part], ...flags].join(', ');
 }
 
-export function Timeline() {
+/**
+ * The film with one row above it: what the marked frame is, whether the poster uses it, and the way
+ * to the next scene. Everything else about frames is in the panel and beside the poster.
+ */
+export function Timeline({ isInPanel = false }: { isInPanel?: boolean }) {
   const film = useFilm();
   const doc = useDoc();
-  const poster = usePoster();
+  const { seen, partOf } = useParts();
   const frame = useStudio(markedFrame);
-  const { selection } = doc;
-  const samples = useMemo(
-    () => (poster && !poster.isEmpty ? poster.samples.filter((s) => s !== null) : []),
-    [poster],
-  );
-  const used = useMemo(() => new Set(samples.map((s) => s.time)), [samples]);
+  // `Notices` shows the rest there.
+  const hasJob = useStudio(({ job }) => job !== null && (!isInPanel || job.kind === 'import'));
   const isReading = film.expected !== null;
   const index = frame ? indexAt(film.frames, frame.time) : -1;
   const trait = film.traits[index];
@@ -139,50 +55,33 @@ export function Timeline() {
     ...(trait?.dark ? ['dark'] : []),
     ...(trait?.fade ? ['fade'] : trait?.flat ? ['one even tone'] : []),
     ...(trait?.repeat ? ['like the one before'] : []),
+    ...(trait?.credits ? ['end credits'] : []),
   ];
-  const words = frame
-    ? wordsFor(frame, used.has(frame.time), flags, frameHex(frame, doc.art.method))
-    : '';
+  const hex = frame && frameHex(frame, doc.art.method);
+  const words = frame ? wordsFor(frame, partOf(frame.time), flags, hex as string) : '';
   const [zoom, setZoom] = useState(1);
-  // A film that has just been opened has no frame yet. The bar of the last one holds the place, or
-  // all that lies above would jump, and the button to cancel would leave the pointer.
-  const [last, setLast] = useState(frame);
-  if (frame && frame !== last) setLast(frame);
-  const barFrame = frame ?? last;
   return (
     <>
-      <FilmSize />
       <div className="film-bar">
-        <ModePicker
-          samples={samples}
-          disabled={isReading}
-          onChange={(mode) => {
-            // By hand begins with what is there, instead of an empty poster.
-            if (mode === 'manual') studio.pickByHand(samples.map(({ time }) => time));
-            else editSelection('Choose frames', modeChange(selection.mode, mode));
-          }}
-        />
-        {selection.mode === 'manual' ? (
-          <span className="number secondary">{samples.length} frames</span>
+        {hasJob ? (
+          <JobBar />
         ) : (
-          <div className="count">
-            <NumberInput
-              label="Frames"
-              value={selection.count}
-              isWhole
-              {...{ min: 1, max: 240, step: 1 }}
-              onChange={(count) => editSelection('Number of frames', { count }, 'count')}
-            />
-            {!isReading && samples.length < selection.count && (
-              <span className="secondary number">{samples.length} found</span>
-            )}
-          </div>
+          <>
+            <span className="chip" style={{ background: hex }} />
+            <span className="number moment-words" title={words}>
+              {frame && (
+                <>
+                  {formatTime(frame.time)},{' '}
+                  <span className="moment-hex">{hex?.toUpperCase()}, </span>
+                  {[PART_WORDS[partOf(frame.time)], ...flags].join(', ')}
+                </>
+              )}
+            </span>
+            <UseToggle />
+            <SceneSteps time={frame?.time ?? 0} disabled={isReading} />
+          </>
         )}
-        <LeaveOut used={used} />
-        <OrderMenu samples={samples} />
-        <Span />
-        <AddByTime />
-        <div className="toolbar-group">
+        <div className="toolbar-group push">
           <IconButton
             label="Show more of the film"
             side="top"
@@ -201,18 +100,7 @@ export function Timeline() {
           </IconButton>
         </div>
       </div>
-      <Strip {...{ zoom, used, index, isReading, frame }} />
-      {barFrame && (
-        <MomentBar
-          {...{ frame: barFrame, samples, isReading, isHidden: !frame }}
-          isUsed={used.has(barFrame.time)}
-        >
-          <span className="chip" style={{ background: frameHex(barFrame, doc.art.method) }} />
-          <span className="number moment-words" title={words}>
-            {words}
-          </span>
-        </MomentBar>
-      )}
+      <Strip {...{ zoom, seen, partOf, index, isReading, frame }} />
     </>
   );
 }
@@ -221,17 +109,18 @@ export function Timeline() {
 
 interface StripProps {
   zoom: number;
-  used: ReadonlySet<number>;
+  seen: ReadonlySet<number>;
+  partOf: (time: number) => Part;
   index: number;
   isReading: boolean;
   frame: Frame | undefined;
 }
-function Strip({ zoom, used, index, isReading, frame }: StripProps) {
+function Strip({ zoom, seen, partOf, index, isReading, frame }: StripProps) {
   const film = useFilm();
   const { selection, art } = useDoc();
   const hovered = useAtom(hoverTime);
   const height = useAtom(filmHeight);
-  const { frames, scenes, duration } = film;
+  const { frames, traits, scenes, duration } = film;
   const view = useRef<HTMLDivElement>(null);
   /** The width of the strip, and the height of the pictures in it. */
   const [size, setSize] = useState({ width: 800, height: 40 });
@@ -252,6 +141,8 @@ function Strip({ zoom, used, index, isReading, frame }: StripProps) {
   const time = frame?.time ?? 0;
   /** Not while the pointer marks it: the film would run away from under it. */
   const isMarking = useRef(false);
+  /** Where a finger came down that may be about to scroll, which the browser decides a little later. */
+  const landed = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => {
     const element = view.current;
     if (!element || zoom === 1 || isMarking.current) return;
@@ -296,30 +187,50 @@ function Strip({ zoom, used, index, isReading, frame }: StripProps) {
         style={{ width: `${zoom * 100}%` }}
         onPointerDown={(event) => {
           if (event.button !== 0) return;
+          // A finger marks once it moves along the film, or is lifted again.
+          if (event.pointerType === 'touch') {
+            landed.current = { x: event.clientX, y: event.clientY };
+            return;
+          }
           isMarking.current = true;
           mark(event);
-          // Fingers move the film along once it is longer than the window.
-          if (event.pointerType === 'touch' && zoom > 1) return;
           event.preventDefault();
           event.currentTarget.setPointerCapture(event.pointerId);
           event.currentTarget.querySelector('input')?.focus({ preventScroll: true });
         }}
         onPointerMove={(event) => {
-          if (event.currentTarget.hasPointerCapture(event.pointerId)) mark(event);
+          if (landed.current) {
+            const { x, y } = landed.current;
+            const [along, across] = [Math.abs(event.clientX - x), Math.abs(event.clientY - y)];
+            if (Math.max(along, across) < 6) return;
+            // Up and down it scrolls the panel, and along a film that is stretched, the film.
+            if (zoom === 1 && along < across) return;
+            landed.current = null;
+            if (zoom > 1) return;
+            isMarking.current = true;
+          }
+          if (isMarking.current) mark(event);
           else if (event.pointerType !== 'touch') hoverTime.set(nearest(event) ?? null);
         }}
         onPointerLeave={() => hoverTime.set(null)}
-        onPointerUp={() => {
+        onPointerUp={(event) => {
+          if (landed.current) {
+            mark(event);
+            event.currentTarget.querySelector('input')?.focus({ preventScroll: true });
+          }
+          landed.current = null;
           isMarking.current = false;
         }}
         onPointerCancel={() => {
+          landed.current = null;
           isMarking.current = false;
         }}
       >
         <div className="film-pictures">
           {Array.from({ length: slots }, (_, slot) => {
             const wanted = ((slot + 0.5) / slots) * duration;
-            const found = frames[nearestIndex(frames, wanted)];
+            const half = duration / slots / 2;
+            const found = frames[standFor(frames, traits, wanted - half, wanted + half)];
             // While it is read, the film ends where reading has come to.
             const isThere = found && (!isReading || Math.abs(found.time - wanted) < duration / 20);
             return (
@@ -333,7 +244,7 @@ function Strip({ zoom, used, index, isReading, frame }: StripProps) {
         <div className="film-band" style={{ backgroundImage: band }} />
         <div className="film-samples">
           {frames
-            .filter((f) => used.has(f.time))
+            .filter((f) => seen.has(f.time))
             .map((f) => (
               <i key={f.time} style={{ left: at(f.time, duration) }} />
             ))}
@@ -375,7 +286,7 @@ function Strip({ zoom, used, index, isReading, frame }: StripProps) {
           disabled={frames.length === 0}
           aria-valuetext={
             frame
-              ? wordsFor(frame, used.has(frame.time), [], frameHex(frame, art.method))
+              ? wordsFor(frame, partOf(frame.time), [], frameHex(frame, art.method))
               : 'No frame yet'
           }
           onChange={(event) => {
@@ -409,306 +320,5 @@ function Limit({ side, time }: { side: 'from' | 'to'; time: number }) {
         setLimit(side, ((event.clientX - left) / width) * duration, duration);
       }}
     />
-  );
-}
-
-/** Sets a limit and keeps the two apart. At the ends of the film there is none. */
-function setLimit(side: 'from' | 'to', time: number, duration: number) {
-  const { from, to } = docOf(studio.getState()).selection;
-  const least = Math.min(duration / 50, 1);
-  const label = side === 'from' ? 'Start of the part' : 'End of the part';
-  if (side === 'from') {
-    const next = Math.min(time, (to ?? duration) - least);
-    editSelection(label, { from: next <= least / 4 ? null : Number(next.toFixed(3)) }, 'from');
-  } else {
-    const next = Math.max(time, (from ?? 0) + least);
-    const isEnd = next >= duration - least / 4;
-    editSelection(label, { to: isEnd ? null : Number(next.toFixed(3)) }, 'to');
-  }
-}
-
-/* Controls above it */
-
-function TimeInput(props: { label: string; time: number; onChange: (time: number) => void }) {
-  const { label, time, onChange } = props;
-  const [draft, setDraft] = useState<string | null>(null);
-  const isWrong = draft !== null && parseTime(draft) === null;
-  const finish = () => {
-    const value = draft === null ? null : parseTime(draft);
-    if (value !== null) onChange(value);
-    setDraft(null);
-  };
-  return (
-    <label className="time-field">
-      <span className="secondary">{label}</span>
-      <input
-        className="text-input number"
-        autoComplete="off"
-        aria-invalid={isWrong || undefined}
-        title="Minutes and seconds, such as 1:15.5"
-        value={draft ?? formatTime(time)}
-        onFocus={(event) => event.target.select()}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={finish}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') finish();
-          if (event.key === 'Escape') setDraft(null);
-        }}
-      />
-    </label>
-  );
-}
-
-/** The part of the film that frames are taken from. */
-function Span() {
-  const { duration } = useFilm();
-  const { mode, from, to } = useDoc().selection;
-  if (mode === 'manual') return null;
-  const set = (side: 'from' | 'to') => (time: number) => {
-    setLimit(side, Math.min(time, duration), duration);
-    studio.settle();
-  };
-  return (
-    <div className="film-span">
-      <TimeInput label="From" time={from ?? 0} onChange={set('from')} />
-      <TimeInput label="to" time={to ?? duration} onChange={set('to')} />
-      {(from !== null || to !== null) && (
-        <Button
-          className="reset"
-          aria-label="Use the whole film"
-          title="Use the whole film"
-          onClick={() => {
-            editSelection('Whole film', { from: null, to: null });
-            // This button goes away with the change.
-            focusFilm();
-          }}
-        >
-          <Icon name="ArrowCounterClockwise" size={12} />
-        </Button>
-      )}
-    </div>
-  );
-}
-
-function LeaveOut({ used }: { used: ReadonlySet<number> }) {
-  const film = useFilm();
-  const { mode, skipDark, skipFlat, skipRepeats, excluded } = useDoc().selection;
-  if (mode === 'manual') return null;
-  const count = [skipDark, skipFlat, skipRepeats].filter(Boolean).length;
-  const many = (pick: (trait: (typeof film.traits)[number]) => boolean) => {
-    const found = film.frames.filter((_, i) => {
-      const trait = film.traits[i];
-      return trait !== undefined && pick(trait);
-    });
-    const shown = found.filter(({ time }) => used.has(time)).length;
-    const all = `${found.length} of ${film.frames.length} moments`;
-    return shown > 0 ? `${all}, ${shown} in the poster` : all;
-  };
-  return (
-    <Popover.Root>
-      <Popover.Trigger className="button quiet">
-        Leave out{count > 0 && <span className="number"> {count}</span>}
-        <Icon name="CaretDown" size={12} />
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Positioner className="positioner" side="top" sideOffset={6} collisionPadding={8}>
-          <Popover.Popup className="popover" aria-label="Leave out">
-            <Toggle
-              label="Dark frames"
-              note={many(({ dark }) => dark)}
-              value={skipDark}
-              onChange={(on) => editSelection('Dark frames', { skipDark: on })}
-            />
-            <Toggle
-              label="Even tones, such as fades"
-              note={many(({ flat }) => flat)}
-              value={skipFlat}
-              onChange={(on) => editSelection('Even tones', { skipFlat: on })}
-            />
-            <Toggle
-              label="Frames like the one before"
-              note={many(({ repeat }) => repeat)}
-              value={skipRepeats}
-              onChange={(on) => editSelection('Repeated frames', { skipRepeats: on })}
-            />
-            {excluded.length > 0 && (
-              <Button
-                className="button"
-                onClick={() => editSelection('Bring frames back', { excluded: [] })}
-              >
-                Bring back {excluded.length} left out by hand
-              </Button>
-            )}
-          </Popover.Popup>
-        </Popover.Positioner>
-      </Popover.Portal>
-    </Popover.Root>
-  );
-}
-
-/** Another shuffle each time, without the same one twice in a row. */
-let shuffles = 0;
-
-function OrderMenu({ samples }: { samples: readonly Frame[] }) {
-  const { selection, art } = useDoc();
-  const choose = (value: Order) => {
-    const order = orderSamples(samples, value, art.method, ++shuffles);
-    editSelection('Order of frames', { order });
-  };
-  return (
-    <Menu.Root>
-      <Menu.Trigger className="button quiet">
-        Order{selection.order && <span className="secondary"> changed</span>}
-        <Icon name="CaretDown" size={12} />
-      </Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Positioner className="positioner" side="top" sideOffset={6} collisionPadding={8}>
-          <Menu.Popup className="menu">
-            {ORDERS.map(({ value, label }) => (
-              <Menu.Item key={value} className="menu-item" onClick={() => choose(value)}>
-                {label}
-              </Menu.Item>
-            ))}
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
-    </Menu.Root>
-  );
-}
-
-/* What can be done with the marked frame */
-
-function MomentBar(props: {
-  frame: Frame;
-  samples: readonly Frame[];
-  isUsed: boolean;
-  isReading: boolean;
-  isHidden: boolean;
-  children: ReactNode;
-}) {
-  const { frame, samples, isUsed, isReading, isHidden, children } = props;
-  const { time } = frame;
-  const film = useFilm();
-  const { selection } = useDoc();
-  const canReadMore = useStudio(canRead);
-  const isBusy = useStudio((state) => state.job !== null) || isReading;
-  const near = (times: readonly number[]) => times.some((t) => Math.abs(t - time) <= 0.002);
-  const isExcluded = near(selection.excluded);
-  const isPinned = selection.mode !== 'manual' && near(selection.included);
-  const times = samples.map((s) => s.time);
-  const place = times.indexOf(time);
-  const [earlier, later] = [-1, 1].map((step) =>
-    isUsed ? freeNeighbor(film.frames, times, time, step as -1 | 1) : null,
-  );
-  const swap = (shown: number | null | undefined) => {
-    if (shown == null) return;
-    editSelection('Swap frame', swapSample(selection, time, shown));
-    studio.mark(shown);
-  };
-  const original = swappedFrom(selection, time);
-  const move = (step: -1 | 1) =>
-    editSelection('Move frame', { order: moveSample(samples, time, step) });
-  // The part around the marked frame, about a tenth of the film but not less than two seconds.
-  const reach = Math.max(1, film.duration / 20);
-  const readCloser = () =>
-    studio.readMore(
-      {
-        from: Math.max(0, time - reach),
-        to: Math.min(film.duration, time + reach),
-        count: CLOSER,
-      },
-      'Read more moments',
-    );
-
-  return (
-    <fieldset
-      className="moment-bar"
-      aria-label="Frame actions"
-      style={isHidden ? { visibility: 'hidden' } : undefined}
-    >
-      {children}
-      <SceneSteps time={time} disabled={isReading} />
-      <div className="moment-actions">
-        {isUsed ? (
-          <Button className="button quiet" onClick={() => studio.setMoment(time, 'never')}>
-            <Icon name="Prohibit" size={14} /> Leave out
-          </Button>
-        ) : (
-          <Button className="button quiet" onClick={() => studio.setMoment(time, 'always')}>
-            <Icon name="Plus" size={14} /> {isExcluded ? 'Bring back' : 'Use frame'}
-          </Button>
-        )}
-        {/* What does not apply to a frame is only disabled. The poster would change its size if the
-            bar had one row for some frames and two for others. */}
-        {selection.mode !== 'manual' && (
-          <Button
-            className="button quiet"
-            focusableWhenDisabled
-            disabled={!isPinned && !isExcluded}
-            onClick={() => studio.setMoment(time, 'auto')}
-          >
-            Decide by itself
-          </Button>
-        )}
-        <div className="scene-steps">
-          <IconButton
-            label="Swap for the frame before"
-            side="top"
-            disabled={earlier === null}
-            onClick={() => swap(earlier)}
-          >
-            <Icon name="CaretLeft" size={14} />
-          </IconButton>
-          <span className="secondary">Swap</span>
-          <IconButton
-            label="Swap for the frame after"
-            side="top"
-            disabled={later === null}
-            onClick={() => swap(later)}
-          >
-            <Icon name="CaretRight" size={14} />
-          </IconButton>
-          <IconButton
-            label="Undo swap"
-            side="top"
-            disabled={original === null}
-            onClick={() => swap(original)}
-          >
-            <Icon name="ArrowCounterClockwise" size={14} />
-          </IconButton>
-        </div>
-        <div className="scene-steps">
-          <span className="number secondary moment-place">
-            {isUsed ? `Place ${place + 1} of ${times.length}` : 'No place'}
-          </span>
-          <IconButton
-            label="Move earlier in the poster"
-            side="top"
-            disabled={place <= 0}
-            onClick={() => move(-1)}
-          >
-            <Icon name="ArrowUp" size={14} />
-          </IconButton>
-          <IconButton
-            label="Move later in the poster"
-            side="top"
-            disabled={place < 0 || place === times.length - 1}
-            onClick={() => move(1)}
-          >
-            <Icon name="ArrowDown" size={14} />
-          </IconButton>
-        </div>
-        {canReadMore && (
-          <Button
-            className="button quiet push"
-            focusableWhenDisabled
-            disabled={isBusy || film.frames.length + CLOSER > MAX_FRAMES}
-            onClick={() => void readCloser()}
-          >
-            Read closer here
-          </Button>
-        )}
-      </div>
-    </fieldset>
   );
 }

@@ -4,6 +4,14 @@ import type { Format } from './format.ts';
 
 export const DOC_VERSION = 2;
 
+/**
+ * How a poster is drawn where the document does not say it: usual settings of artworks, the picture
+ * that is chosen, sizes of type, and layouts. Posters of version 2.0 are of the first edition and
+ * keep it, so an update never changes them. New ones are of the latest.
+ */
+export type Edition = 1 | 2;
+export const EDITION = 2;
+
 /** Parts of the sheet, 0 to 1: `x` and `w` of its width, `y` and `h` of its height. */
 export interface Place {
   x: number;
@@ -144,6 +152,8 @@ export interface Layout {
   fullBleed: boolean;
   /** Whether names and facts say what they are, as in `Director`. */
   labels: boolean;
+  /** What the small print says: only the running time, or also what was measured and how. */
+  facts: 'short' | 'full';
 }
 
 /** How the letters of one voice of the poster look, wherever an element does not say otherwise. */
@@ -155,6 +165,7 @@ export type Voice = Pick<
 /** Everything a user designs, and nothing else. The film itself is kept apart from it. */
 export interface PosterDoc {
   version: typeof DOC_VERSION;
+  edition: Edition;
   format: Format;
   /** A hex value, or one of the papers mixed from the film. */
   paper: string;
@@ -212,12 +223,16 @@ export const emptyFields = (): FilmFields =>
 
 export const defaultDoc = (title = ''): PosterDoc => ({
   version: DOC_VERSION,
+  edition: EDITION,
   format: { width: 500, height: 700, unit: 'mm', dpi: 300, bleed: 0 },
   paper: '#f4f3ee',
   selection: DEFAULT_SELECTION,
   palette: DEFAULT_PALETTE,
   art: { composition: 'strata', method: 'vivid', params: {} },
-  layout: { scheme: 'foot', margin: 0.05, gap: 0.04, artShare: 0.8, fullBleed: true, labels: true },
+  layout: {
+    ...{ scheme: 'foot', margin: 0.05, gap: 0.04, artShare: 0.8, fullBleed: true, labels: true },
+    facts: 'short',
+  },
   type: DEFAULT_TYPE,
   fields: { ...emptyFields(), title },
   elements: [artElement(), ...FIELDS.map(fieldElement), fieldElement('facts')],
