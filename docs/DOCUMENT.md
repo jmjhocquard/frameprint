@@ -5,6 +5,7 @@ What a user designs is a `PosterDoc`: plain JSON, defined in `src/doc/document.t
 | Part        | Holds                                                                                                                                    |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `version`   | 2                                                                                                                                        |
+| `edition`   | 1 or 2: how the poster is drawn where the document leaves something open. Missing means 1                                                |
 | `format`    | Width, height and unit (`px`, `mm`, `in`), dots per inch, bleed in millimeters                                                           |
 | `paper`     | A hex value, or `film-light` or `film-dark`, which are mixed from the film                                                               |
 | `selection` | How samples are chosen: mode, count, in and out points, what to skip, and the moments excluded, included, replaced and reordered by hand |
@@ -33,6 +34,19 @@ Every file, and everything read back from the browser's storage, goes through th
 - Numbers have a range, texts and lists a greatest length, names and colors a fixed form.
 - Pictures have to be JPEG data URLs of limited size. No other address gets in, so a file cannot make the page load something.
 - An error names the place, such as `elements[3].opacity is not from 0 to 1.`
+
+## Editions
+
+A document stores only what was changed: `art.params` leaves out every setting that is as usual, and sizes of type, the picture that is chosen and the places of a layout are worked out each time. A better default would therefore change posters that somebody has kept. `edition` prevents that:
+
+- Posters of version 2.0 have no such field and count as edition 1. They are drawn as that version drew them, and stay so until a complete look is applied or the design is reset.
+- New posters are of edition 2.
+- A preset names the edition it was made in. All four parts together bring it along. With fewer the poster keeps its own, and settings that the two editions disagree about are written down.
+- In the code, `first` on a control is its usual value in edition 1, `before` on a layout is its old arrangement, and `edition` in `Studio` and `Plan` tells artworks and layouts which one to follow. `src/doc/first.ts` holds what version 2.0 gave to a new poster.
+
+`tests/unit/kept-posters.test.ts` holds posters and presets of version 2.0 to what that version drew.
+
+An app of version 2.0 opens a document of edition 2, leaves the unknown fields behind, and draws it its own way. It keeps the name of an artwork that it does not have, and draws Barcode in its place.
 
 ## Older versions
 

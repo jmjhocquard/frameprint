@@ -1,9 +1,13 @@
+import { compositionOf } from '../poster/compositions/index.ts';
+import { controlsOf, type ParamValues } from '../poster/compositions/kit.ts';
 import pairings from '../type/pairings.json';
 import { releaseOrder } from './colors.ts';
 import {
   type Art,
   DEFAULT_PALETTE,
   DEFAULT_TYPE,
+  EDITION,
+  type Edition,
   type Layout,
   type PaletteSettings,
   type Param,
@@ -15,6 +19,7 @@ import {
 import { patch } from './edit.ts';
 import { DocError, dictionary, list, num, type Read, record, shape, text } from './read.ts';
 import {
+  readEdition,
   readLayout,
   readMethod,
   readName,
@@ -33,6 +38,8 @@ export const PART_LABELS: Record<Part, string> = {
 };
 
 export interface PresetParts {
+  /** The edition it was made in, which says what it leaves unsaid. */
+  edition: Edition;
   art?: { composition: string; method: Art['method']; params: Readonly<Record<string, Param>> };
   /** Colors locked by hand belong to one film, so they are not part of it. */
   color?: { paper: string; palette: PaletteSettings };
@@ -65,18 +72,35 @@ export function partsOf(doc: PosterDoc, parts: readonly Part[] = PARTS): PresetP
       .filter(({ style }) => Object.keys(style).length > 0)
       .map(({ source, style }) => [source, style]),
   );
-  const all: Required<PresetParts> = {
+  const all: Omit<Required<PresetParts>, 'edition'> = {
     art: { composition, method, params: art.params[composition] ?? {} },
     color: { paper, palette: { ...palette, fixed: [], arranged: [], order: orderOf(palette) } },
     type: { ...type, styles },
     layout,
   };
-  return Object.fromEntries(parts.map((part) => [part, all[part]]));
+  const chosen = Object.fromEntries(parts.map((part) => [part, all[part]]));
+  return { edition: doc.edition, ...chosen };
+}
+
+/**
+ * The settings of an artwork for a document of another edition: what they leave unsaid is written
+ * down where the two editions differ about it.
+ */
+function translated(composition: string, params: ParamValues, from: Edition, to: Edition) {
+  if (from === to) return params;
+  const artwork = compositionOf(composition);
+  const usual = controlsOf(artwork, to);
+  const unsaid = controlsOf(artwork, from).filter(
+    ({ id, value }, i) => params[id] === undefined && value !== usual[i]?.value,
+  );
+  if (unsaid.length === 0) return params;
+  return { ...params, ...Object.fromEntries(unsaid.map(({ id, value }) => [id, value])) };
 }
 
 /**
  * Puts parts of a preset into a document. Words, film, format and everything that was placed by hand
- * stay as they are.
+ * stay as they are. Only a complete design brings its edition along: with less, texts or layout
+ * would move although nobody asked for that.
  */
 export function applyParts(
   doc: PosterDoc,
@@ -84,10 +108,15 @@ export function applyParts(
   parts: readonly Part[] = PARTS,
 ): PosterDoc {
   const has = (part: Part) => parts.includes(part);
-  let next = doc;
+  const isWhole = PARTS.every((part) => preset[part] && has(part));
+  const edition = isWhole ? preset.edition : doc.edition;
+  let next = patch(doc, { edition });
   if (preset.art && has('art')) {
     const { composition, method, params } = preset.art;
-    const all = { ...doc.art.params, [composition]: params };
+    const all = {
+      ...doc.art.params,
+      [composition]: translated(composition, params, preset.edition, edition),
+    };
     next = patch(next, { art: { composition, method, params: all } });
   }
   if (preset.color && has('color')) {
@@ -114,7 +143,7 @@ const MAX_PRESETS = 200;
 
 const readParts: Read<PresetParts> = (value, path) => {
   const source = record(value, path);
-  const parts: PresetParts = {};
+  const parts: PresetParts = { edition: readEdition(source.edition, `${path}.edition`) };
   if (source.art !== undefined) {
     parts.art = shape<NonNullable<PresetParts['art']>>({
       ...{ composition: readName, method: readMethod, params: readParams },
@@ -133,7 +162,7 @@ const readParts: Read<PresetParts> = (value, path) => {
     };
   }
   if (source.layout !== undefined) parts.layout = readLayout(source.layout, `${path}.layout`);
-  if (Object.keys(parts).length === 0) throw new DocError(path, 'has no design in it.');
+  if (!PARTS.some((part) => parts[part])) throw new DocError(path, 'has no design in it.');
   return parts;
 };
 
@@ -253,6 +282,7 @@ const look = ({ id, name, note, layout: [scheme, change], ...source }: LookSourc
   return {
     ...{ id, name, note },
     parts: {
+      edition: EDITION,
       art: { composition, method, params },
       color: { paper: source.paper, palette: { ...DEFAULT_PALETTE, ...source.palette } },
       type: { ...pairing(source.pairing), styles: source.styles ?? {} },

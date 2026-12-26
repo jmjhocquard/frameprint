@@ -1,13 +1,18 @@
 import type { Rgb } from '../../core/color.ts';
 import { chroma, contrast, fromLab, parseHex, toHex, toLab } from '../../core/color.ts';
 import type { Frame } from '../../core/film.ts';
-import type { Param } from '../../doc/document.ts';
+import type { Edition, Param } from '../../doc/document.ts';
 import type { PaletteColor } from '../palette.ts';
 import type { Box, Node, Point, Zone } from '../scene.ts';
 import { divide, onCircle } from '../shapes.ts';
 
 /** A setting of a composition. The inspector makes its controls from these. */
-export type Control = { id: string; label: string } & (
+export type Control = {
+  id: string;
+  label: string;
+  /** What posters of the first edition have where they say nothing, if it is not `value`. */
+  first?: Param;
+} & (
   | {
       kind: 'range';
       min: number;
@@ -41,6 +46,7 @@ export interface TextOptions {
 
 /** What a composition can draw with. Boxes are in units of the sheet. */
 export interface Studio {
+  edition: Edition;
   /** The place for the artwork, with the bleed if it reaches the edge of the sheet. */
   area: Box;
   /** The short side of the sheet, for lengths that have to look the same in every format. */
@@ -107,6 +113,14 @@ export interface Composition {
 }
 
 export type ParamValues = Readonly<Record<string, Param>>;
+
+/** The controls of a composition with the usual values that they have in an edition. */
+export const controlsOf = ({ controls }: Composition, edition: Edition): readonly Control[] =>
+  edition === 1
+    ? controls.map((control) =>
+        control.first === undefined ? control : ({ ...control, value: control.first } as Control),
+      )
+    : controls;
 
 /** Whether a control counts something, such as columns, so that parts make no sense. */
 export const isCounted = (control: Control): boolean =>

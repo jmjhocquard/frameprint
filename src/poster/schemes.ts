@@ -1,4 +1,4 @@
-import type { Align, TextStyle } from '../doc/document.ts';
+import type { Align, Edition, TextStyle } from '../doc/document.ts';
 import type { Box } from './scene.ts';
 import type { Block } from './text.ts';
 
@@ -26,6 +26,7 @@ export interface Column {
 
 /** What a scheme works with. All lengths are in units of the sheet. */
 export interface Plan {
+  edition: Edition;
   width: number;
   height: number;
   short: number;

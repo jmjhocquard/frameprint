@@ -105,6 +105,16 @@ describe('readDoc', () => {
     expect(() => readDoc(withValue('palette.lightWeight', 'much'))).toThrow(DocError);
   });
 
+  it('takes a project without an edition for one of the first', () => {
+    const { edition, ...old } = copy();
+    expect(edition).toBe(2);
+    expect(readDoc(old).edition).toBe(1);
+    expect(readDoc({ ...old, edition: 1 }).edition).toBe(1);
+    expect(() => readDoc({ ...old, edition: 'x' })).toThrow(DocError);
+    // Drawn in a way that this app does not know it would come out wrong without a word.
+    expect(() => readDoc({ ...old, edition: 3 })).toThrow(/newer version/);
+  });
+
   it('drops characters that XML and PDF cannot hold', () => {
     const read = readDoc(withValue('fields.title', 'a\u0000b\uFFFEc\nd'));
     expect(read.fields.title).toBe('abc\nd');
@@ -123,6 +133,11 @@ describe('readDoc', () => {
     expect(doc.art).toMatchObject({ composition: 'rings', method: 'average' });
     expect(doc.selection.count).toBe(48);
     expect(doc.fields.title).toBe('Old');
+    // Everything it did not know is as version 2.0 had it, and stays so.
+    expect(doc.edition).toBe(1);
+    expect(doc.selection).toMatchObject({ skipDark: false, skipFlat: false, skipRepeats: false });
+    expect(doc.layout).toMatchObject({ scheme: 'foot', margin: 0.05, gap: 0.04, artShare: 0.8 });
+    expect(doc.type.text).toMatchObject({ font: 'archivo', axes: { wdth: 88 }, leading: 1.28 });
     expect(pixelSize(doc.format)).toEqual({ width: 3000, height: 1688 });
     expect(() => readDoc({ ...old, layout: 'spiral' })).toThrow(DocError);
   });

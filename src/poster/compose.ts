@@ -6,7 +6,7 @@ import { isBuiltIn } from '../doc/edit.ts';
 import { sceneSize } from '../doc/format.ts';
 import type { TypeBook } from '../type/library.ts';
 import { compositionOf } from './compositions/index.ts';
-import { clock, type ParamValues, paramOf, type Studio } from './compositions/kit.ts';
+import { clock, controlsOf, type ParamValues, paramOf, type Studio } from './compositions/kit.ts';
 import {
   adjust,
   adjustLab,
@@ -125,6 +125,7 @@ const placeBox = ({ x, y, w, h }: Box, width: number, height: number): Box => ({
 /** Draws the whole poster. The same document, film and fonts always give the same scene. */
 export function compose(doc: PosterDoc, film: Film, book: TypeBook): Composed {
   if (film.samples.length === 0) throw new RangeError('A poster needs at least one sample.');
+  const { edition } = doc;
   const { width, height } = sceneSize(doc.format);
   const short = Math.min(width, height);
   const perMm = doc.format.unit === 'mm' ? width / doc.format.width : short / 500;
@@ -139,7 +140,7 @@ export function compose(doc: PosterDoc, film: Film, book: TypeBook): Composed {
   const palette = filmPalette(known.length ? known : samples.slice(0, 1), doc.palette);
   const composition = compositionOf(doc.art.composition);
   const values = doc.art.params[composition.id] as ParamValues | undefined;
-  const params = new Map(composition.controls.map((c) => [c.id, paramOf(c, values)]));
+  const params = new Map(controlsOf(composition, edition).map((c) => [c.id, paramOf(c, values)]));
   const num = (id: string) => params.get(id) as number;
   const paper = composition.ground?.({ palette, num }) ?? chosenPaper;
   const { ink, quiet } = inkFor(paper);
@@ -225,7 +226,7 @@ export function compose(doc: PosterDoc, film: Film, book: TypeBook): Composed {
 
   const title = automatic.find((e) => e.source === 'title');
   const plan: Plan = {
-    ...{ width, height, short },
+    ...{ edition, width, height, short },
     margin: doc.layout.margin * short,
     gap: doc.layout.gap * short,
     artShare: doc.layout.artShare,
@@ -271,6 +272,7 @@ export function compose(doc: PosterDoc, film: Film, book: TypeBook): Composed {
       return (palette[nearest(lab, palette, 1.6)] as PaletteColor).hex;
     };
     const drawing = composition.draw({
+      edition,
       ...{ area, short, samples, duration: film.duration, palette, tone, color, paper, ink, quiet },
       isRead: (index) => film.samples[index] != null,
       passages: (count) => {
